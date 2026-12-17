@@ -2,11 +2,14 @@
 
 Human-readable version of `app/core/playbook.py`. Thresholds live in `app/config.py`.
 
-1. **Daily bias:** LONG only if 1D close > EMA200 and structure HH/HL; SHORT inverse (not for crypto spot).
-2. **Entry location:** 1H/15m pullback into EMA20, EMA50, VWAP or swing S/R.
-3. **Volume:** pullback RVOL < 1.0, trigger candle RVOL >= 1.5.
+1. **Daily bias:** LONG if 1D close > EMA200 with rising 10-day highs and lows (HH/HL); SHORT inverse.
+   Crypto spot is LONG-only. Daily data is used up to the previous close only.
+2. **Events:** no entries if earnings are today or within the next 2 days (stocks), or a macro release
+   (`MACRO_EVENTS`) is within 4h.
+3. **Volume:** the 3 pullback bars have RVOL < 1.0, the trigger bar RVOL >= 1.5.
 4. **Anti-FOMO:** skip if |close - EMA20| > 2.0 x ATR14.
-5. **Events:** no entries if earnings < 48h (stocks) or CPI/FOMC/NFP < 4h.
-6. **Narrative gate:** veto LONG if manipulation_risk >= 7 or EUPHORIA_NO_VOLUME.
-7. **Asymmetry:** R:R to TP1 >= 2.5, stop >= 0.5 x ATR14, levels on real structure.
-8. **Sizing:** max 1% account risk.
+5. **Value area:** the pullback extreme must come within 0.5 x ATR14 of EMA20, EMA50, VWAP or a 1h swing level.
+6. **Levels:** entry zone = value level to trigger close; stop = beyond pullback extreme and value level + 0.25 x ATR14;
+   TP1/TP2 = next daily swing levels (fallback 2x / 4x daily ATR at new highs/lows).
+7. **Risk engine:** R:R to TP1 >= 2.5, stop >= 0.5 x ATR14, max 1% account risk, whole shares for equities.
+8. **Narrative gate:** veto LONG if manipulation_risk >= 7, EUPHORIA_NO_VOLUME or VETO_NARRATIVE_RISK.

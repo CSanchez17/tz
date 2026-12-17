@@ -1,28 +1,131 @@
-"""OHLCV providers. Return DataFrame[open, high, low, close, volume] with a UTC DatetimeIndex."""
+"""OHLCV providers. All return DataFrame[open, high, low, close, volume] indexed by bar open time (UTC),
+containing only closed bars."""
 
+import hashlib
+from datetime import datetime, timedelta, timezone
+from typing import Literal
+
+import httpx
+import numpy as np
 import pandas as pd
 
+from app.config import AssetClass, settings
+from app.services.market_hours import regular_hours_only
 
-def fetch_crypto(symbol: str, timeframe: str = "1h", limit: int = 500, exchange: str = "kraken") -> pd.DataFrame:
+Timeframe = Literal["1h", "1d"]
+TF_DELTA = {"1h": timedelta(hours=1), "1d": timedelta(days=1)}
+COLUMNS = ["open", "high", "low", "close", "volume"]
+
+
+def get_bars(symbol: str, asset_class: AssetClass, timeframe: Timeframe, limit: int = 300) -> pd.DataFrame:
+    if settings.data_mode == "demo":
+        df = demo_bars(symbol, timeframe, limit, settings.demo_now)
+    elif asset_class == "CRYPTO":
+        df = _ccxt_bars(symbol, timeframe, limit)
+    else:
+        df = _alpaca_bars(symbol, timeframe, limit) if settings.alpaca_api_key else _yfinance_bars(symbol, timeframe, limit)
+        if timeframe == "1h":
+            df = regular_hours_only(df)
+    return drop_open_bar(df, timeframe).tail(limit)
+
+
+def drop_open_bar(df: pd.DataFrame, timeframe: Timeframe, now: datetime | None = None) -> pd.DataFrame:
+    now = now or datetime.now(timezone.utc)
+    return df[df.index + TF_DELTA[timeframe] <= now]
+
+
+def _ccxt_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFrame:
     import ccxt
 
-    ex = getattr(ccxt, exchange)()
-    rows = ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit)
-    df = pd.DataFrame(rows, columns=["ts", "open", "high", "low", "close", "volume"])
+    exchange = getattr(ccxt, settings.crypto_exchange)({"enableRateLimit": True})
+    rows = exchange.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit + 1)
+    df = pd.DataFrame(rows, columns=["ts", *COLUMNS])
     df.index = pd.to_datetime(df.pop("ts"), unit="ms", utc=True)
     return df
 
 
-def fetch_stock_dev(symbol: str, interval: str = "1h", period: str = "60d") -> pd.DataFrame:
-    """yfinance, for development only (unofficial, not for commercial use)."""
+def _alpaca_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFrame:
+    # Calendar days to cover `limit` bars: ~252 trading days/year; hourly bars include extended hours (>= 7/day).
+    trading_days = limit if timeframe == "1d" else limit // 7 + 1  # 7 regular-session bars per day
+    days_back = int(trading_days * 365 / 252) + 7
+    params = {
+        "symbols": symbol,
+        "timeframe": "1Hour" if timeframe == "1h" else "1Day",
+        "start": (datetime.now(timezone.utc) - timedelta(days=days_back)).strftime("%Y-%m-%d"),
+        "limit": 10_000,  # hourly bars include extended hours, filtered later
+        "adjustment": "split",
+        "feed": settings.alpaca_feed,
+        "sort": "desc",
+    }
+    headers = {"APCA-API-KEY-ID": settings.alpaca_api_key, "APCA-API-SECRET-KEY": settings.alpaca_secret_key}
+    r = httpx.get("https://data.alpaca.markets/v2/stocks/bars", params=params, headers=headers, timeout=30)
+    r.raise_for_status()
+    bars = (r.json().get("bars") or {}).get(symbol, [])
+    df = pd.DataFrame(
+        {"open": [b["o"] for b in bars], "high": [b["h"] for b in bars], "low": [b["l"] for b in bars],
+         "close": [b["c"] for b in bars], "volume": [float(b["v"]) for b in bars]},
+        index=pd.to_datetime([b["t"] for b in bars], utc=True),
+    )
+    return df.sort_index()
+
+
+def _yfinance_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFrame:
+    """Development fallback only: unofficial source, not licensed for commercial use."""
     import yfinance as yf
 
-    df = yf.download(symbol, interval=interval, period=period, auto_adjust=False, progress=False, multi_level_index=False)
-    df = df.rename(columns=str.lower)[["open", "high", "low", "close", "volume"]]
+    period = "730d" if timeframe == "1h" else "5y"
+    df = yf.download(symbol, interval=timeframe, period=period, auto_adjust=False, progress=False, multi_level_index=False)
+    df = df.rename(columns=str.lower)[COLUMNS]
     df.index = df.index.tz_convert("UTC") if df.index.tz else df.index.tz_localize("UTC")
     return df
 
 
-def fetch_stock(symbol: str, timeframe: str = "1Hour") -> pd.DataFrame:
-    """TODO Phase 1: Alpaca (Algo Trader Plus, full-market volume) or Massive."""
-    raise NotImplementedError
+# ---------------------------------------------------------------------------------------------------------
+# Demo data: deterministic series that exercise every branch of the playbook without network access.
+#   DEMO         daily uptrend below an older high, 1h pullback to EMA20 on low volume + high-volume trigger -> LONG
+#   CHOP         sideways around EMA200 -> no daily bias
+#   DEMOCOIN/USD crypto downtrend -> short bias, but crypto spot is LONG-only -> no trade
+# ---------------------------------------------------------------------------------------------------------
+
+
+def demo_bars(symbol: str, timeframe: Timeframe, limit: int = 300, now: datetime | None = None) -> pd.DataFrame:
+    now = now or datetime.now(timezone.utc)
+    step = TF_DELTA[timeframe]
+    if timeframe == "1h":
+        last_open = now.replace(minute=0, second=0, microsecond=0) - step
+    else:
+        last_open = now.replace(hour=0, minute=0, second=0, microsecond=0) - step
+    n = max(limit, 320)
+    index = pd.date_range(end=last_open, periods=n, freq=step)
+    seed = int(hashlib.sha256(f"{symbol}:{timeframe}".encode()).hexdigest()[:8], 16)
+    rng = np.random.default_rng(seed)
+    close, volume = _demo_path(symbol, timeframe, n, rng)
+    noise = np.abs(rng.normal(0, 0.15, n))
+    opens = np.r_[close[0], close[:-1]]
+    df = pd.DataFrame(
+        {"open": opens, "high": np.maximum(opens, close) + noise, "low": np.minimum(opens, close) - noise,
+         "close": close, "volume": volume},
+        index=index,
+    )
+    return df.tail(limit)
+
+
+def _demo_path(symbol: str, timeframe: Timeframe, n: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    t = np.arange(n)
+    volume = np.full(n, 1_000.0) * rng.uniform(0.9, 1.1, n)
+    if symbol == "DEMO" and timeframe == "1d":
+        # old high at 130, sell-off to 95, steady recovery to ~115 (HH/HL), resistance left at 130
+        path = np.interp(t, [0, 120, 180, n - 1], [80, 130, 95, 115])
+        return path + np.sin(t / 3) * 0.8, volume
+    if symbol == "DEMO" and timeframe == "1h":
+        path = np.interp(t, [0, n - 1], [108, 116]) + np.sin(t / 4) * 0.3
+        k = settings.pullback_bars
+        last = path[-k - 2]
+        path[-k - 1 : -1] = last - np.linspace(0.5, 1.2, k)  # pullback toward EMA20
+        volume[-k - 1 : -1] = 450.0  # contracting volume
+        path[-1] = path[-2] + 0.9  # trigger candle
+        volume[-1] = 3_000.0  # volume expansion
+        return path, volume
+    if symbol == "DEMOCOIN/USD":
+        return np.interp(t, [0, n - 1], [60_000, 40_000]) + np.sin(t / 5) * 300, volume
+    return 100 + np.sin(t / 6) * 3 + rng.normal(0, 0.3, n), volume

@@ -3,17 +3,18 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-AssetClass = Literal["STOCK", "ETF", "CRYPTO"]
-Action = Literal["LONG", "SHORT", "NO_TRADE"]
+from app.config import AssetClass
+
+Action = Literal["LONG", "SHORT"]
 
 
 class TradeSignal(BaseModel):
     symbol: str
     asset_class: AssetClass
-    timeframe: str = Field(description="Entry timeframe, e.g. 15m, 1h")
-    bar_ts: datetime = Field(description="Close time of the trigger bar (UTC)")
+    timeframe: str = Field(description="Entry timeframe, e.g. 1h")
+    bar_ts: datetime = Field(description="Open time of the trigger bar (UTC)")
     action: Action
-    when_to_act: str = Field(description="Candle-close rule and session validity")
+    when_to_act: str = Field(description="Candle-close rule and validity window")
     entry_zone: tuple[float, float]
     stop_loss: float
     take_profit_1: float
@@ -22,6 +23,10 @@ class TradeSignal(BaseModel):
     theoretical_basis: str
     three_reasons_to_fail: list[str] = Field(min_length=3, max_length=3)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    @property
+    def entry(self) -> float:
+        return sum(self.entry_zone) / 2
 
     @model_validator(mode="after")
     def _check_levels(self) -> "TradeSignal":

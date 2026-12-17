@@ -31,14 +31,12 @@ def evaluate(
     if sizing is None:
         sizing = "fractional" if signal.asset_class == "CRYPTO" else "whole"
 
-    entry = sum(signal.entry_zone) / 2
+    entry = signal.entry
     risk_per_unit = abs(entry - signal.stop_loss)
     reward = abs(signal.take_profit_1 - entry)
     rr = reward / risk_per_unit if risk_per_unit else 0.0
     reasons: list[str] = []
 
-    if signal.action == "NO_TRADE":
-        reasons.append("no trade")
     if risk_per_unit < settings.min_stop_atr * atr14:
         reasons.append(f"stop closer than {settings.min_stop_atr} x ATR")
     if rr < settings.min_rr:
