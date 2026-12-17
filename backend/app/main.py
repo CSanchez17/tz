@@ -1,26 +1,165 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
+import hmac
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+import asyncio
 
-app = FastAPI(title="Traderz")
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from sqlalchemy import desc, func, select
+from sqlalchemy.orm import Session
+
+from app import scanner
+from app.agents.forensic_auditor import spent_this_month
+from app.config import settings
+from app.core.outcome import metrics
+from app.db.models import SignalRecord
+from app.db.session import get_db, init_db
+from app.realtime import broadcaster
+from app.services import broker
+from app.services.market_provider import get_bars
+
+logging.basicConfig(level=logging.INFO)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    broadcaster.loop = asyncio.get_running_loop()
+    sched = scanner.start_scheduler() if settings.scheduler_enabled else None
+    yield
+    if sched:
+        sched.shutdown(wait=False)
+
+
+app = FastAPI(title="Traderz", lifespan=lifespan)
+
+
+class ScanRequest(BaseModel):
+    symbols: list[str] | None = None
 
 
 class TradingViewAlert(BaseModel):
     symbol: str
-    timeframe: str
     secret: str
 
 
-@app.get("/health")
+def _known(symbol: str) -> str:
+    if symbol not in settings.watchlist():
+        raise HTTPException(404, f"{symbol} is not on the watchlist")
+    return symbol
+
+
+@app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "data_mode": settings.data_mode}
 
 
-@app.get("/signals")
-def signals() -> list[dict]:
-    return []  # TODO Phase 3: read from Postgres
+@app.get("/api/config")
+def public_config() -> dict:
+    return {
+        "data_mode": settings.data_mode,
+        "paper_trading": bool(settings.alpaca_api_key and settings.alpaca_secret_key),
+        "watchlist": settings.watchlist(),
+    }
 
 
-@app.post("/webhook/tradingview")
-def tradingview(alert: TradingViewAlert) -> dict:
-    # TODO: compare alert.secret with a WEBHOOK_SECRET setting, then run the pipeline for alert.symbol
-    return {"received": alert.symbol}
+@app.get("/api/watchlist")
+def watchlist(db: Session = Depends(get_db)) -> list[dict]:
+    out = []
+    for symbol, asset_class in settings.watchlist().items():
+        last = db.scalar(select(SignalRecord).where(SignalRecord.symbol == symbol).order_by(desc(SignalRecord.bar_ts)).limit(1))
+        out.append({"symbol": symbol, "asset_class": asset_class, "last": last.to_dict() if last else None})
+    return out
+
+
+@app.get("/api/signals")
+def list_signals(
+    status: list[str] | None = Query(None), symbol: str | None = None, limit: int = Query(50, le=500), db: Session = Depends(get_db)
+) -> list[dict]:
+    q = select(SignalRecord).order_by(desc(SignalRecord.bar_ts), desc(SignalRecord.id)).limit(limit)
+    if status:
+        q = q.where(SignalRecord.status.in_(status))
+    if symbol:
+        q = q.where(SignalRecord.symbol == symbol)
+    return [r.to_dict() for r in db.scalars(q)]
+
+
+@app.get("/api/signals/{signal_id}")
+def get_signal(signal_id: int, db: Session = Depends(get_db)) -> dict:
+    rec = db.get(SignalRecord, signal_id)
+    if not rec:
+        raise HTTPException(404, "signal not found")
+    return rec.to_dict()
+
+
+@app.get("/api/candles")
+def candles(symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000)) -> list[dict]:
+    if timeframe not in ("1h", "1d"):
+        raise HTTPException(400, "timeframe must be 1h or 1d")
+    df = get_bars(_known(symbol), settings.watchlist()[symbol], timeframe, limit)  # type: ignore[arg-type]
+    return [
+        {"time": int(ts.timestamp()), "open": r.open, "high": r.high, "low": r.low, "close": r.close, "volume": r.volume}
+        for ts, r in df.iterrows()
+    ]
+
+
+@app.post("/api/scan")
+def scan(req: ScanRequest | None = None) -> list[dict]:
+    symbols = [_known(s) for s in req.symbols] if req and req.symbols else None
+    return scanner.scan(symbols)
+
+
+@app.post("/api/webhook/tradingview")
+def tradingview(alert: TradingViewAlert) -> list[dict]:
+    if not settings.webhook_secret or not hmac.compare_digest(alert.secret, settings.webhook_secret):
+        raise HTTPException(401, "invalid secret")
+    return scanner.scan([_known(alert.symbol)])
+
+
+@app.post("/api/signals/{signal_id}/paper-order")
+def paper_order(signal_id: int, db: Session = Depends(get_db)) -> dict:
+    rec = db.get(SignalRecord, signal_id)
+    if not rec or rec.status not in ("LONG", "SHORT"):
+        raise HTTPException(404, "no actionable signal with this id")
+    if rec.broker_order_id:
+        raise HTTPException(409, "order already submitted")
+    try:
+        order = broker.submit_bracket_order(rec.signal, rec.risk["quantity"])
+    except broker.BrokerError as e:
+        raise HTTPException(400, str(e)) from e
+    rec.broker_order_id = order.get("id")
+    db.commit()
+    return {"order_id": rec.broker_order_id, "status": order.get("status")}
+
+
+@app.get("/api/performance")
+def performance(db: Session = Depends(get_db)) -> dict:
+    def closed(statuses: tuple[str, ...]) -> list[float]:
+        q = select(SignalRecord.outcome_r).where(SignalRecord.status.in_(statuses), SignalRecord.outcome_r.is_not(None))
+        return [float(x) for x in db.scalars(q)]
+
+    counts = dict(db.execute(select(SignalRecord.status, func.count()).group_by(SignalRecord.status)).all())
+    return {
+        "signals": metrics(closed(("LONG", "SHORT"))),
+        "vetoed_hypothetical": metrics(closed(("VETOED",))),
+        "status_counts": counts,
+        "cloud_spend_month_usd": round(spent_this_month(db), 2),
+        "cloud_budget_usd": settings.monthly_cloud_budget_usd,
+    }
+
+
+@app.websocket("/api/ws")
+async def ws(websocket: WebSocket) -> None:
+    await broadcaster.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        broadcaster.disconnect(websocket)
+
+
+_dist = Path(settings.frontend_dist)
+if _dist.is_dir():
+    app.mount("/", StaticFiles(directory=_dist, html=True), name="frontend")
