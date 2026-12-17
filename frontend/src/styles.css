@@ -1,0 +1,36 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: #020617; color: #e2e8f0; }
+button { font: inherit; cursor: pointer; border: 1px solid #334155; background: #1e293b; color: inherit; border-radius: 6px; padding: 6px 12px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.primary { background: #2563eb; border-color: #2563eb; }
+button.active { border-color: #60a5fa; }
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid #1e293b; }
+header h1 { font-size: 18px; margin: 0 8px 0 0; }
+header nav { display: flex; gap: 8px; flex: 1; }
+footer { padding: 8px 16px; color: #64748b; font-size: 12px; border-top: 1px solid #1e293b; }
+.grid { display: grid; grid-template-columns: 280px 1fr 360px; gap: 12px; padding: 12px; flex: 1; }
+.performance { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; padding: 12px; flex: 1; }
+.card { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+.card h2 { font-size: 14px; margin: 0 0 8px; display: flex; gap: 8px; align-items: center; }
+.card h3 { font-size: 13px; margin: 12px 0 4px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.row { width: 100%; display: flex; gap: 8px; align-items: center; text-align: left; border: 0; background: none; padding: 6px 4px; flex-wrap: wrap; }
+.row.selected, .row:hover { background: #1e293b; }
+.symbol { font-weight: 600; min-width: 70px; }
+.muted { color: #94a3b8; }
+.badge { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #334155; white-space: nowrap; }
+.badge.demo { background: #a16207; }
+.status-long { background: #15803d; }
+.status-short { background: #b91c1c; }
+.status-vetoed, .status-blocked { background: #a16207; }
+.status-rejected { background: #6b21a8; }
+.chart-card { display: flex; flex-direction: column; height: 100%; }
+.chart { flex: 1; min-height: 420px; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; padding: 0; margin: 8px 0 0; }
+.ticket dl, .metrics { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+dt { color: #94a3b8; }
+dd { margin: 0; }
+.reasons { color: #fbbf24; padding-left: 18px; }
+.error { color: #f87171; padding: 0 16px; }
+.actions { margin-top: 12px; }

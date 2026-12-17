@@ -1,0 +1,134 @@
+export type Status = "LONG" | "SHORT" | "NO_TRADE" | "BLOCKED" | "VETOED" | "REJECTED";
+
+export interface TradeSignal {
+  symbol: string;
+  asset_class: string;
+  timeframe: string;
+  bar_ts: string;
+  action: "LONG" | "SHORT";
+  when_to_act: string;
+  entry_zone: [number, number];
+  stop_loss: number;
+  take_profit_1: number;
+  take_profit_2: number;
+  confidence: number;
+  theoretical_basis: string;
+  three_reasons_to_fail: string[];
+}
+
+export interface RiskDecision {
+  approved: boolean;
+  reasons: string[];
+  entry: number;
+  risk_per_unit: number;
+  reward_risk: number;
+  quantity: number;
+  dollar_risk: number;
+}
+
+export interface RedFlag {
+  claim: string;
+  contradicting_fact: string;
+  source_url: string;
+  severity: "LOW" | "MEDIUM" | "HIGH";
+}
+
+export interface NarrativeAudit {
+  net_sentiment: number;
+  manipulation_risk: number;
+  price_narrative_divergence: string;
+  red_flags: RedFlag[];
+  integrity_verdict: string;
+  forensic_summary: string;
+}
+
+export interface SignalRecord {
+  id: number;
+  symbol: string;
+  asset_class: string;
+  timeframe: string;
+  bar_ts: string;
+  status: Status;
+  reasons: string[];
+  signal: TradeSignal | null;
+  risk: RiskDecision | null;
+  triage: { sentiment: number; catalysts: string[]; hype: boolean; summary: string } | null;
+  audit: NarrativeAudit | null;
+  outcome: string | null;
+  outcome_r: number | null;
+  broker_order_id: string | null;
+}
+
+export interface WatchlistItem {
+  symbol: string;
+  asset_class: string;
+  last: SignalRecord | null;
+}
+
+export interface Candle {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface Metrics {
+  trades: number;
+  win_rate: number | null;
+  profit_factor: number | null;
+  expectancy_r: number | null;
+  total_r: number;
+  max_drawdown_r: number;
+}
+
+export interface Performance {
+  signals: Metrics;
+  vetoed_hypothetical: Metrics;
+  status_counts: Record<string, number>;
+  cloud_spend_month_usd: number;
+  cloud_budget_usd: number;
+}
+
+export interface PublicConfig {
+  data_mode: string;
+  paper_trading: boolean;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.detail ?? `${res.status} ${res.statusText}`);
+  }
+  return res.json();
+}
+
+export const api = {
+  config: () => request<PublicConfig>("/api/config"),
+  watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
+  signals: () => request<SignalRecord[]>("/api/signals?status=LONG&status=SHORT&status=VETOED&limit=50"),
+  candles: (symbol: string) => request<Candle[]>(`/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=1h`),
+  scan: () => request<SignalRecord[]>("/api/scan", { method: "POST", body: "{}" }),
+  paperOrder: (id: number) => request<{ order_id: string }>(`/api/signals/${id}/paper-order`, { method: "POST" }),
+  performance: () => request<Performance>("/api/performance"),
+};
+
+export function subscribe(onMessage: () => void): () => void {
+  let ws: WebSocket | null = null;
+  let closed = false;
+  const connect = () => {
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(`${proto}://${location.host}/api/ws`);
+    ws.onmessage = onMessage;
+    ws.onclose = () => {
+      if (!closed) setTimeout(connect, 2000);
+    };
+  };
+  connect();
+  return () => {
+    closed = true;
+    ws?.close();
+  };
+}
