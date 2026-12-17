@@ -4,7 +4,7 @@ Signal platform for US stocks, ETFs and crypto. Python computes every number and
 LLMs only read text (news, filings, transcripts) and return structured, logged, measurable opinions.
 
 > v3 is a review of the v2.0 plan. All versions, prices and model specs were checked on 2026-12-17.
-> Section 9 lists what changed from v2.0 and why.
+> Section 9 lists what changed from v2.0 and why. Section 10 lists the implementation status.
 
 ---
 
@@ -72,6 +72,7 @@ qualify. That cuts local and cloud calls by an order of magnitude.
 Traderz/
 ├── ARCHITECTURE.md · MONETIZATION.md · README.md
 ├── docker-compose.yml               # PostgreSQL only
+├── .env.example
 ├── .env.example
 ├── backend/
 │   ├── requirements.txt
@@ -182,3 +183,21 @@ veto hit rate) because that is what proves the system works.
 - "Lie detection" / `manipulation_risk` is an unvalidated LLM opinion. Treat it as a hypothesis until Phase 4 data proves it.
 - Shorting stocks needs margin/borrow; Alpaca paper allows it, your real broker may not.
 - Finnhub economic-calendar availability on the free tier is unverified.
+
+---
+
+## 10. Implementation status
+
+| Area | Status |
+| :--- | :--- |
+| Indicators, playbook, risk engine, outcome simulation | Done |
+| Data: Alpaca (stocks/ETFs, regular hours via NYSE calendar), ccxt (crypto), yfinance (dev), demo mode | Done |
+| Finnhub news + earnings, SEC EDGAR filings | Done (needs keys / User-Agent) |
+| Macro calendar | Manual list `MACRO_EVENTS` (Finnhub economic calendar tier unverified) |
+| Backtest CLI | Done (exit at TP1 or SL; TP2 not simulated) |
+| Pipeline, Postgres, dedup, scheduler, Telegram, WebSocket | Done |
+| Local LLM triage (OpenAI-compatible) | Done, off by default |
+| GPT-6.3 Astra auditor with triggers + monthly budget | Done (synchronous; Batch API not used yet) |
+| Dashboard, performance tab, Alpaca paper bracket orders | Done |
+| Playwright UI + API tests (demo mode) | Done |
+| Database migrations | Not yet: tables are created on startup. Add Alembic before the first schema change in production. |

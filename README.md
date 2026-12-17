@@ -1,40 +1,74 @@
 # Traderz
 
-Signal engine for US stocks, ETFs and crypto: deterministic technical playbook in Python, local LLM for news triage,
-GPT-6.3 Astra for gated narrative audits, React dashboard and Telegram alerts.
+Signal engine for US stocks, ETFs and crypto. A deterministic playbook in Python finds setups, a local LLM triages
+news, GPT-6.3 Astra audits narratives on high-signal events, and a React dashboard plus Telegram deliver the tickets.
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): stack, pipeline, playbook, roadmap, changes vs v2.0
+- [ARCHITECTURE.md](ARCHITECTURE.md): stack, pipeline, playbook, roadmap
 - [MONETIZATION.md](MONETIZATION.md): business model, pricing, EU/Germany regulatory notes
 - [backend/docs/playbook.md](backend/docs/playbook.md): trading rules
 
-> Research and personal-use software. Not investment advice.
+> Research software. Not investment advice.
 
-## Status
-
-Phase 1 (data & math core). Implemented: indicators, risk engine, schemas, crypto OHLCV (ccxt), dev stock data (yfinance),
-Telegram sender, FastAPI skeleton. TODO markers show the next steps.
-
-## Run (Windows, PowerShell)
+## Quick start (demo data, no keys)
 
 ```powershell
-docker compose up -d                 # PostgreSQL
+# Backend
 cd backend
 python -m venv .venv; .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy ..\.env.example .env            # fill in keys
-pytest -q
-uvicorn app.main:app --reload        # http://localhost:8000/docs
+$env:DATA_MODE="demo"; $env:DATABASE_URL="sqlite:///traderz.db"
+uvicorn app.main:app --reload            # http://localhost:8000/docs
+
+# Frontend (second terminal)
+cd frontend
+npm install
+npm run dev                              # http://localhost:5173, proxies /api to :8000
 ```
 
-Local LLM (OpenAI-compatible, e.g. vLLM in WSL2 or llama.cpp `llama-server`), then set `LOCAL_LLM_BASE_URL` in `.env`.
+## Live setup
+
+1. `docker compose up -d` (PostgreSQL).
+2. `copy .env.example backend\.env` and fill in the keys you have. Everything is optional except market data:
+   without Alpaca keys stocks fall back to yfinance (development only).
+3. Local LLM: any OpenAI-compatible server, e.g. `vllm serve Qwen/Qwen3.8-27B` (WSL2) or llama.cpp `llama-server`,
+   then `LOCAL_LLM_ENABLED=true`.
+4. `cd frontend && npm run build`. The backend serves `frontend/dist` at http://localhost:8000.
+5. `cd backend && uvicorn app.main:app`. With `SCHEDULER_ENABLED=true` it scans at :02/:17/:32/:47,
+   stocks only during NYSE hours, crypto 24/7.
+
+TradingView alerts: POST `{"symbol": "AAPL", "secret": "<WEBHOOK_SECRET>"}` to `/api/webhook/tradingview`.
+
+## Backtest
+
+```powershell
+cd backend
+python -m app.backtest SPY --asset-class ETF --bars 3000 [--show-trades]
+```
+
+Walk-forward over 1h bars with daily context from the previous day only. Reports win rate, profit factor,
+expectancy and max drawdown in R, plus buy-and-hold for comparison. Fees and slippage: `FEE_BPS`, `SLIPPAGE_BPS`.
+
+## Tests
+
+```powershell
+cd frontend
+npx playwright install chromium          # once
+npm run test:e2e                         # builds the UI, starts the backend in demo mode, runs UI + API tests
+cd ..\backend; pytest -q                 # core math (indicators, risk engine)
+```
+
+Playwright starts the backend with `backend/.venv` (override with `PYTHON=...`), an in-memory database and a pinned
+demo clock, so runs are deterministic and need no keys. Report: `frontend/playwright-report/`.
 
 ## Layout
 
 ```text
-backend/app/core       indicators, playbook, risk engine (pure Python, tested)
-backend/app/services   market data, news, SEC, Telegram
-backend/app/agents     LLM client, triage, forensic auditor
-backend/app/schemas    TradeSignal, NarrativeAudit
-backend/app/db         SQLAlchemy models
-frontend/              Phase 4 dashboard
+backend/app/core       indicators, playbook, risk engine, outcome simulation
+backend/app/services   market data, market hours, news, SEC, Telegram, broker
+backend/app/agents     LLM clients, news triage, forensic auditor
+backend/app/pipeline.py  scan one symbol end to end
+backend/app/scanner.py   watchlist scans, alerts, scheduler
+backend/app/backtest.py  walk-forward backtest CLI
+frontend/src           React dashboard (Lightweight Charts)
+frontend/e2e           Playwright UI and API tests
 ```
