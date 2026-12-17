@@ -34,7 +34,7 @@ LLMs only read text (news, filings, transcripts) and return structured, logged, 
 | News / calendar | Finnhub (free: ~60 calls/min, **personal non-commercial only**) | Paid plan needed once monetised. Economic-calendar endpoint tier not verified. |
 | Filings & insiders | SEC EDGAR (10-K, 10-Q, 8-K, Form 4) | Free; SEC requires a descriptive `User-Agent` and ≤10 req/s. |
 | Local LLM (RTX 5090, 32 GB) | **Qwen3.8-27B** (dense, Apache-2.0, 262k native ctx) via vLLM or llama.cpp, OpenAI-compatible API | One model for triage and summaries. Alternative: Inkling 2 Mini (26.4B MoE, 5.4B active, ~20 GB NVFP4/MXFP8, Apache-2.0, released 2026-11-20). The two cannot sit in 32 GB together. Qwen3.6 is superseded by 3.8. |
-| Cloud LLM | **GPT-6.3 Astra** (`gpt-6.3-astra`) | 1.05M ctx (922k in / 128k out). $8 in / $0.40 cached / $40 out per 1M tokens; **above 272k input the whole request costs $16 / $60**. Structured outputs and Batch API (-50%) supported. |
+| Cloud LLM (narrative audit) | **Default: Anthropic Opus 5.5** (`claude-opus-5-5`, `AUDIT_PROVIDER=anthropic`). Alternative: **GPT-6.3 Astra** (`gpt-6.3-astra`, `AUDIT_PROVIDER=openai`) | Opus 5.5: 1M ctx, $4 in / $0.20 cache read / $20 out per 1M tokens, structured outputs, server-side refusal fallback. Astra: 1.05M ctx, $8 / $0.40 / $40; **above 272k input the whole request costs $16 / $60**. |
 | Database | PostgreSQL 17 (single instance) | Dedup via unique key `(symbol, timeframe, bar_ts)`. Add TimescaleDB/Redis only when a measured need appears. |
 | Frontend | Vite + React + TypeScript + Lightweight Charts v5.4 | FastAPI is already the backend, so Next.js SSR is not needed. Keep the TradingView attribution logo (`attributionLogo`, on by default). |
 | Alerts / execution | Telegram Bot API; Alpaca **paper** trading | Live execution only for your own account. |
@@ -53,7 +53,7 @@ LLMs only read text (news, filings, transcripts) and return structured, logged, 
  4. Playbook         Deterministic rules from section 5 -> candidate LONG/SHORT or NO_TRADE
                      NO_TRADE -> log and stop (most bars end here)
  5. Text triage      Local Qwen3.8-27B: dedupe/summarise news, tag catalysts, hype flag (JSON)
- 6. Forensic audit   GPT-6.3 Astra, ONLY if: earnings/8-K/10-K in last 48h, RVOL >= 2.0,
+ 6. Forensic audit   Cloud model (Opus 5.5 default), ONLY if: earnings/8-K/10-K in last 48h, RVOL >= 2.0,
    (optional)        or price-vs-news divergence -> NarrativeAudit (structured output)
                      Respects MONTHLY_CLOUD_BUDGET_USD; non-urgent filings go via Batch API
  7. Risk engine      Veto, stop distance, R:R, position size                    (Python)
@@ -91,7 +91,7 @@ Traderz/
 │   │   ├── agents/
 │   │   │   ├── llm_client.py        # One OpenAI-compatible client for local and cloud
 │   │   │   ├── triage.py            # Local model: news summary + catalyst tags
-│   │   │   ├── forensic_auditor.py  # GPT-6.3 Astra, gated + budgeted
+│   │   │   ├── forensic_auditor.py  # Opus 5.5 / GPT-6.3 Astra, gated + budgeted
 │   │   │   └── prompts.py
 │   │   ├── schemas/
 │   │   │   ├── trade_signal.py
@@ -150,7 +150,7 @@ veto hit rate) because that is what proves the system works.
 | 1. Data & math | Providers, indicators, playbook, risk engine, tests | Indicators match a reference (e.g. TradingView) on 3 symbols; tests green. |
 | 2. Backtest | Run playbook over 2–5 years of history, walk-forward, fees + slippage | Positive expectancy out-of-sample vs buy-and-hold. If not, fix rules before adding any LLM. |
 | 3. Shadow mode + local LLM | Live scheduler, Postgres logging, Qwen3.8 triage, Telegram alerts | 4+ weeks running without manual fixes. |
-| 4. Forensic auditor | GPT-6.3 Astra behind triggers and budget cap | Show that vetoed trades performed worse than non-vetoed ones. Otherwise drop the veto. |
+| 4. Forensic auditor | Cloud audit (Opus 5.5 default) behind triggers and budget cap | Show that vetoed trades performed worse than non-vetoed ones. Otherwise drop the veto. |
 | 5. Dashboard + paper trading | React UI, Alpaca paper orders | **≥ 200 paper trades** or 3+ months before any live money. 50 signals are too few to tell skill from luck. |
 
 ---
@@ -169,14 +169,14 @@ veto hit rate) because that is what proves the system works.
 | Free data (yfinance / IEX) | Full-market volume feed | RVOL is the core filter and is wrong on partial volume. |
 | Stocks/ETFs only | + Crypto via ccxt | Project goal. 24/7 scheduling, LONG-only spot, no SEC step. |
 | Paper trade 50 signals | Backtest first, then ≥ 200 paper trades | Statistical significance. |
-| No cloud cost control | Trigger gate + monthly budget + Batch API + prompt caching | GPT-6.3 Astra output is $40/1M; >272k-token inputs double the price. |
+| No cloud cost control | Trigger gate + monthly budget + Batch API + prompt caching | Opus 5.5 output is $20/1M, Astra $40/1M; Astra doubles above 272k input tokens. |
 | Spanish/English mix | English identifiers | Consistency. |
 
 ### Cloud cost estimate (assumptions marked)
 
-- One 10-K audit: ~80k input tokens (assumption) + ~3k output → 80k×$8/1M + 3k×$40/1M ≈ **$0.76**, or ≈ $0.38 via Batch.
-- 8-K / news audit: ~15k in + 2k out ≈ **$0.20**.
-- Keep inputs under 272k tokens per request (chunk big filings), or the price doubles.
+- One 10-K audit, ~80k input tokens (assumption) + ~3k output: Opus 5.5 ≈ **$0.38**; GPT-6.3 Astra ≈ $0.76.
+- 8-K / news audit, ~15k in + 2k out: Opus 5.5 ≈ **$0.10**; Astra ≈ $0.20.
+- With Astra keep inputs under 272k tokens per request, or the price doubles.
 
 ### Open points
 
@@ -196,8 +196,8 @@ veto hit rate) because that is what proves the system works.
 | Macro calendar | Manual list `MACRO_EVENTS` (Finnhub economic calendar tier unverified) |
 | Backtest CLI | Done (exit at TP1 or SL; TP2 not simulated) |
 | Pipeline, Postgres, dedup, scheduler, Telegram, WebSocket | Done |
-| Local LLM triage (OpenAI-compatible) | Done, off by default |
-| GPT-6.3 Astra auditor with triggers + monthly budget | Done (synchronous; Batch API not used yet) |
+| Local LLM triage (OpenAI-compatible) | Done, disabled for now (`LOCAL_LLM_ENABLED=false`) while the GPUs are busy |
+| Narrative auditor (Opus 5.5 default, GPT-6.3 Astra optional) with triggers + monthly budget | Done (synchronous; Batch API not used yet) |
 | Dashboard, performance tab, Alpaca paper bracket orders | Done |
 | Playwright UI + API tests (demo mode) | Done |
 | Database migrations | Not yet: tables are created on startup. Add Alembic before the first schema change in production. |

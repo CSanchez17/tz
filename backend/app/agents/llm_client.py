@@ -1,7 +1,8 @@
-"""OpenAI-compatible clients: local server (vLLM / llama.cpp) and the cloud API."""
+"""LLM clients: local OpenAI-compatible server (vLLM / llama.cpp) and the cloud audit providers."""
 
 from functools import lru_cache
 
+import anthropic
 from openai import OpenAI
 
 from app.config import settings
@@ -13,5 +14,10 @@ def local() -> OpenAI:
 
 
 @lru_cache(maxsize=1)
-def cloud() -> OpenAI:
+def openai_cloud() -> OpenAI:
     return OpenAI(api_key=settings.openai_api_key, timeout=600)
+
+
+@lru_cache(maxsize=1)
+def anthropic_cloud() -> anthropic.Anthropic:
+    return anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=600)

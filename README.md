@@ -1,7 +1,8 @@
 # Traderz
 
 Signal engine for US stocks, ETFs and crypto. A deterministic playbook in Python finds setups, a local LLM triages
-news, GPT-6.3 Astra audits narratives on high-signal events, and a React dashboard plus Telegram deliver the tickets.
+news (optional), a cloud model (Anthropic Opus 5.5 by default, GPT-6.3 Astra optional) audits narratives on
+high-signal events, and a React dashboard plus Telegram deliver the tickets.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): stack, pipeline, playbook, roadmap
 - [MONETIZATION.md](MONETIZATION.md): business model, pricing, EU/Germany regulatory notes
@@ -30,10 +31,12 @@ npm run dev                              # http://localhost:5173, proxies /api t
 1. `docker compose up -d` (PostgreSQL).
 2. `copy .env.example backend\.env` and fill in the keys you have. Everything is optional except market data:
    without Alpaca keys stocks fall back to yfinance (development only).
-3. Local LLM: any OpenAI-compatible server, e.g. `vllm serve Qwen/Qwen3.8-27B` (WSL2) or llama.cpp `llama-server`,
+3. Narrative audit: set `ANTHROPIC_API_KEY` (default provider) or `AUDIT_PROVIDER=openai` + `OPENAI_API_KEY`.
+   Spend is capped by `MONTHLY_CLOUD_BUDGET_USD`.
+4. Local LLM (optional, off by default): any OpenAI-compatible server, e.g. `vllm serve Qwen/Qwen3.8-27B` (WSL2) or llama.cpp `llama-server`,
    then `LOCAL_LLM_ENABLED=true`.
-4. `cd frontend && npm run build`. The backend serves `frontend/dist` at http://localhost:8000.
-5. `cd backend && uvicorn app.main:app`. With `SCHEDULER_ENABLED=true` it scans at :02/:17/:32/:47,
+5. `cd frontend && npm run build`. The backend serves `frontend/dist` at http://localhost:8000.
+6. `cd backend && uvicorn app.main:app`. With `SCHEDULER_ENABLED=true` it scans at :02/:17/:32/:47,
    stocks only during NYSE hours, crypto 24/7.
 
 TradingView alerts: POST `{"symbol": "AAPL", "secret": "<WEBHOOK_SECRET>"}` to `/api/webhook/tradingview`.

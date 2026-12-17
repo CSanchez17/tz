@@ -72,7 +72,8 @@ Order: build and use privately (3–6 months) → public track record → legal 
 
 ### Unit economics (verify)
 
-- Cloud LLM: 10-K audit ≈ $0.76 (≈ $0.38 Batch); news/8-K audit ≈ $0.20 → Pro worst case 20 × $0.76 ≈ $15/user/month.
+- Cloud LLM (Opus 5.5 default): 10-K audit ≈ $0.38; news/8-K audit ≈ $0.10 → Pro worst case 20 × $0.38 ≈ $7.60/user/month
+  (GPT-6.3 Astra roughly doubles this).
   Cache audits per filing and share them across users: one 10-K audit serves every subscriber → real cost per user falls with scale.
 - Local model: electricity only, but a single RTX 5090 does not scale to many users. For >~50 active users, budget
   a hosted inference endpoint or route triage to a cheap cloud model.

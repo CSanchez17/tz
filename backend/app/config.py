@@ -23,12 +23,18 @@ class Settings(BaseSettings):
     sec_user_agent: str = "Traderz research admin@example.com"
     crypto_exchange: str = "kraken"
 
-    # LLMs (OpenAI-compatible)
+    # Local LLM for news triage (OpenAI-compatible server). Off until the GPUs are free.
     local_llm_enabled: bool = False
     local_llm_base_url: str = "http://localhost:8000/v1"
     local_llm_model: str = "Qwen/Qwen3.8-27B"
+
+    # Cloud narrative audit
+    audit_provider: Literal["anthropic", "openai"] = "anthropic"
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-5-5"
+    anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     openai_api_key: str = ""
-    cloud_llm_model: str = "gpt-6.3-astra"
+    openai_model: str = "gpt-6.3-astra"
     monthly_cloud_budget_usd: float = 30.0
     filing_max_chars: int = 400_000  # ~100k tokens, keeps requests far below the 272k long-context price tier
 
