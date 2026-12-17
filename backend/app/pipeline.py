@@ -1,0 +1,104 @@
+"""Scan pipeline: data -> features -> playbook -> (triage, audit) -> risk -> persist."""
+
+import logging
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.agents import forensic_auditor
+from app.agents.triage import triage
+from app.config import AssetClass, settings
+from app.core.indicators import add_features
+from app.core.outcome import simulate
+from app.core.playbook import EventContext, build_signal
+from app.core.risk_engine import evaluate
+from app.db.models import SignalRecord
+from app.schemas.trade_signal import TradeSignal
+from app.services import news_provider, sec_collector
+from app.services.market_provider import get_bars
+
+log = logging.getLogger(__name__)
+ACTIONABLE = {"LONG", "SHORT"}
+TRACKED = ACTIONABLE | {"VETOED"}  # vetoed signals are tracked too, to measure whether the veto helps
+
+
+def scan_symbol(db: Session, symbol: str, asset_class: AssetClass) -> tuple[SignalRecord, bool]:
+    """Evaluate the last closed bar. Returns (record, created); created=False when the bar was already evaluated."""
+    tf = settings.entry_timeframe
+    daily = add_features(get_bars(symbol, asset_class, "1d", 300))
+    intraday = add_features(get_bars(symbol, asset_class, "1h", 300))
+    bar_ts = intraday.index[-1].to_pydatetime()
+
+    existing = _find(db, symbol, tf, bar_ts)
+    if existing:
+        return existing, False
+
+    is_equity = asset_class != "CRYPTO"
+    events = EventContext(
+        earnings_dates=news_provider.earnings_dates(symbol) if asset_class == "STOCK" else [],
+        macro_events=news_provider.macro_events(),
+    )
+    ev = build_signal(symbol, asset_class, daily, intraday, events, tf)
+    rec = SignalRecord(symbol=symbol, asset_class=asset_class, timeframe=tf, bar_ts=bar_ts, status=ev.status, reasons=ev.reasons)
+
+    if ev.signal:
+        last = intraday.iloc[-1]
+        news = news_provider.company_news(symbol) if is_equity else []
+        tri = triage(symbol, news)
+        filings = sec_collector.recent_filings(symbol, days=2) if asset_class == "STOCK" else []
+        move = float(last["close"] - intraday["close"].iloc[-6])
+        divergence = bool(tri and abs(move) > last["atr14"] and (tri.sentiment > 0) != (move > 0))
+        now = datetime.now(timezone.utc)
+        earnings_recent = any(timedelta(0) <= now - d <= timedelta(days=2) for d in events.earnings_dates)
+        audit = None
+        if forensic_auditor.should_audit(bool(filings), earnings_recent, float(last["rvol"]), divergence, db):
+            market = {"close": float(last["close"]), "move_5_bars": move, "rvol": float(last["rvol"]), "atr14": float(last["atr14"])}
+            audit = forensic_auditor.audit(symbol, market, news, filings, db)
+
+        risk = evaluate(ev.signal, float(last["atr14"]), audit)
+        if risk.approved:
+            rec.status = ev.signal.action
+        else:
+            rec.status = "VETOED" if any(r.startswith("narrative veto") for r in risk.reasons) else "REJECTED"
+        rec.reasons = risk.reasons
+        rec.signal = ev.signal.model_dump(mode="json")
+        rec.risk = risk.model_dump()
+        rec.triage = tri.model_dump() if tri else None
+        rec.audit = audit.model_dump() if audit else None
+        rec.outcome = "OPEN" if rec.status in TRACKED else None
+
+    db.add(rec)
+    try:
+        db.commit()
+    except IntegrityError:  # another worker evaluated the same bar
+        db.rollback()
+        return _find(db, symbol, tf, bar_ts), False
+    return rec, True
+
+
+def update_outcomes(db: Session) -> int:
+    """Grade OPEN signals against the bars that closed after them."""
+    open_recs = db.scalars(select(SignalRecord).where(SignalRecord.outcome == "OPEN")).all()
+    by_symbol: dict[str, list[SignalRecord]] = defaultdict(list)
+    for r in open_recs:
+        by_symbol[r.symbol].append(r)
+    changed = 0
+    for symbol, recs in by_symbol.items():
+        bars = get_bars(symbol, recs[0].asset_class, "1h", 300)
+        for r in recs:
+            ts = r.to_dict()["bar_ts"]
+            res = simulate(TradeSignal(**r.signal), bars[bars.index > ts], settings.signal_expiry_bars)
+            if res.outcome != "OPEN":
+                r.outcome, r.outcome_r = res.outcome, res.r
+                changed += 1
+    db.commit()
+    return changed
+
+
+def _find(db: Session, symbol: str, tf: str, bar_ts: datetime) -> SignalRecord | None:
+    return db.scalar(
+        select(SignalRecord).where(SignalRecord.symbol == symbol, SignalRecord.timeframe == tf, SignalRecord.bar_ts == bar_ts)
+    )

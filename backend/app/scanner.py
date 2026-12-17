@@ -1,0 +1,49 @@
+"""Runs scans for the watchlist, sends alerts and pushes updates. Used by the scheduler and the API."""
+
+import logging
+
+from app.config import settings
+from app.db.session import SessionLocal
+from app.pipeline import ACTIONABLE, scan_symbol, update_outcomes
+from app.realtime import broadcaster
+from app.services import telegram_notifier
+from app.services.market_hours import stock_scan_due
+
+log = logging.getLogger(__name__)
+
+
+def scan(symbols: list[str] | None = None, respect_market_hours: bool = False) -> list[dict]:
+    watchlist = settings.watchlist()
+    results = []
+    with SessionLocal() as db:
+        for symbol in symbols or list(watchlist):
+            asset_class = watchlist[symbol]
+            if respect_market_hours and asset_class != "CRYPTO" and settings.data_mode == "live" and not stock_scan_due():
+                continue
+            try:
+                rec, created = scan_symbol(db, symbol, asset_class)
+            except Exception:
+                log.exception("scan failed for %s", symbol)
+                continue
+            data = rec.to_dict()
+            results.append(data)
+            if created:
+                broadcaster.publish({"type": "signal", "data": data})
+                if rec.status in ACTIONABLE:
+                    telegram_notifier.send(telegram_notifier.format_ticket(data))
+        try:
+            if update_outcomes(db):
+                broadcaster.publish({"type": "outcomes"})
+        except Exception:
+            log.exception("outcome update failed")
+    return results
+
+
+def start_scheduler():
+    from apscheduler.schedulers.background import BackgroundScheduler
+
+    scheduler = BackgroundScheduler(timezone="UTC")
+    # A few minutes after each quarter hour so hourly bars are closed and published by the provider.
+    scheduler.add_job(scan, "cron", minute="2,17,32,47", kwargs={"respect_market_hours": True}, max_instances=1, coalesce=True)
+    scheduler.start()
+    return scheduler
