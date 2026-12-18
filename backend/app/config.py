@@ -29,7 +29,8 @@ class Settings(BaseSettings):
     local_llm_model: str = "Qwen/Qwen3.8-27B"
 
     # Cloud narrative audit
-    audit_provider: Literal["anthropic", "openai"] = "anthropic"
+    # "simulated" = deterministic rule-based audit, no API key and no cost (default until a key is configured)
+    audit_provider: Literal["simulated", "anthropic", "openai"] = "simulated"
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"

@@ -31,7 +31,8 @@ npm run dev                              # http://localhost:5173, proxies /api t
 1. `docker compose up -d` (PostgreSQL).
 2. `copy .env.example backend\.env` and fill in the keys you have. Everything is optional except market data:
    without Alpaca keys stocks fall back to yfinance (development only).
-3. Narrative audit: set `ANTHROPIC_API_KEY` (default provider) or `AUDIT_PROVIDER=openai` + `OPENAI_API_KEY`.
+3. Narrative audit: runs simulated by default (rule-based, no key, no cost). For a real audit set
+   `AUDIT_PROVIDER=anthropic` + `ANTHROPIC_API_KEY`, or `AUDIT_PROVIDER=openai` + `OPENAI_API_KEY`.
    Spend is capped by `MONTHLY_CLOUD_BUDGET_USD`.
 4. Local LLM (optional, off by default): any OpenAI-compatible server, e.g. `vllm serve Qwen/Qwen3.8-27B` (WSL2) or llama.cpp `llama-server`,
    then `LOCAL_LLM_ENABLED=true`.

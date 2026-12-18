@@ -197,7 +197,7 @@ veto hit rate) because that is what proves the system works.
 | Backtest CLI | Done (exit at TP1 or SL; TP2 not simulated) |
 | Pipeline, Postgres, dedup, scheduler, Telegram, WebSocket | Done |
 | Local LLM triage (OpenAI-compatible) | Done, disabled for now (`LOCAL_LLM_ENABLED=false`) while the GPUs are busy |
-| Narrative auditor (Opus 5.5 default, GPT-6.3 Astra optional) with triggers + monthly budget | Done (synchronous; Batch API not used yet) |
+| Narrative auditor with triggers + monthly budget | Done. Default `AUDIT_PROVIDER=simulated` (rule-based stand-in, no API call); `anthropic` (Opus 5.5) or `openai` (GPT-6.3 Astra) for real audits |
 | Dashboard, performance tab, Alpaca paper bracket orders | Done |
 | Playwright UI + API tests (demo mode) | Done |
 | Database migrations | Not yet: tables are created on startup. Add Alembic before the first schema change in production. |
