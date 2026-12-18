@@ -7,13 +7,14 @@ from app.db.session import SessionLocal
 from app.pipeline import ACTIONABLE, alert_text, scan_strategies, scan_symbol, update_outcomes
 from app.realtime import broadcaster
 from app.services import telegram_notifier
+from app.services import watchlist as wl_service
 from app.services.market_hours import stock_scan_due
 
 log = logging.getLogger(__name__)
 
 
 def scan(symbols: list[str] | None = None, respect_market_hours: bool = False) -> list[dict]:
-    watchlist = settings.watchlist()
+    watchlist = wl_service.current()
     results = []
     with SessionLocal() as db:
         for symbol in symbols or list(watchlist):

@@ -153,7 +153,9 @@ See `backend/app/schemas/`. Changes vs v2.0:
 ## 7. Dashboard (Phase 4)
 
 Left watchlist with last price, day change and status badges (`NO TRADE`, `LONG`, `SHORT`, `VETOED: NARRATIVE`,
-`BLOCKED: EVENT`). Centre chart (1h/1d) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines, and
+`BLOCKED: EVENT`). The watchlist is editable in the UI (table `watchlist_items`, seeded once from the `WATCHLIST_*`
+settings; a new ticker is accepted only if daily bars load; removing one keeps its signal and alert history). Strategy
+alerts can also raise browser desktop notifications (opt-in per browser, delivered over the WebSocket). Centre chart (1h/1d) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines, and
 under it the **daily technical-analysis strategies** (§5.1) for the selected symbol. Right panel with ticket, risk
 numbers, 3 failure reasons, **playbook checks** (each gate pass/fail with its value, from `/api/checks`, so a NO_TRADE
 explains what is missing) and the narrative audit. Left column also has the **strategy alert** feed. An **Analysis**

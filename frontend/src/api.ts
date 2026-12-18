@@ -247,6 +247,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   config: () => request<PublicConfig>("/api/config"),
   watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
+  addSymbol: (symbol: string, asset_class?: string) =>
+    request<{ symbol: string }>("/api/watchlist", { method: "POST", body: JSON.stringify({ symbol, asset_class }) }),
+  removeSymbol: (symbol: string) =>
+    request<{ removed: string }>(`/api/watchlist/${encodeURIComponent(symbol)}`, { method: "DELETE" }),
   signals: () => request<SignalRecord[]>("/api/signals?status=LONG&status=SHORT&status=VETOED&limit=50"),
   candles: (symbol: string, timeframe: Timeframe) =>
     request<Candle[]>(`/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}`),
@@ -271,14 +275,30 @@ export const api = {
   performance: () => request<Performance>("/api/performance"),
 };
 
-export function subscribe(onMessage: () => void, onStatus: (connected: boolean) => void = () => {}): () => void {
+export type LiveEvent =
+  | { type: "alert"; data: Alert }
+  | { type: "signal"; data: SignalRecord }
+  | { type: "outcomes" | "watchlist" };
+
+export function subscribe(
+  onMessage: (event: LiveEvent | null) => void,
+  onStatus: (connected: boolean) => void = () => {},
+): () => void {
   let ws: WebSocket | null = null;
   let closed = false;
   const connect = () => {
     const proto = location.protocol === "https:" ? "wss" : "ws";
     ws = new WebSocket(`${proto}://${location.host}/api/ws`);
     ws.onopen = () => onStatus(true);
-    ws.onmessage = onMessage;
+    ws.onmessage = (m) => {
+      let event: LiveEvent | null = null;
+      try {
+        event = JSON.parse(m.data);
+      } catch {
+        /* non-JSON keepalive: still refresh */
+      }
+      onMessage(event);
+    };
     ws.onclose = () => {
       onStatus(false);
       if (!closed) setTimeout(connect, 2000);

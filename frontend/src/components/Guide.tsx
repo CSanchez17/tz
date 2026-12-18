@@ -56,7 +56,12 @@ export default function Guide({ onStartTour }: Props) {
         <h2>The screen</h2>
         <dl className="glossary">
           <dt>Watchlist</dt>
-          <dd>Every symbol with its last price, change since the previous daily close and its latest status.</dd>
+          <dd>
+            Every symbol with its last price, change since the previous daily close and its latest status. Click{" "}
+            <b>Edit</b> to add a ticker (for example TSLA, VWCE.DE for Xetra, SOL/USD for crypto, ^NDX for an index;
+            choose Stock or ETF for plain tickers) or remove one with ×. A new ticker is only added if price data is
+            found for it. Removing a symbol keeps its past signals and alerts.
+          </dd>
           <dt>Chart</dt>
           <dd>
             Candles with volume, EMA 20 (orange) and EMA 200 (purple). Switch 1h/1d at the top. When there is a setup,
@@ -87,7 +92,9 @@ export default function Guide({ onStartTour }: Props) {
           <dt>Analysis tab</dt>
           <dd>
             The same four strategies for every symbol in one table, with the consensus (how many are long). Click a row
-            for the guidance and price levels, or "Chart" to open the symbol on the dashboard.
+            for the guidance and price levels, or "Chart" to open the symbol on the dashboard. A tag such as{" "}
+            <b>SELL today · RSI(2) pullback</b> next to the verdict means one rule changed state on the last close
+            while the overall verdict (which follows the majority of the rules) stayed the same.
           </dd>
           <dt>Portfolio tab</dt>
           <dd>
@@ -99,7 +106,11 @@ export default function Guide({ onStartTour }: Props) {
           <dt>Signal feed</dt>
           <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: TP1, stop loss or not filled.</dd>
           <dt>Strategy alerts</dt>
-          <dd>Every BUY or SELL from the daily strategies, newest first. Also sent to Telegram if configured.</dd>
+          <dd>
+            Every BUY or SELL from the daily strategies, newest first. Also sent to Telegram if configured. Click{" "}
+            <b>Alerts: off</b> in the header to get a desktop notification for each new alert in this browser (the tab
+            must stay open; your browser asks for permission once).
+          </dd>
           <dt>Scan now</dt>
           <dd>
             Runs the whole pipeline immediately. Otherwise it runs every 15 minutes: stocks, ETFs and indices while
@@ -182,7 +193,7 @@ export default function Guide({ onStartTour }: Props) {
         <h2>Settings</h2>
         <p>
           Configured in <code>backend/.env</code> (copy <code>.env.example</code>), then run <code>redeploy.bat</code>:
-          watchlist (<code>WATCHLIST_STOCKS</code>, <code>WATCHLIST_ETFS</code>, <code>WATCHLIST_INDICES</code>, <code>WATCHLIST_CRYPTO</code>; Xetra tickers end in .DE and are quoted in EUR), account size and risk per trade, Alpaca keys (better data and paper trading), Finnhub (news, earnings), Telegram bot, audit provider
+          the starting watchlist (<code>WATCHLIST_STOCKS</code>, <code>WATCHLIST_ETFS</code>, <code>WATCHLIST_INDICES</code>, <code>WATCHLIST_CRYPTO</code>; Xetra tickers end in .DE and are quoted in EUR; only used while the saved watchlist is empty, afterwards edit it on the dashboard), account size and risk per trade, Alpaca keys (better data and paper trading), Finnhub (news, earnings), Telegram bot, audit provider
           and monthly AI budget.
         </p>
       </article>
