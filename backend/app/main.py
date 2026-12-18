@@ -15,13 +15,13 @@ from app import scanner
 from app.agents.forensic_auditor import spent_this_month
 from app.config import settings, symbol_info
 from app.core import strategies
-from app.core.indicators import add_features
+from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
 from app.db.models import Position, SignalRecord, StrategyAlert
 from app.db.session import get_db, init_db
 from app.realtime import broadcaster
-from app.services import analysis, broker, news_provider, positions
+from app.services import analysis, broker, fx, news_provider, positions
 from app.services.market_provider import get_bars
 from app.services.quotes import quotes
 
@@ -130,11 +130,25 @@ def get_signal(signal_id: int, db: Session = Depends(get_db)) -> dict:
 
 
 @app.get("/api/candles")
-def candles(symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000)) -> list[dict]:
+def candles(
+    symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000), currency: str | None = None
+) -> list[dict]:
     if timeframe not in ("1h", "1d"):
         raise HTTPException(400, "timeframe must be 1h or 1d")
-    # Extra history so the EMAs are warmed up on the first returned bar.
-    df = add_features(get_bars(_known(symbol), settings.watchlist()[symbol], timeframe, limit + 200)).tail(limit)  # type: ignore[arg-type]
+    asset_class = settings.watchlist()[_known(symbol)]
+    native = symbol_info(symbol, asset_class)["currency"]
+    target = (currency or native).upper()
+    # Extra history so the indicators are warmed up on the first returned bar.
+    df = get_bars(symbol, asset_class, timeframe, limit + 200)  # type: ignore[arg-type]
+    try:
+        fx_factor = fx.factors(df.index, native, target)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    df = df.copy()
+    for col in ("open", "high", "low", "close"):
+        df[col] = df[col] * fx_factor
+    df = chart_indicators(add_features(df)).tail(limit)
+    fx_factor = fx_factor.reindex(df.index)
 
     def num(x: float) -> float | None:
         return None if x != x else round(float(x), 6)  # NaN -> None
@@ -147,8 +161,8 @@ def candles(symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000)
             "low": r.low,
             "close": r.close,
             "volume": r.volume,
-            "ema20": num(r.ema20),
-            "ema200": num(r.ema200),
+            "fx": round(float(fx_factor[ts]), 6),
+            **{k: num(getattr(r, k)) for k in CHART_INDICATORS},
         }
         for ts, r in df.iterrows()
     ]

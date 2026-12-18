@@ -84,6 +84,13 @@ export default function Guide({ onStartTour }: Props) {
             that would trigger the next sell or buy signal. It is based on the last closed day and changes at most once
             a day.
           </dd>
+          <dt>Chart tools</dt>
+          <dd>
+            <b>Measure</b>: click a start and an end point on the chart to see the change in percent and price, and
+            the number of bars and days between them (Esc to stop). <b>Indicators</b>: switch EMA 20/50/200, SMA 50/200,
+            Bollinger Bands, volume, and RSI or MACD in their own panels; the choice is remembered. <b>USD / EUR</b>:
+            shows the chart in the other currency, converted with each day's EUR/USD rate.
+          </dd>
           <dt>What the next daily close can change</dt>
           <dd>
             A preview inside the same box: if the next day closes above the buy level, below the sell level, or in
