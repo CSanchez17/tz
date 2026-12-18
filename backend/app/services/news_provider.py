@@ -41,3 +41,51 @@ def earnings_dates(symbol: str, days: int = 7) -> list[datetime]:
 
 def macro_events() -> list[datetime]:
     return [datetime.fromisoformat(s.replace("Z", "+00:00")) for s in settings.macro_events]
+
+
+_news_cache: dict[str, tuple[float, list[dict]]] = {}
+NEWS_TTL = 900.0
+
+
+def headlines(symbol: str, limit: int = 8) -> list[dict]:
+    """Latest headlines for a symbol: Finnhub when a key is set, otherwise Yahoo Finance via yfinance (unofficial,
+    personal use). Each item: headline, source, url, datetime (UTC ISO)."""
+    import time
+
+    if settings.data_mode == "demo":
+        now = settings.demo_now or datetime.now(timezone.utc)
+        return [
+            {"headline": f"{symbol}: demo headline about quarterly results", "source": "Demo", "url": None,
+             "datetime": (now - timedelta(hours=3)).isoformat()},
+            {"headline": f"Analyst note on {symbol} (demo)", "source": "Demo", "url": None,
+             "datetime": (now - timedelta(days=1)).isoformat()},
+        ]
+    hit = _news_cache.get(symbol)
+    if hit and time.monotonic() - hit[0] < NEWS_TTL:
+        return hit[1]
+    if settings.finnhub_api_key and not any(c in symbol for c in "/^."):
+        items = [{k: n[k] for k in ("headline", "source", "url", "datetime")} for n in company_news(symbol, days=3)]
+    else:
+        items = _yahoo_news(symbol)
+    items = sorted(items, key=lambda n: n["datetime"] or "", reverse=True)[:limit]
+    _news_cache[symbol] = (time.monotonic(), items)
+    return items
+
+
+def _yahoo_news(symbol: str) -> list[dict]:
+    from app.services.market_provider import _yf
+
+    ticker = symbol.replace("/", "-")  # BTC/USD -> BTC-USD on Yahoo
+    out = []
+    for n in _yf().Ticker(ticker).news or []:
+        c = n.get("content") or n  # yfinance >= 0.2.50 nests the fields under "content"
+        title = c.get("title")
+        if not title:
+            continue
+        when = c.get("pubDate") or c.get("providerPublishTime")
+        if isinstance(when, (int, float)):
+            when = datetime.fromtimestamp(when, timezone.utc).isoformat()
+        url = (c.get("canonicalUrl") or {}).get("url") or c.get("link")
+        source = (c.get("provider") or {}).get("displayName") or c.get("publisher")
+        out.append({"headline": title, "source": source, "url": url, "datetime": when})
+    return out

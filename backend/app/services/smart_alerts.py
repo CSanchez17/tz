@@ -1,0 +1,129 @@
+"""Alerts beyond single strategy signals: exit levels of held positions, changes of "What to do now", earnings of
+held stocks, large gaps and high-impact market days. Runs after each scan; `key` makes every alert fire once."""
+
+import logging
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.config import AssetClass, settings
+from app.db.models import Position, SmartAlert, VerdictState
+from app.services import analysis, events
+from app.services.market_provider import get_bars
+from app.services.positions import position_plan
+
+log = logging.getLogger(__name__)
+
+
+def _today():
+    return (settings.demo_now or datetime.now(timezone.utc)).date()
+
+
+def _add(db: Session, key: str, kind: str, severity: str, symbol: str | None, title: str, body: str) -> SmartAlert | None:
+    if db.scalar(select(SmartAlert.id).where(SmartAlert.key == key)):
+        return None
+    alert = SmartAlert(key=key, kind=kind, severity=severity, symbol=symbol, title=title[:160], body=body[:600])
+    db.add(alert)
+    try:
+        db.commit()
+    except IntegrityError:  # a parallel run stored it first
+        db.rollback()
+        return None
+    return alert
+
+
+def verdict_changes(db: Session, rows: list[dict]) -> list[SmartAlert]:
+    new = []
+    for r in rows:
+        v = r.get("verdict")
+        if r.get("error") or not v or v["action"] == "N/A":
+            continue
+        state = db.get(VerdictState, r["symbol"])
+        if state is None:
+            db.add(VerdictState(symbol=r["symbol"], action=v["action"], bar_ts=r["bar_ts"]))
+            db.commit()
+            continue
+        if state.action == v["action"] or state.bar_ts == r["bar_ts"]:
+            continue
+        before = state.action
+        state.action, state.bar_ts = v["action"], r["bar_ts"]
+        db.commit()
+        severity = "action" if v["action"] in ("STAY OUT", "BUY / HOLD") else "warn"
+        a = _add(db, f"verdict:{r['symbol']}:{r['bar_ts'][:10]}", "VERDICT", severity, r["symbol"],
+                 f"{r['symbol']}: {before} → {v['action']}", f"{v['headline']}. {v['detail']}")
+        if a:
+            new.append(a)
+    return new
+
+
+def position_alerts(db: Session, watchlist: dict[str, AssetClass], rows: dict[str, dict]) -> list[SmartAlert]:
+    new = []
+    today = _today()
+    for p in db.scalars(select(Position)):
+        ac = watchlist.get(p.symbol)
+        if ac is None:
+            continue
+        v = (rows.get(p.symbol) or {}).get("verdict") or {}
+        rule_exit = v["next_sell"]["price"] if v.get("next_sell") else None
+        plan = position_plan(p, ac, rule_exit)
+        bar = (rows.get(p.symbol) or {}).get("bar_ts", today.isoformat())[:10]
+        if plan:
+            if plan["action"] == "SELL":
+                a = _add(db, f"stop:{p.id}:{bar}", "STOP", "action", p.symbol, f"{p.symbol}: stop hit, sell",
+                         plan["text"] + f" Position: {p.quantity:g} bought at {p.entry_price:,.2f}.")
+                new += [a] if a else []
+            if plan["reached_target_1"]:
+                a = _add(db, f"t1:{p.id}", "TARGET", "action", p.symbol, f"{p.symbol}: target 1 reached",
+                         f"Up {plan['r_multiple']:.1f}R. Consider selling part and moving the stop to "
+                         f"{plan['stop']:,.2f}.")
+                new += [a] if a else []
+            if plan["action"] == "TAKE PROFIT" and plan["r_multiple"] >= 3:
+                a = _add(db, f"t2:{p.id}", "TARGET", "action", p.symbol, f"{p.symbol}: target 2 reached", plan["text"])
+                new += [a] if a else []
+        for day in events.earnings_dates(p.symbol) if ac == "STOCK" else []:
+            if 0 <= (day - today).days <= 2:
+                a = _add(db, f"earn:{p.symbol}:{day}", "EARNINGS", "warn", p.symbol,
+                         f"{p.symbol} reports earnings {day:%a %b %d}",
+                         "You own it. Results often gap the price 5-10% past any stop. Decide before the report: "
+                         "keep, reduce or hedge.")
+                new += [a] if a else []
+        try:
+            d = get_bars(p.symbol, ac, "1d", 30)
+            gap = d["open"].iloc[-1] / d["close"].iloc[-2] - 1
+            if abs(gap) >= 0.03:
+                a = _add(db, f"gap:{p.symbol}:{d.index[-1].date()}", "GAP", "warn", p.symbol,
+                         f"{p.symbol} gapped {gap * 100:+.1f}% at the open",
+                         "A large gap usually follows news. Check the headlines and your stop before acting.")
+                new += [a] if a else []
+        except Exception:
+            log.warning("gap check failed for %s", p.symbol, exc_info=True)
+    return new
+
+
+def calendar_alerts(db: Session) -> list[SmartAlert]:
+    today = _today()
+    new = []
+    for e in events.calendar({}, today, today + timedelta(days=1)):
+        if e["impact"] != "high":
+            continue
+        when = "Today" if e["date"] == today.isoformat() else "Tomorrow"
+        a = _add(db, f"event:{e['kind']}:{e['date']}", "EVENT", "info", None, f"{when}: {e['title']}",
+                 f"{e['what']} {e['todo']}")
+        new += [a] if a else []
+    return new
+
+
+def run(db: Session, watchlist: dict[str, AssetClass]) -> list[SmartAlert]:
+    rows = analysis.overview(watchlist)
+    by_symbol = {r["symbol"]: r for r in rows}
+    out: list[SmartAlert] = []
+    for step in (lambda: verdict_changes(db, rows), lambda: position_alerts(db, watchlist, by_symbol),
+                 lambda: calendar_alerts(db)):
+        try:
+            out += step()
+        except Exception:
+            log.exception("smart alert step failed")
+            db.rollback()
+    return out

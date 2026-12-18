@@ -100,3 +100,34 @@ class Position(Base):
             "opened_at": self.opened_at.isoformat() if self.opened_at else None,
             "note": self.note,
         }
+
+
+class SmartAlert(Base):
+    """Position, verdict and calendar alerts. `key` deduplicates: one alert per position/symbol/event and day."""
+
+    __tablename__ = "smart_alerts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(96), unique=True)
+    kind: Mapped[str] = mapped_column(String(16))  # STOP | TARGET | VERDICT | EARNINGS | GAP | EVENT
+    severity: Mapped[str] = mapped_column(String(8))  # action | warn | info
+    symbol: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    body: Mapped[str] = mapped_column(String(600))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+    def to_dict(self) -> dict:
+        out = {c.name: getattr(self, c.name) for c in self.__table__.columns}
+        if out["created_at"] is not None and out["created_at"].tzinfo is None:
+            out["created_at"] = out["created_at"].replace(tzinfo=timezone.utc)
+        return out
+
+
+class VerdictState(Base):
+    """Last "What to do now" per symbol, to alert when it changes."""
+
+    __tablename__ = "verdict_state"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    action: Mapped[str] = mapped_column(String(16))
+    bar_ts: Mapped[str] = mapped_column(String(40))

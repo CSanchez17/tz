@@ -84,6 +84,27 @@ export default function Guide({ onStartTour }: Props) {
             that would trigger the next sell or buy signal. It is based on the last closed day and changes at most once
             a day.
           </dd>
+          <dt>Market days banner and calendar</dt>
+          <dd>
+            Above the chart: high-impact days in the next three days (quad witching and index rebalances, Fed rate
+            decisions, earnings of your stocks), each with what it means and what to do. The Analysis tab lists the next
+            30 days, including monthly option expiries, US and Xetra holidays and short days. Fed dates come from the
+            Fed's published schedule; earnings dates from Yahoo Finance (or Finnhub with a key).
+          </dd>
+          <dt>News</dt>
+          <dd>The latest headlines for the selected symbol, under the decision panel (Yahoo Finance, or Finnhub with a key).</dd>
+          <dt>Exit plan</dt>
+          <dd>
+            For each position: a starting stop 2 ATR below the buy price, target 1 at 2x that risk (sell part, move the
+            stop to the buy price) and target 2 at 3x, and a trailing stop 3 ATR below the highest close since you bought
+            that only moves up. It says SELL, TAKE PROFIT or HOLD on the last daily close.
+          </dd>
+          <dt>Alerts</dt>
+          <dd>
+            After each scan: stop hit, target reached, "What to do now" changed, earnings within two days for something
+            you own, a gap of 3% or more, and big market days today or tomorrow. Each fires once, in the app, as a desktop
+            notification if switched on, and on Telegram if configured. Strategy BUY/SELL signals are listed below them.
+          </dd>
           <dt>Chart tools</dt>
           <dd>
             <b>Measure</b>: click a start and an end point on the chart to see the change in percent and price, and

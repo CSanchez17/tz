@@ -2,7 +2,7 @@ import asyncio
 import hmac
 import logging
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
@@ -18,10 +18,10 @@ from app.core import strategies
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
-from app.db.models import Position, SignalRecord, StrategyAlert
+from app.db.models import Position, SignalRecord, SmartAlert, StrategyAlert
 from app.db.session import get_db, init_db
 from app.realtime import broadcaster
-from app.services import analysis, broker, fx, news_provider, positions
+from app.services import analysis, broker, events, fx, news_provider, positions
 from app.services.market_provider import get_bars
 from app.services.quotes import quotes
 
@@ -84,6 +84,7 @@ def public_config() -> dict:
         "data_mode": settings.data_mode,
         "paper_trading": bool(settings.alpaca_api_key and settings.alpaca_secret_key),
         "watchlist": settings.watchlist(),
+        "today": (settings.demo_now or datetime.now(timezone.utc)).date().isoformat(),
     }
 
 
@@ -225,6 +226,31 @@ def strategy_backtest(symbol: str, bars: int = Query(1500, ge=300, le=5000)) -> 
     except strategies.InsufficientHistory as e:
         out["note"] = f"Not enough history to backtest {symbol}: {e}."
     return out
+
+
+@app.get("/api/events")
+def market_events(days: int = Query(30, ge=1, le=120), db: Session = Depends(get_db)) -> list[dict]:
+    """Market calendar for the next `days` days: expiries, rebalances, holidays, Fed decisions, earnings."""
+    today = (settings.demo_now or datetime.now(timezone.utc)).date()
+    held = set(db.scalars(select(Position.symbol)))
+    return events.calendar(settings.watchlist(), today, today + timedelta(days=days), held)
+
+
+@app.get("/api/news")
+def news(symbol: str) -> list[dict]:
+    try:
+        return news_provider.headlines(_known(symbol))
+    except HTTPException:
+        raise
+    except Exception as e:  # the news source is optional; the page keeps working without it
+        log.warning("news failed for %s: %s", symbol, e)
+        return []
+
+
+@app.get("/api/smart-alerts")
+def list_smart_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db)) -> list[dict]:
+    rows = db.scalars(select(SmartAlert).order_by(desc(SmartAlert.created_at), desc(SmartAlert.id)).limit(limit))
+    return [r.to_dict() for r in rows]
 
 
 @app.get("/api/alerts")

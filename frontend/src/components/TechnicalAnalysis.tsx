@@ -57,6 +57,12 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
             </span>
           )}
           : {h.advice}
+          {h.plan && (
+            <>
+              {" "}
+              <b>Exit plan:</b> {h.plan.text}
+            </>
+          )}
         </p>
       ))}
       {data && (

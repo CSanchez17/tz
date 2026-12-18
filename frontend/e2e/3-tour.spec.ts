@@ -7,7 +7,7 @@ test.describe("tour", () => {
     await page.goto("/");
     const tour = page.getByRole("dialog", { name: "Tour" });
     await expect(tour).toContainText("Welcome to Traderz");
-    const titles = ["Watchlist", "Chart", "Decision", "Playbook checks", "Technical analysis", "Strategy alerts"];
+    const titles = ["Watchlist", "Chart", "Decision", "Playbook checks", "Technical analysis", "Alerts"];
     for (const title of titles) {
       await tour.getByRole("button", { name: "Next" }).click();
       await expect(tour.getByRole("heading")).toHaveText(title);

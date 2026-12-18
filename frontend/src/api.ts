@@ -201,6 +201,7 @@ export interface PositionRow {
   action: Verdict["action"] | null;
   advice: string;
   stop: number | null;
+  plan: ExitPlan | null;
 }
 
 export interface Portfolio {
@@ -219,6 +220,49 @@ export interface Check {
   rule: string;
   ok: boolean;
   detail: string;
+}
+
+export interface MarketEvent {
+  date: string;
+  time: string | null;
+  kind: "quad_witching" | "opex" | "holiday" | "early_close" | "fed" | "earnings";
+  title: string;
+  impact: "high" | "medium" | "low";
+  scope: string;
+  symbol: string | null;
+  what: string;
+  todo: string;
+}
+
+export interface NewsItem {
+  headline: string;
+  source: string | null;
+  url: string | null;
+  datetime: string | null;
+}
+
+export interface SmartAlert {
+  id: number;
+  kind: "STOP" | "TARGET" | "VERDICT" | "EARNINGS" | "GAP" | "EVENT";
+  severity: "action" | "warn" | "info";
+  symbol: string | null;
+  title: string;
+  body: string;
+  created_at: string;
+}
+
+export interface ExitPlan {
+  atr: number;
+  initial_stop: number;
+  trailing_stop: number;
+  stop: number;
+  target_1: number;
+  target_2: number;
+  rule_exit: number | null;
+  r_multiple: number;
+  reached_target_1: boolean;
+  action: "SELL" | "TAKE PROFIT" | "HOLD";
+  text: string;
 }
 
 export interface Candle {
@@ -263,6 +307,7 @@ export interface Performance {
 export interface PublicConfig {
   data_mode: string;
   paper_trading: boolean;
+  today?: string;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -298,6 +343,9 @@ export const api = {
   },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
   alerts: () => request<Alert[]>("/api/alerts?limit=50"),
+  smartAlerts: () => request<SmartAlert[]>("/api/smart-alerts?limit=50"),
+  events: (days = 30) => request<MarketEvent[]>(`/api/events?days=${days}`),
+  news: (symbol: string) => request<NewsItem[]>(`/api/news?symbol=${encodeURIComponent(symbol)}`),
   scan: () => request<SignalRecord[]>("/api/scan", { method: "POST", body: "{}" }),
   paperOrder: (id: number) => request<{ order_id: string }>(`/api/signals/${id}/paper-order`, { method: "POST" }),
   performance: () => request<Performance>("/api/performance"),

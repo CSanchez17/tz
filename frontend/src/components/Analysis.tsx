@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { api, type AnalysisRow } from "../api";
+import MarketCalendar from "./MarketCalendar";
 import { day, price } from "../format";
 import Sparkline from "./Sparkline";
 import VerdictBox, { VerdictBadge } from "./VerdictBox";
@@ -38,6 +39,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
 
   return (
     <main className="analysis" aria-label="Analysis">
+      <MarketCalendar refreshKey={refreshKey} />
       <div className="card wide-card">
         <div className="card-title">
           <h2>Technical analysis · all symbols</h2>
