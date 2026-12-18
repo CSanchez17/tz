@@ -215,6 +215,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   config: () => request<PublicConfig>("/api/config"),
   watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
+  addSymbol: (symbol: string, asset_class?: string) =>
+    request<{ symbol: string }>("/api/watchlist", { method: "POST", body: JSON.stringify({ symbol, asset_class }) }),
+  removeSymbol: (symbol: string) =>
+    request<{ removed: string }>(`/api/watchlist/${encodeURIComponent(symbol)}`, { method: "DELETE" }),
   signals: () => request<SignalRecord[]>("/api/signals?status=LONG&status=SHORT&status=VETOED&limit=50"),
   candles: (symbol: string, timeframe: Timeframe) =>
     request<Candle[]>(`/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}`),

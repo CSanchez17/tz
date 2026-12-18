@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import scanner
 from app.agents.forensic_auditor import spent_this_month
-from app.config import settings, symbol_info
+from app.config import AssetClass, settings, symbol_info
 from app.core import strategies
 from app.core.indicators import add_features
 from app.core.outcome import metrics
@@ -21,6 +21,7 @@ from app.db.models import SignalRecord, StrategyAlert
 from app.db.session import get_db, init_db
 from app.realtime import broadcaster
 from app.services import analysis, broker, news_provider
+from app.services import watchlist as wl_service
 from app.services.market_provider import get_bars
 from app.services.quotes import quotes
 
@@ -59,7 +60,7 @@ class TradingViewAlert(BaseModel):
 
 
 def _known(symbol: str) -> str:
-    if symbol not in settings.watchlist():
+    if symbol not in wl_service.current():
         raise HTTPException(404, f"{symbol} is not on the watchlist")
     return symbol
 
@@ -74,14 +75,15 @@ def public_config() -> dict:
     return {
         "data_mode": settings.data_mode,
         "paper_trading": bool(settings.alpaca_api_key and settings.alpaca_secret_key),
-        "watchlist": settings.watchlist(),
+        "watchlist": wl_service.current(),
     }
 
 
 @app.get("/api/watchlist")
 def watchlist(db: Session = Depends(get_db)) -> list[dict]:
     out = []
-    wl = settings.watchlist()
+    wl = wl_service.current()
+    names = wl_service.names()
     prices = quotes(wl)
     for symbol, asset_class in wl.items():
         last = db.scalar(select(SignalRecord).where(SignalRecord.symbol == symbol).order_by(desc(SignalRecord.bar_ts)).limit(1))
@@ -90,7 +92,7 @@ def watchlist(db: Session = Depends(get_db)) -> list[dict]:
             {
                 "symbol": symbol,
                 "asset_class": asset_class,
-                "name": info["name"],
+                "name": names.get(symbol, info["name"]),
                 "exchange": info["exchange"],
                 "currency": info["currency"],
                 "quote": prices[symbol],
@@ -98,6 +100,33 @@ def watchlist(db: Session = Depends(get_db)) -> list[dict]:
             }
         )
     return out
+
+
+class WatchlistAdd(BaseModel):
+    symbol: str
+    asset_class: AssetClass | None = None
+    name: str | None = None
+
+
+@app.post("/api/watchlist", status_code=201)
+def watchlist_add(req: WatchlistAdd) -> dict:
+    try:
+        item = wl_service.add(req.symbol, req.asset_class, req.name)
+    except wl_service.WatchlistError as e:
+        raise HTTPException(e.status, str(e)) from e
+    broadcaster.publish({"type": "watchlist"})
+    return {"symbol": item.symbol, "asset_class": item.asset_class, "name": item.name}
+
+
+@app.delete("/api/watchlist/{symbol:path}")
+def watchlist_remove(symbol: str) -> dict:
+    """Removes the symbol from the list only; its signals and alerts stay in the database."""
+    try:
+        wl_service.remove(symbol)
+    except wl_service.WatchlistError as e:
+        raise HTTPException(e.status, str(e)) from e
+    broadcaster.publish({"type": "watchlist"})
+    return {"removed": symbol}
 
 
 @app.get("/api/signals")
@@ -125,7 +154,7 @@ def candles(symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000)
     if timeframe not in ("1h", "1d"):
         raise HTTPException(400, "timeframe must be 1h or 1d")
     # Extra history so the EMAs are warmed up on the first returned bar.
-    df = add_features(get_bars(_known(symbol), settings.watchlist()[symbol], timeframe, limit + 200)).tail(limit)  # type: ignore[arg-type]
+    df = add_features(get_bars(_known(symbol), wl_service.current()[symbol], timeframe, limit + 200)).tail(limit)  # type: ignore[arg-type]
 
     def num(x: float) -> float | None:
         return None if x != x else round(float(x), 6)  # NaN -> None
@@ -148,7 +177,7 @@ def candles(symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000)
 @app.get("/api/checks")
 def checks(symbol: str) -> dict:
     """Playbook gates on the latest closed bars: shows what is missing before a setup can trigger."""
-    asset_class = settings.watchlist()[_known(symbol)]
+    asset_class = wl_service.current()[_known(symbol)]
     daily = add_features(get_bars(symbol, asset_class, "1d", 300))
     intraday = add_features(get_bars(symbol, asset_class, "1h", 300))
     events = EventContext(
@@ -161,18 +190,19 @@ def checks(symbol: str) -> dict:
 @app.get("/api/strategies")
 def strategy_states(symbol: str) -> dict:
     """Current state of each technical-analysis strategy on closed daily bars, with what to do now."""
-    return analysis.strategy_states(_known(symbol), settings.watchlist()[symbol])  # type: ignore[arg-type]
+    return analysis.strategy_states(_known(symbol), wl_service.current()[symbol])  # type: ignore[arg-type]
 
 
 @app.get("/api/analysis")
 def analysis_overview() -> list[dict]:
     """Every watchlist symbol with the current action of each daily strategy."""
-    return analysis.overview(settings.watchlist())
+    names = wl_service.names()
+    return [r | {"name": names.get(r["symbol"], r["name"])} for r in analysis.overview(wl_service.current())]
 
 
 @app.get("/api/strategies/backtest")
 def strategy_backtest(symbol: str, bars: int = Query(1500, ge=300, le=5000)) -> dict:
-    daily = get_bars(_known(symbol), settings.watchlist()[symbol], "1d", bars)  # type: ignore[arg-type]
+    daily = get_bars(_known(symbol), wl_service.current()[symbol], "1d", bars)  # type: ignore[arg-type]
     out = {"symbol": symbol, "cost_bps_per_side": settings.fee_bps + settings.slippage_bps, "results": [], "note": None}
     try:
         out["results"] = [strategies.backtest(daily, s.id) for s in strategies.STRATEGIES]

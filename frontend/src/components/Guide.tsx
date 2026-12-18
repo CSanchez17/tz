@@ -56,7 +56,12 @@ export default function Guide({ onStartTour }: Props) {
         <h2>The screen</h2>
         <dl className="glossary">
           <dt>Watchlist</dt>
-          <dd>Every symbol with its last price, change since the previous daily close and its latest status.</dd>
+          <dd>
+            Every symbol with its last price, change since the previous daily close and its latest status. Click{" "}
+            <b>Edit</b> to add a ticker (for example TSLA, VWCE.DE for Xetra, SOL/USD for crypto, ^NDX for an index;
+            choose Stock or ETF for plain tickers) or remove one with ×. A new ticker is only added if price data is
+            found for it. Removing a symbol keeps its past signals and alerts.
+          </dd>
           <dt>Chart</dt>
           <dd>
             Candles with volume, EMA 20 (orange) and EMA 200 (purple). Switch 1h/1d at the top. When there is a setup,
@@ -174,7 +179,7 @@ export default function Guide({ onStartTour }: Props) {
         <h2>Settings</h2>
         <p>
           Configured in <code>backend/.env</code> (copy <code>.env.example</code>), then run <code>redeploy.bat</code>:
-          watchlist (<code>WATCHLIST_STOCKS</code>, <code>WATCHLIST_ETFS</code>, <code>WATCHLIST_INDICES</code>, <code>WATCHLIST_CRYPTO</code>; Xetra tickers end in .DE and are quoted in EUR), account size and risk per trade, Alpaca keys (better data and paper trading), Finnhub (news, earnings), Telegram bot, audit provider
+          the starting watchlist (<code>WATCHLIST_STOCKS</code>, <code>WATCHLIST_ETFS</code>, <code>WATCHLIST_INDICES</code>, <code>WATCHLIST_CRYPTO</code>; Xetra tickers end in .DE and are quoted in EUR; only used while the saved watchlist is empty, afterwards edit it on the dashboard), account size and risk per trade, Alpaca keys (better data and paper trading), Finnhub (news, earnings), Telegram bot, audit provider
           and monthly AI budget.
         </p>
       </article>

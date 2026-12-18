@@ -39,7 +39,8 @@ export default function App() {
       setWatchlist(w);
       setSignals(s);
       setAlerts(a);
-      setSelected((cur) => cur ?? w[0]?.symbol ?? null);
+      // keep the selection unless it was removed from the watchlist
+      setSelected((cur) => (cur && w.some((x) => x.symbol === cur) ? cur : (w[0]?.symbol ?? null)));
       setUpdatedAt(new Date());
       setError(null);
     } catch (e) {
@@ -112,7 +113,7 @@ export default function App() {
       {tab === "dashboard" ? (
         <main className="grid">
           <aside className="col left">
-            <Watchlist items={watchlist} selected={selected} onSelect={setSelected} />
+            <Watchlist items={watchlist} selected={selected} onSelect={setSelected} onChanged={refresh} />
             <AlertFeed alerts={alerts} onSelect={setSelected} />
             <SignalFeed signals={signals} onSelect={setSelected} />
           </aside>

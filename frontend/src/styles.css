@@ -209,6 +209,19 @@ select { background: var(--panel-2); color: var(--text); border: 1px solid var(-
 button.link { background: none; border: 1px solid var(--border); color: var(--blue); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 button.link:hover { background: var(--panel); }
 
+/* watchlist editing */
+.title-actions { display: flex; align-items: center; gap: 6px; }
+.list li.editing { display: flex; align-items: center; gap: 4px; }
+.list li.editing .row { flex: 1; min-width: 0; }
+button.remove { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 6px; color: var(--muted); font-size: 16px; line-height: 1; }
+button.remove:hover:not(:disabled) { color: #f87171; border-color: #7f1d1d; }
+.add-symbol { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.add-symbol input { flex: 1 1 150px; min-width: 0; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; }
+.add-symbol input:focus { outline: none; border-color: var(--blue); }
+.add-symbol p { flex-basis: 100%; margin: 0; }
+.form-error { color: #fca5a5; font-size: 12px; margin: 0 0 6px; }
+.add-symbol .form-error { margin: 0; }
+
 /* watchlist scrolls inside its card so long lists don't push over the feeds below */
 .watchlist-card { flex: 0 1 auto; max-height: 55%; display: flex; flex-direction: column; }
 .watchlist-card .list { overflow-y: auto; min-height: 0; }

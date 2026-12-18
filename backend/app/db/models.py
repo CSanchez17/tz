@@ -54,6 +54,18 @@ class LlmUsage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class WatchlistItem(Base):
+    """A symbol the user follows. Seeded from the configured defaults; removing one keeps its signal/alert history."""
+
+    __tablename__ = "watchlist_items"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    asset_class: Mapped[str] = mapped_column(String(8))
+    name: Mapped[str] = mapped_column(String(120))
+    position: Mapped[int] = mapped_column(Integer, index=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class StrategyAlert(Base):
     """A technical-analysis strategy changed state (BUY or SELL) on a closed daily bar."""
 
