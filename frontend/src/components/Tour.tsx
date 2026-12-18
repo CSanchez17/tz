@@ -41,8 +41,8 @@ const STEPS: Step[] = [
   },
   {
     target: "alerts",
-    title: "Strategy alerts",
-    body: "Every BUY or SELL from the daily strategies lands here (and on Telegram if configured).",
+    title: "Alerts",
+    body: "Stops and targets of what you own, changes of 'What to do', earnings and big market days, plus every strategy BUY or SELL (also on Telegram if configured).",
   },
   {
     target: "signals",

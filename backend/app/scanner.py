@@ -7,7 +7,7 @@ from app.config import settings
 from app.db.session import SessionLocal
 from app.pipeline import ACTIONABLE, alert_text, scan_strategies, scan_symbol, update_outcomes
 from app.realtime import broadcaster
-from app.services import telegram_notifier
+from app.services import smart_alerts, telegram_notifier
 from app.services import watchlist as wl_service
 from app.services.market_hours import stock_scan_due
 
@@ -50,6 +50,9 @@ def _scan(symbols: list[str] | None, respect_market_hours: bool) -> list[dict]:
                 broadcaster.publish({"type": "outcomes"})
         except Exception:
             log.exception("outcome update failed")
+        for alert in smart_alerts.run(db, watchlist):
+            broadcaster.publish({"type": "smart_alert", "data": alert.to_dict()})
+            telegram_notifier.send(f"{alert.title}\n{alert.body}\n\n{telegram_notifier.DISCLAIMER}")
     return results
 
 

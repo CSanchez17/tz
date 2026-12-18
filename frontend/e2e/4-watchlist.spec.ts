@@ -109,12 +109,20 @@ test.describe("alert notifications", () => {
       w.Notification = FakeNotification;
     });
     let pushAlert: () => void = () => {};
+    let pushSmart: () => void = () => {};
     await page.routeWebSocket("**/api/ws", (ws) => {
       pushAlert = () =>
         ws.send(
           JSON.stringify({
             type: "alert",
             data: { id: 9001, strategy: "rsi2_meanrev", symbol: "DEMO", bar_ts: "2026-12-14T00:00:00Z", action: "SELL", price: 123.45, guidance: "Exit at the close." },
+          }),
+        );
+      pushSmart = () =>
+        ws.send(
+          JSON.stringify({
+            type: "smart_alert",
+            data: { id: 9002, kind: "STOP", severity: "action", symbol: "DEMO", title: "Stop hit", body: "Closed below the stop at 120.00.", created_at: "2026-12-14T00:00:00Z" },
           }),
         );
     });
@@ -130,12 +138,19 @@ test.describe("alert notifications", () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes)).toEqual([
       { title: "DEMO: SELL signal", body: "rsi2_meanrev at 123.45. Exit at the close." },
     ]);
+    pushSmart();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes)).toHaveLength(2);
+    expect(await page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes)).toContainEqual({
+      title: "DEMO: Stop hit",
+      body: "Closed below the stop at 120.00.",
+    });
 
     await toggle.click();
     await expect(toggle).toHaveText("Alerts: off");
     pushAlert();
+    pushSmart();
     await page.waitForTimeout(300);
-    expect(await page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes)).toHaveLength(1);
+    expect(await page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes)).toHaveLength(2);
   });
 });
 

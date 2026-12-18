@@ -1,7 +1,7 @@
-import type { Alert } from "./api";
+import type { Alert, SmartAlert } from "./api";
 import { price } from "./format";
 
-/** Browser (desktop) notifications for new strategy alerts. Opt-in per browser; the choice is kept in localStorage. */
+/** Browser (desktop) notifications for new strategy, position and market alerts. Opt-in per browser; the choice is kept in localStorage. */
 export const NOTIFY_KEY = "traderz.notify";
 
 export type NotifyState = "unsupported" | "denied" | "off" | "on";
@@ -31,6 +31,15 @@ export function notifyAlert(alert: Alert): boolean {
   new Notification(`${alert.symbol}: ${alert.action} signal`, {
     body: `${alert.strategy} at ${price(alert.price)}. ${alert.guidance}`,
     tag: `traderz-alert-${alert.id}`, // one notification per alert, even with several tabs open
+  });
+  return true;
+}
+
+export function notifySmartAlert(alert: SmartAlert): boolean {
+  if (notifyState() !== "on") return false;
+  new Notification(alert.symbol ? `${alert.symbol}: ${alert.title}` : alert.title, {
+    body: alert.body,
+    tag: `traderz-smart-${alert.id}`,
   });
   return true;
 }

@@ -3,6 +3,7 @@ import {
   api,
   subscribe,
   type Alert,
+  type SmartAlert,
   type PositionRow,
   type PublicConfig,
   type SignalRecord,
@@ -17,9 +18,11 @@ import SignalFeed from "./components/SignalFeed";
 import SignalPanel from "./components/SignalPanel";
 import TechnicalAnalysis from "./components/TechnicalAnalysis";
 import TradingChart from "./components/TradingChart";
+import TodayBanner from "./components/TodayBanner";
+import NewsCard from "./components/NewsCard";
 import Tour, { TOUR_DONE_KEY } from "./components/Tour";
 import Watchlist from "./components/Watchlist";
-import { notifyAlert, notifyState, toggleNotify, type NotifyState } from "./notify";
+import { notifyAlert, notifySmartAlert, notifyState, toggleNotify, type NotifyState } from "./notify";
 
 const NOTIFY_LABEL: Record<NotifyState, string> = {
   on: "Alerts: on",
@@ -49,6 +52,7 @@ export default function App() {
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [signals, setSignals] = useState<SignalRecord[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [smart, setSmart] = useState<SmartAlert[]>([]);
   const [holdings, setHoldings] = useState<PositionRow[]>([]);
   const [tourOpen, setTourOpen] = useState(() => !localStorage.getItem(TOUR_DONE_KEY));
   const [selected, setSelected] = useState<string | null>(null);
@@ -65,6 +69,10 @@ export default function App() {
       setWatchlist(w);
       setSignals(s);
       setAlerts(a);
+      api
+        .smartAlerts()
+        .then(setSmart)
+        .catch(() => undefined);
       api
         .positions()
         .then((p) => setHoldings(p.positions))
@@ -83,6 +91,7 @@ export default function App() {
     refresh();
     return subscribe((event) => {
       if (event?.type === "alert") notifyAlert(event.data);
+      if (event?.type === "smart_alert") notifySmartAlert(event.data);
       refresh();
     }, setConnected);
   }, [refresh]);
@@ -158,10 +167,11 @@ export default function App() {
         <main className="grid">
           <aside className="col left">
             <Watchlist items={watchlist} selected={selected} onSelect={setSelected} onChanged={refresh} />
-            <AlertFeed alerts={alerts} onSelect={setSelected} />
+            <AlertFeed alerts={alerts} smart={smart} onSelect={setSelected} />
             <SignalFeed signals={signals} onSelect={setSelected} />
           </aside>
           <section className="col center">
+            <TodayBanner refreshKey={refreshKey} today={config?.today ?? new Date().toISOString().slice(0, 10)} />
             {selected && (
               <TradingChart symbol={selected} name={item?.name} record={item?.last ?? null} currency={item?.currency} />
             )}
@@ -179,6 +189,7 @@ export default function App() {
               paperTrading={config?.paper_trading ?? false}
               onOrdered={refresh}
             />
+            {selected && <NewsCard symbol={selected} />}
           </aside>
         </main>
       ) : tab === "analysis" ? (

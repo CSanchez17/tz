@@ -2,9 +2,13 @@
 
 from collections import defaultdict
 
+import logging
+
 from app.config import AssetClass, symbol_info
+from app.core import exit_plan
 from app.db.models import Position
 from app.services import analysis
+from app.services.market_provider import get_bars
 from app.services.quotes import quotes
 
 
@@ -20,6 +24,21 @@ def advice(action: str, verdict: dict, currency: str) -> str:
     if action == "STAY OUT":
         return "The rules are out of this market. Consider selling or protecting it with a stop." + back
     return "Not enough price history for advice yet."
+
+
+log = logging.getLogger(__name__)
+
+
+def position_plan(p: Position, asset_class: AssetClass, rule_exit: float | None) -> dict | None:
+    """Stop, targets and trailing stop for one position (None when the price history is too short)."""
+    try:
+        daily = get_bars(p.symbol, asset_class, "1d", 400)
+        if len(daily) < 30:
+            return None
+        return exit_plan.plan(daily, p.entry_price, p.opened_at, rule_exit)
+    except Exception:
+        log.warning("exit plan failed for %s", p.symbol, exc_info=True)
+        return None
 
 
 def enrich(rows: list[Position], watchlist: dict[str, AssetClass]) -> dict:
@@ -47,6 +66,7 @@ def enrich(rows: list[Position], watchlist: dict[str, AssetClass]) -> dict:
             "action": None,
             "advice": "Add the symbol to the watchlist to get prices and advice." if asset_class is None else "",
             "stop": None,
+            "plan": None,
         }
         if last is not None:
             value = p.quantity * last
@@ -57,6 +77,8 @@ def enrich(rows: list[Position], watchlist: dict[str, AssetClass]) -> dict:
         if verdict:
             row |= {"action": verdict["action"], "advice": advice(verdict["action"], verdict, info["currency"])}
             row["stop"] = verdict["next_sell"]["price"] if verdict.get("next_sell") else None
+        if asset_class is not None:
+            row["plan"] = position_plan(p, asset_class, row["stop"])
         out.append(row)
     total_rows = [
         {"currency": c, "cost": round(t["cost"], 2), "value": round(t["value"], 2), "pnl": round(t["value"] - t["cost"], 2),
