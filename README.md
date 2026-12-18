@@ -26,9 +26,23 @@ npm install
 npm run dev                              # http://localhost:5173, proxies /api to :8000
 ```
 
+## Docker
+
+```powershell
+copy .env.example backend\.env          # optional; without it the app starts with defaults
+docker compose up -d --build             # PostgreSQL + app on http://localhost:8000
+docker compose logs -f app
+```
+
+- One image: the dashboard is built in a Node stage and served by FastAPI; the app runs as a non-root user with a health check.
+- `DATABASE_URL` is set by compose to the `db` service; everything else comes from `backend/.env`.
+- Host port: `APP_PORT=8800 docker compose up -d` (PowerShell: `$env:APP_PORT=8800; docker compose up -d`).
+- A local LLM on the host is reachable as `LOCAL_LLM_BASE_URL=http://host.docker.internal:<port>/v1`.
+- Demo data in Docker: set `DATA_MODE=demo` in `backend/.env`.
+
 ## Live setup
 
-1. `docker compose up -d` (PostgreSQL).
+1. `docker compose up -d db` (PostgreSQL only; or run everything with Docker, see above).
 2. `copy .env.example backend\.env` and fill in the keys you have. Everything is optional except market data:
    without Alpaca keys stocks fall back to yfinance (development only).
 3. Narrative audit: runs simulated by default (rule-based, no key, no cost). For a real audit set
