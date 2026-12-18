@@ -4,8 +4,8 @@ import { price } from "../format";
 export const verdictClass = (a: Verdict["action"]) =>
   `verdict-${a.toLowerCase().replace(/[^a-z]+/g, "")}`;
 
-export function VerdictBadge({ verdict }: { verdict: Verdict }) {
-  return <span className={`badge verdict ${verdictClass(verdict.action)}`}>{verdict.action}</span>;
+export function VerdictBadge({ action }: { action: Verdict["action"] }) {
+  return <span className={`badge verdict ${verdictClass(action)}`}>{action}</span>;
 }
 
 interface Props {
@@ -20,7 +20,7 @@ export default function VerdictBox({ verdict: v, currency, asOf }: Props) {
     <div className={`verdict-box ${verdictClass(v.action)}`} aria-label="What to do now">
       <div className="verdict-head">
         <small>What to do now{asOf ? ` · ${asOf}` : ""}</small>
-        <VerdictBadge verdict={v} />
+        <VerdictBadge action={v.action} />
       </div>
       <strong>{v.headline}.</strong> {v.detail}
       {v.today.length > 0 && <p className="verdict-today">Signal today: {v.today.join(", ")}.</p>}

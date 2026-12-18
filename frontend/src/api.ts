@@ -164,6 +164,38 @@ export interface Alert {
   guidance: string;
 }
 
+export interface PositionRow {
+  id: number;
+  symbol: string;
+  name: string;
+  currency: string;
+  quantity: number;
+  entry_price: number;
+  opened_at: string | null;
+  note: string;
+  on_watchlist: boolean;
+  last: number | null;
+  cost: number;
+  value: number | null;
+  pnl: number | null;
+  pnl_pct: number | null;
+  action: Verdict["action"] | null;
+  advice: string;
+  stop: number | null;
+}
+
+export interface Portfolio {
+  positions: PositionRow[];
+  totals: { currency: string; cost: number; value: number; pnl: number; pnl_pct: number | null }[];
+}
+
+export interface PositionIn {
+  symbol: string;
+  quantity: number;
+  entry_price: number;
+  opened_at?: string | null;
+}
+
 export interface Check {
   rule: string;
   ok: boolean;
@@ -225,6 +257,13 @@ export const api = {
     request<{ symbol: string; cost_bps_per_side: number; results: StrategyBacktest[]; note: string | null }>(
       `/api/strategies/backtest?symbol=${encodeURIComponent(symbol)}`,
     ),
+  positions: () => request<Portfolio>("/api/positions"),
+  addPosition: (p: PositionIn) =>
+    request<PositionRow>("/api/positions", { method: "POST", body: JSON.stringify(p) }),
+  deletePosition: async (id: number) => {
+    const res = await fetch(`/api/positions/${id}`, { method: "DELETE" });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
   alerts: () => request<Alert[]>("/api/alerts?limit=50"),
   scan: () => request<SignalRecord[]>("/api/scan", { method: "POST", body: "{}" }),

@@ -157,7 +157,9 @@ Left watchlist with last price, day change and status badges (`NO TRADE`, `LONG`
 under it the **daily technical-analysis strategies** (§5.1) for the selected symbol. Right panel with ticket, risk
 numbers, 3 failure reasons, **playbook checks** (each gate pass/fail with its value, from `/api/checks`, so a NO_TRADE
 explains what is missing) and the narrative audit. Left column also has the **strategy alert** feed. An **Analysis**
-tab (`/api/analysis`) shows every symbol's strategy states and consensus in one table. A **Guide** tab documents every feature and a
+tab (`/api/analysis`) shows every symbol's strategy states and consensus in one table. A **Portfolio** tab (`/api/positions`, table
+`positions`) stores what the user owns and shows value, profit/loss per currency and keep/sell advice from the same
+verdict, plus the close that would turn the rules negative. A **Guide** tab documents every feature and a
 first-run **tour** walks through the screen (restartable from the header). Non-US listings use their own exchange
 calendar (`.DE` = Xetra, EUR quotes); indices (`^GSPC`) are reference-only (no paper orders); symbols with less than
 200 daily bars (recent IPOs) show N/A instead of a strategy state. A **performance tab** (strategy backtests vs. buy and hold per symbol; win rate, profit

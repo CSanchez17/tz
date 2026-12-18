@@ -128,6 +128,8 @@ summary { cursor: pointer; }
   .chart { min-height: 340px; }
   .levels, .kpis, .tiles { grid-template-columns: 1fr 1fr; }
   .live span:last-child { display: none; }
+  nav.tabs { max-width: 100%; overflow-x: auto; }
+  nav.tabs button { white-space: nowrap; }
 }
 
 .title-group { display: flex; align-items: center; gap: 10px; }
@@ -230,3 +232,13 @@ button.link:hover { background: var(--panel); }
 .ta-grid li { padding: 6px 9px; }
 .ta-card .verdict-box { margin-bottom: 8px; }
 .chart-card { min-height: 340px; }
+
+/* portfolio */
+.position-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0 14px; }
+.position-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.position-form input, .position-form select { background: var(--panel-2); border: 1px solid var(--border); color: inherit; border-radius: 6px; padding: 6px 8px; min-width: 120px; font: inherit; }
+.positions-table td.advice { text-align: left; max-width: 420px; font-size: 13px; }
+.positions-table tr.totals td { font-weight: 600; }
+button.link-plain { background: none; border: none; color: inherit; padding: 0; cursor: pointer; }
+button.link-plain:hover { text-decoration: underline; }
+.holding { margin: -2px 0 8px; font-size: 13px; background: var(--panel-2); border-radius: 8px; padding: 6px 10px; }

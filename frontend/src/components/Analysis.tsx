@@ -97,7 +97,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                           </td>
                         ) : (
                           <>
-                            <td>{r.verdict && <VerdictBadge verdict={r.verdict} />}</td>
+                            <td>{r.verdict && <VerdictBadge action={r.verdict.action} />}</td>
                             {COLUMNS.map(([id]) => {
                               const s = byId[id];
                               return (

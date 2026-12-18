@@ -2,11 +2,12 @@ import asyncio
 import hmac
 import logging
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
@@ -17,10 +18,10 @@ from app.core import strategies
 from app.core.indicators import add_features
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
-from app.db.models import SignalRecord, StrategyAlert
+from app.db.models import Position, SignalRecord, StrategyAlert
 from app.db.session import get_db, init_db
 from app.realtime import broadcaster
-from app.services import analysis, broker, news_provider
+from app.services import analysis, broker, news_provider, positions
 from app.services.market_provider import get_bars
 from app.services.quotes import quotes
 
@@ -47,6 +48,14 @@ async def no_cache_html(request, call_next):
     if response.headers.get("content-type", "").startswith("text/html"):
         response.headers["Cache-Control"] = "no-cache"
     return response
+
+
+class PositionIn(BaseModel):
+    symbol: str
+    quantity: float = Field(gt=0)
+    entry_price: float = Field(gt=0)
+    opened_at: date | None = None
+    note: str = Field("", max_length=200)
 
 
 class ScanRequest(BaseModel):
@@ -162,6 +171,29 @@ def checks(symbol: str) -> dict:
 def strategy_states(symbol: str) -> dict:
     """Current state of each technical-analysis strategy on closed daily bars, with what to do now."""
     return analysis.strategy_states(_known(symbol), settings.watchlist()[symbol])  # type: ignore[arg-type]
+
+
+@app.get("/api/positions")
+def list_positions(db: Session = Depends(get_db)) -> dict:
+    rows = db.scalars(select(Position).order_by(Position.symbol, Position.id)).all()
+    return positions.enrich(list(rows), settings.watchlist())
+
+
+@app.post("/api/positions", status_code=201)
+def add_position(body: PositionIn, db: Session = Depends(get_db)) -> dict:
+    row = Position(**body.model_dump() | {"symbol": _known(body.symbol.strip().upper())})
+    db.add(row)
+    db.commit()
+    return row.to_dict()
+
+
+@app.delete("/api/positions/{position_id}", status_code=204)
+def delete_position(position_id: int, db: Session = Depends(get_db)) -> None:
+    row = db.get(Position, position_id)
+    if row is None:
+        raise HTTPException(404, "position not found")
+    db.delete(row)
+    db.commit()
 
 
 @app.get("/api/analysis")

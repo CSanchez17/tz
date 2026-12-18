@@ -89,6 +89,13 @@ export default function Guide({ onStartTour }: Props) {
             The same four strategies for every symbol in one table, with the consensus (how many are long). Click a row
             for the guidance and price levels, or "Chart" to open the symbol on the dashboard.
           </dd>
+          <dt>Portfolio tab</dt>
+          <dd>
+            Enter what you own (symbol, quantity, buy price, date). Each position shows its value, profit or loss and
+            what the daily rules say: keep it, don't add, or consider selling, with the close that would turn the rules
+            negative. Totals are per currency. The dashboard shows the same line under the chart for a symbol you own.
+            Positions are stored only in your own database.
+          </dd>
           <dt>Signal feed</dt>
           <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: TP1, stop loss or not filled.</dd>
           <dt>Strategy alerts</dt>
@@ -165,6 +172,7 @@ export default function Guide({ onStartTour }: Props) {
         <h2>How to use it</h2>
         <ol>
           <li>Open the Analysis tab for the overview of every symbol, and check the alert feed.</li>
+          <li>Enter what you own in the Portfolio tab to see what to do with each position.</li>
           <li>Click a symbol. Read the decision, then the playbook checks and the daily strategies.</li>
           <li>Only act on a LONG/SHORT ticket or a strategy BUY you have checked in the backtest.</li>
           <li>Put the stop in immediately. Risk a small, fixed share of the account per trade.</li>

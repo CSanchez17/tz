@@ -1,0 +1,185 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { api, type Portfolio as Data } from "../api";
+import { price } from "../format";
+import { VerdictBadge } from "./VerdictBox";
+
+interface Props {
+  symbols: string[];
+  refreshKey: number;
+  onOpenChart: (symbol: string) => void;
+  onLoaded: (data: Data) => void;
+}
+
+const signed = (n: number) => `${n >= 0 ? "+" : ""}${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+
+export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }: Props) {
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState({ symbol: "", quantity: "", entry_price: "", opened_at: "" });
+  const [saving, setSaving] = useState(false);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .positions()
+      .then((d) => {
+        if (cancelled) return;
+        setData(d);
+        setError(null);
+        onLoaded(d);
+      })
+      .catch((e: Error) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey, reload, onLoaded]);
+
+  const symbol = form.symbol || symbols[0] || "";
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.addPosition({
+        symbol,
+        quantity: Number(form.quantity),
+        entry_price: Number(form.entry_price),
+        opened_at: form.opened_at || null,
+      });
+      setForm({ symbol, quantity: "", entry_price: "", opened_at: "" });
+      setReload((n) => n + 1);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (id: number) => {
+    try {
+      await api.deletePosition(id);
+      setReload((n) => n + 1);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <main className="analysis" aria-label="Portfolio">
+      <div className="card wide-card">
+        <div className="card-title">
+          <h2>My positions</h2>
+          {data && <span className="chip">{data.positions.length}</span>}
+        </div>
+        <p className="muted">
+          Enter what you own. Each position gets its profit or loss and what the daily rules say to do with it: keep, sell
+          below a price, or consider selling. Stored only in your local database; nothing is sent to a broker.
+        </p>
+        <form className="position-form" onSubmit={add} aria-label="Add position">
+          <label>
+            Symbol
+            <select value={symbol} onChange={(e) => setForm({ ...form, symbol: e.target.value })}>
+              {symbols.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Quantity
+            <input
+              type="number"
+              step="any"
+              min="0"
+              required
+              value={form.quantity}
+              onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+            />
+          </label>
+          <label>
+            Buy price
+            <input
+              type="number"
+              step="any"
+              min="0"
+              required
+              value={form.entry_price}
+              onChange={(e) => setForm({ ...form, entry_price: e.target.value })}
+            />
+          </label>
+          <label>
+            Bought on
+            <input type="date" value={form.opened_at} onChange={(e) => setForm({ ...form, opened_at: e.target.value })} />
+          </label>
+          <button className="primary" type="submit" disabled={saving || !symbol}>
+            Add position
+          </button>
+        </form>
+        {error && <p className="error">{error}</p>}
+        {!data && !error && <p className="muted">Loading positions…</p>}
+        {data && data.positions.length === 0 && <p className="muted">No positions yet. Add the first one above.</p>}
+        {data && data.positions.length > 0 && (
+          <div className="table-wrap">
+            <table className="table positions-table" aria-label="Positions">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Quantity</th>
+                  <th>Buy price</th>
+                  <th>Last</th>
+                  <th>Value</th>
+                  <th>Profit / loss</th>
+                  <th>What to do</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {data.positions.map((p) => (
+                  <tr key={p.id} data-testid={`position-${p.symbol}`}>
+                    <td>
+                      <button className="link-plain" onClick={() => onOpenChart(p.symbol)}>
+                        <strong>{p.symbol}</strong>
+                      </button>
+                      <div className="muted small">
+                        {p.name !== p.symbol ? `${p.name} · ` : ""}
+                        {p.currency}
+                      </div>
+                    </td>
+                    <td className="num">{p.quantity}</td>
+                    <td className="num">{price(p.entry_price)}</td>
+                    <td className="num">{p.last !== null ? price(p.last) : "–"}</td>
+                    <td className="num">{p.value !== null ? price(p.value) : "–"}</td>
+                    <td className={`num ${p.pnl !== null && p.pnl >= 0 ? "up" : "down"}`}>
+                      {p.pnl !== null ? `${signed(p.pnl)} (${signed(p.pnl_pct ?? 0)}%)` : "–"}
+                    </td>
+                    <td className="advice">
+                      {p.action && <VerdictBadge action={p.action} />} <span>{p.advice}</span>
+                    </td>
+                    <td>
+                      <button className="link" aria-label={`Remove ${p.symbol} position`} onClick={() => remove(p.id)}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {data.totals.map((t) => (
+                  <tr key={t.currency} className="muted totals">
+                    <td>Total {t.currency}</td>
+                    <td />
+                    <td className="num">{price(t.cost)}</td>
+                    <td />
+                    <td className="num">{price(t.value)}</td>
+                    <td className={`num ${t.pnl >= 0 ? "up" : "down"}`}>
+                      {signed(t.pnl)} ({signed(t.pnl_pct ?? 0)}%)
+                    </td>
+                    <td colSpan={2} />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

@@ -56,8 +56,8 @@ const STEPS: Step[] = [
   },
   {
     target: "tabs",
-    title: "Analysis, Performance and Guide",
-    body: "Analysis shows the strategies for every symbol in one table. Performance backtests them per symbol against buy and hold. The Guide explains every feature; you can restart this tour there.",
+    title: "Analysis, Portfolio, Performance and Guide",
+    body: "Analysis shows the strategies for every symbol in one table. Portfolio tracks what you own and says whether to keep or sell it. Performance backtests them per symbol against buy and hold. The Guide explains every feature; you can restart this tour there.",
   },
 ];
 

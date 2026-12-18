@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, subscribe, type Alert, type PublicConfig, type SignalRecord, type WatchlistItem } from "./api";
+import {
+  api,
+  subscribe,
+  type Alert,
+  type PositionRow,
+  type PublicConfig,
+  type SignalRecord,
+  type WatchlistItem,
+} from "./api";
 import AlertFeed from "./components/AlertFeed";
 import Analysis from "./components/Analysis";
 import Guide from "./components/Guide";
 import Performance from "./components/Performance";
+import Portfolio from "./components/Portfolio";
 import SignalFeed from "./components/SignalFeed";
 import SignalPanel from "./components/SignalPanel";
 import TechnicalAnalysis from "./components/TechnicalAnalysis";
@@ -11,11 +20,12 @@ import TradingChart from "./components/TradingChart";
 import Tour, { TOUR_DONE_KEY } from "./components/Tour";
 import Watchlist from "./components/Watchlist";
 
-type Tab = "dashboard" | "analysis" | "performance" | "guide";
+type Tab = "dashboard" | "analysis" | "portfolio" | "performance" | "guide";
 
 const TABS: [Tab, string][] = [
   ["dashboard", "Dashboard"],
   ["analysis", "Analysis"],
+  ["portfolio", "Portfolio"],
   ["performance", "Performance"],
   ["guide", "Guide"],
 ];
@@ -25,6 +35,7 @@ export default function App() {
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [signals, setSignals] = useState<SignalRecord[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [holdings, setHoldings] = useState<PositionRow[]>([]);
   const [tourOpen, setTourOpen] = useState(() => !localStorage.getItem(TOUR_DONE_KEY));
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
@@ -39,6 +50,10 @@ export default function App() {
       setWatchlist(w);
       setSignals(s);
       setAlerts(a);
+      api
+        .positions()
+        .then((p) => setHoldings(p.positions))
+        .catch(() => undefined);
       setSelected((cur) => cur ?? w[0]?.symbol ?? null);
       setUpdatedAt(new Date());
       setError(null);
@@ -74,6 +89,7 @@ export default function App() {
     setSelected(symbol);
     setTab("dashboard");
   };
+  const onPortfolio = useCallback((p: { positions: PositionRow[] }) => setHoldings(p.positions), []);
   const refreshKey = updatedAt?.getTime() ?? 0;
 
   const item = watchlist.find((w) => w.symbol === selected) ?? null;
@@ -118,7 +134,12 @@ export default function App() {
           </aside>
           <section className="col center">
             {selected && <TradingChart symbol={selected} name={item?.name} record={item?.last ?? null} />}
-            {selected && <TechnicalAnalysis symbol={selected} refreshKey={item?.last?.id} currency={item?.currency} />}
+            {selected && <TechnicalAnalysis
+                symbol={selected}
+                refreshKey={item?.last?.id}
+                currency={item?.currency}
+                holdings={holdings.filter((h) => h.symbol === selected)}
+              />}
           </section>
           <aside className="col right">
             <SignalPanel
@@ -131,6 +152,13 @@ export default function App() {
         </main>
       ) : tab === "analysis" ? (
         <Analysis refreshKey={refreshKey} onOpenChart={openChart} />
+      ) : tab === "portfolio" ? (
+        <Portfolio
+          symbols={watchlist.map((w) => w.symbol)}
+          refreshKey={refreshKey}
+          onOpenChart={openChart}
+          onLoaded={onPortfolio}
+        />
       ) : tab === "performance" ? (
         <Performance symbols={watchlist.map((w) => w.symbol)} />
       ) : (

@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { api, type Strategies } from "../api";
-import { day } from "../format";
+import { api, type PositionRow, type Strategies } from "../api";
+import { day, price } from "../format";
 import VerdictBox from "./VerdictBox";
 
 interface Props {
   symbol: string;
   refreshKey: number | undefined;
   currency?: string;
+  holdings?: PositionRow[];
 }
 
-export default function TechnicalAnalysis({ symbol, refreshKey, currency }: Props) {
+export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdings = [] }: Props) {
   const [data, setData] = useState<Strategies | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,6 +46,19 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency }: Prop
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Loading…</p>}
       {data && <VerdictBox verdict={data.verdict} currency={currency} asOf={`${day(data.bar_ts)} close`} />}
+      {holdings.map((h) => (
+        <p key={h.id} className="holding num" data-testid="holding">
+          You own <b>{h.quantity}</b> at {price(h.entry_price)}
+          {h.pnl_pct !== null && (
+            <span className={h.pnl_pct >= 0 ? "up" : "down"}>
+              {" "}
+              ({h.pnl_pct >= 0 ? "+" : ""}
+              {h.pnl_pct.toFixed(1)}%)
+            </span>
+          )}
+          : {h.advice}
+        </p>
+      ))}
       {data && (
         <ul className="strategies ta-grid">
           {data.strategies.map((s) => (
