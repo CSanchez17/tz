@@ -21,6 +21,7 @@ import TradingChart from "./components/TradingChart";
 import TodayBanner from "./components/TodayBanner";
 import NewsCard from "./components/NewsCard";
 import BuyPlan from "./components/BuyPlan";
+import ChartReading from "./components/ChartReading";
 import Tour, { TOUR_DONE_KEY } from "./components/Tour";
 import Watchlist from "./components/Watchlist";
 import { notifyAlert, notifySmartAlert, notifyState, toggleNotify, type NotifyState } from "./notify";
@@ -182,6 +183,7 @@ export default function App() {
                 currency={item?.currency}
                 holdings={holdings.filter((h) => h.symbol === selected)}
               />}
+            {selected && <ChartReading symbol={selected} refreshKey={item?.last?.id} />}
             {selected && <BuyPlan symbol={selected} refreshKey={item?.last?.id} />}
           </section>
           <aside className="col right">

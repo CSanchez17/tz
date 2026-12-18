@@ -285,6 +285,48 @@ export interface BuyPlan {
   currency_risk: { pair: string; rate: number; change_1y_pct: number; base: string; text: string } | null;
 }
 
+export interface ChartLevel {
+  price: number;
+  touches: number;
+  last_touch: string;
+  distance_pct: number;
+}
+
+export type ChartEventKind =
+  | "breakout"
+  | "breakdown"
+  | "false_breakout"
+  | "false_breakdown"
+  | "sweep_high"
+  | "sweep_low"
+  | "bearish_divergence"
+  | "bullish_divergence";
+
+export interface ChartEvent {
+  time: string;
+  kind: ChartEventKind;
+  level?: number;
+  price: number;
+  rsi?: [number, number];
+}
+
+export interface ChartRead {
+  symbol: string;
+  lang: string;
+  commentary: string[];
+  reading: {
+    bar_ts: string;
+    close: number;
+    atr: number;
+    rsi14: number;
+    structure: "uptrend" | "downtrend" | "range" | "unclear";
+    resistances: ChartLevel[];
+    supports: ChartLevel[];
+    range: { low: number; high: number; position_pct: number } | null;
+    events: ChartEvent[];
+  } | null;
+}
+
 export interface PositionIn {
   symbol: string;
   quantity: number;
@@ -423,6 +465,7 @@ export const api = {
   },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
   regime: () => request<MarketRegime>("/api/regime"),
+  chartRead: (symbol: string) => request<ChartRead>(`/api/chart-read?symbol=${encodeURIComponent(symbol)}`),
   buyPlan: (symbol: string) => request<BuyPlan>(`/api/buy-plan?symbol=${encodeURIComponent(symbol)}`),
   setTarget: (symbol: string, weight_pct: number | null) =>
     request<{ symbol: string; weight_pct: number | null }>("/api/targets", {

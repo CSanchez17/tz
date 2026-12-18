@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app import scanner
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
-from app.core import buy_plan, strategies
+from app.core import buy_plan, chart_commentary, chart_read, strategies
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
@@ -253,6 +253,15 @@ def set_target(body: TargetIn, db: Session = Depends(get_db)) -> dict:
 def market_regime() -> dict:
     """Is the broad market a tailwind or headwind for new buys (S&P 500 trend, momentum, breadth, VIX, EUR/USD)."""
     return regime.market_regime()
+
+
+@app.get("/api/chart-read")
+def get_chart_read(symbol: str) -> dict:
+    """Chart reading from daily OHLCV: levels, range, breakouts, sweeps, divergences and a written commentary."""
+    ac = wl_service.current()[_known(symbol)]
+    r = chart_read.read(get_bars(symbol, ac, "1d", 1500))
+    return {"symbol": symbol, "reading": r, "lang": "es",
+            "commentary": chart_commentary.commentary(symbol, r) if r else []}
 
 
 @app.get("/api/buy-plan")

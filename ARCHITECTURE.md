@@ -241,4 +241,5 @@ viewer's time zone.
 | Dashboard, performance tab, Alpaca paper bracket orders | Done |
 | Playwright UI + API tests (demo mode) | Done |
 | Market regime (`services/regime.py`, `/api/regime`), staged buy plan (`core/buy_plan.py`, `/api/buy-plan`), target weights + rebalance band (`target_weights`, `PUT /api/targets`, REBALANCE alerts) | Done. Levels are computed from prices daily, never typed in. Breadth = RSP/SPY vs its 50-day average (proxy for % of members above SMA50). |
+| Chart reading (`core/chart_read.py`, `core/chart_commentary.py`, `/api/chart-read`) | Done. Swing points (find_peaks, prominence ≥ 1 ATR) clustered within 0.5 ATR into support/resistance; structure; breakouts, false breakouts, liquidity sweeps judged only with swings confirmed before each day; RSI(14) divergences. Spanish commentary is rule-based from those facts (simulated provider); an LLM rewrite can sit on top later. |
 | Database migrations | Not yet: tables are created on startup. Add Alembic before the first schema change in production. |

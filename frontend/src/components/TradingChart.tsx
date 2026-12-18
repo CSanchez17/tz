@@ -16,7 +16,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type Candle, type SignalRecord, type Strategies, type Timeframe } from "../api";
+import { api, type Candle, type ChartEvent, type ChartRead, type SignalRecord, type Strategies, type Timeframe } from "../api";
 import { price, toLocalChartTime } from "../format";
 
 interface Props {
@@ -86,7 +86,20 @@ const RULES = [
   { id: "tsmom_12m", label: "Momentum" },
   { id: "donchian_55_20", label: "Breakout" },
   { id: "rsi2_meanrev", label: "RSI2" },
+  { id: "chart_read", label: "Chart reading" }, // levels, breakouts, sweeps and divergences from /api/chart-read
 ] as const;
+
+// How each chart-reading event is drawn: above the bar for bearish ones, below for bullish ones.
+const READ_MARK: Record<ChartEvent["kind"], { text: string; up: boolean; shape: "arrowUp" | "arrowDown" | "circle" }> = {
+  breakout: { text: "Breakout", up: true, shape: "arrowUp" },
+  breakdown: { text: "Breakdown", up: false, shape: "arrowDown" },
+  false_breakout: { text: "False breakout", up: false, shape: "circle" },
+  false_breakdown: { text: "False breakdown", up: true, shape: "circle" },
+  sweep_high: { text: "Sweep", up: false, shape: "circle" },
+  sweep_low: { text: "Sweep", up: true, shape: "circle" },
+  bearish_divergence: { text: "Bear div", up: false, shape: "arrowDown" },
+  bullish_divergence: { text: "Bull div", up: true, shape: "arrowUp" },
+};
 
 interface Level {
   name: string;
@@ -95,8 +108,14 @@ interface Level {
   dashed?: boolean;
 }
 
-function levelsOf(record: SignalRecord | null, info: Strategies | null): Level[] {
+function levelsOf(record: SignalRecord | null, info: Strategies | null, read: ChartRead | null): Level[] {
   const out: Level[] = [];
+  const r = read?.reading;
+  if (r) {
+    r.resistances.forEach((l, i) => out.push({ name: `Resistance ${i + 1}`, price: l.price, color: "#f87171", dashed: i > 0 }));
+    r.supports.forEach((l, i) => out.push({ name: `Support ${i + 1}`, price: l.price, color: "#4ade80", dashed: i > 0 }));
+    return out;
+  }
   const v = info?.verdict;
   // Daily rules: the closes that would change "What to do now".
   if (v?.next_buy) out.push({ name: "Buy signal above", price: v.next_buy.price, color: "#22c55e", dashed: true });
@@ -125,6 +144,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   // Daily by default: the buy/sell rules and "What to do now" are decided on daily closes.
   const [timeframe, setTimeframe] = useState<Timeframe>("1d");
   const [info, setInfo] = useState<Strategies | null>(null);
+  const [read, setRead] = useState<ChartRead | null>(null);
   const [rule, setRule] = useState<string>(RULES[0].id);
   const [active, setActive] = useState<string[]>(() => stored("traderz.indicators", DEFAULT_INDICATORS));
   const [choice, setChoice] = useState<string>(() => stored("traderz.currency", ""));
@@ -256,12 +276,42 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     };
   }, [symbol, record?.id]);
 
+  const reading = timeframe === "1d" && rule === "chart_read";
+  useEffect(() => {
+    let cancelled = false;
+    setRead(null);
+    if (!reading) return;
+    api
+      .chartRead(symbol)
+      .then((d) => !cancelled && setRead(d))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [symbol, record?.id, reading]);
+
   // Arrows where a daily rule bought or sold; daily bars only, hourly bars would not line up.
   const events = useMemo(
     () => (timeframe === "1d" && loaded > 0 ? (info?.events ?? []).filter((e) => e.strategy === rule) : []),
     [timeframe, loaded, info, rule],
   );
+  const readEvents = reading && loaded > 0 ? (read?.reading?.events ?? []) : [];
   useEffect(() => {
+    if (reading) {
+      markers.current?.setMarkers(
+        readEvents.map((e) => {
+          const m = READ_MARK[e.kind];
+          return {
+            time: toLocalChartTime(Date.parse(e.time) / 1000) as UTCTimestamp,
+            position: m.up ? ("belowBar" as const) : ("aboveBar" as const),
+            color: m.up ? "#22c55e" : "#ef4444",
+            shape: m.shape,
+            text: m.text,
+          };
+        }),
+      );
+      return;
+    }
     markers.current?.setMarkers(
       events.map((e) => ({
         time: toLocalChartTime(e.time) as UTCTimestamp,
@@ -271,7 +321,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
         text: e.side === "BUY" ? "Buy" : "Sell",
       })),
     );
-  }, [events]);
+  }, [events, reading, read, loaded]); // readEvents derives from read and loaded
 
   // Measure tool: click point A, then point B (TradingView "price range"). A preview follows the cursor.
   const measuringRef = useRef(false);
@@ -344,7 +394,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     return { change, pct: (change / a.price) * 100, bars, days };
   }, [a, end, data]);
 
-  const levels = levelsOf(record, info).map((l) => ({ ...l, price: l.price * fx }));
+  const levels = levelsOf(record, info, reading ? read : null).map((l) => ({ ...l, price: l.price * fx }));
   useEffect(() => {
     const series = candles.current;
     if (!series) return;
@@ -374,7 +424,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
         title: l.name,
       }),
     );
-  }, [record?.id, record?.status, info, fx]); // levels derive from record, info and fx
+  }, [record?.id, record?.status, info, fx, reading, read]); // levels derive from record, info, read and fx
 
   const toggle = (id: string) => setActive((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const overlays = INDICATORS.filter((i) => active.includes(i.id) && i.lines.length);
@@ -475,10 +525,17 @@ export default function TradingChart({ symbol, name, record, currency: native = 
                 ))}
               </div>
             </li>
-            <li data-testid="marker-legend">
-              <span className="up">▲ Buy</span> / <span className="down">▼ Sell</span> signal at the day's close
-              {info && ` (${events.length} on this chart)`}
-            </li>
+            {reading ? (
+              <li data-testid="marker-legend">
+                Support / resistance from past turning points; marks for breakouts, sweeps and divergences
+                {read?.reading && ` (${readEvents.length} on this chart)`}
+              </li>
+            ) : (
+              <li data-testid="marker-legend">
+                <span className="up">▲ Buy</span> / <span className="down">▼ Sell</span> signal at the day's close
+                {info && ` (${events.length} on this chart)`}
+              </li>
+            )}
           </>
         )}
         {levels.map((l) => (

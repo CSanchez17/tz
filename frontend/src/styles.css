@@ -338,3 +338,10 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .badge.tranche-limit { background: rgba(120, 144, 156, 0.2); }
 .allocation-table input { width: 80px; }
 .alloc-over td.advice, .alloc-under td.advice { color: var(--amber); }
+
+/* Chart reading */
+.read-levels { display: grid; gap: 4px; margin-bottom: 8px; }
+.commentary p { margin: 4px 0; line-height: 1.45; }
+.badge.structure-uptrend { background: rgba(38, 166, 91, 0.18); color: var(--green); }
+.badge.structure-downtrend { background: rgba(239, 68, 68, 0.18); color: var(--red); }
+.badge.structure-range, .badge.structure-unclear { background: rgba(240, 180, 41, 0.18); color: var(--amber); }

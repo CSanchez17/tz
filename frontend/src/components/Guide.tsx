@@ -113,6 +113,17 @@ export default function Guide({ onStartTour }: Props) {
             low minus 2 ATR. The size line says how much of your capital fits in the position if you risk 1% of it, and for
             USD assets bought in EUR how the exchange rate adds risk. All levels are recalculated from prices every day.
           </dd>
+          <dt>Chart reading</dt>
+          <dd>
+            Under the chart: what an analyst would say looking at the daily chart, computed from the prices, no picture
+            needed. Support and resistance come from past turning points (a swing high or low that stands out by at
+            least 1 ATR); nearby turning points are grouped and counted as touches. It names the structure (higher
+            highs and lows = uptrend), the range the price sits in, and the last events: a <b>breakout</b> or{" "}
+            <b>breakdown</b> (a close beyond a level), a <b>false breakout</b> (back inside within three days), a{" "}
+            <b>sweep</b> (the high or low pierces a level but the close comes back) and RSI <b>divergences</b>. The
+            commentary is written in Spanish from those numbers only. Pick <b>Chart reading</b> under the chart to draw
+            the levels and marks.
+          </dd>
           <dt>Exit plan</dt>
           <dd>
             For each position: a starting stop 2 ATR below the buy price, target 1 at 2x that risk (sell part, move the
