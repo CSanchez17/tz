@@ -18,25 +18,28 @@ cd backend
 python -m venv .venv; .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 $env:DATA_MODE="demo"; $env:DATABASE_URL="sqlite:///traderz.db"
-uvicorn app.main:app --reload            # http://localhost:8000/docs
+uvicorn app.main:app --reload --port 8500   # http://localhost:8500/docs
 
 # Frontend (second terminal)
 cd frontend
 npm install
-npm run dev                              # http://localhost:5173, proxies /api to :8000
+npm run dev                              # http://localhost:8501, proxies /api to :8500
 ```
 
 ## Docker
 
 ```powershell
 copy .env.example backend\.env          # optional; without it the app starts with defaults
-docker compose up -d --build             # PostgreSQL + app on http://localhost:8000
+redeploy.bat                             # build + (re)start PostgreSQL and app on http://localhost:8500
 docker compose logs -f app
 ```
 
 - One image: the dashboard is built in a Node stage and served by FastAPI; the app runs as a non-root user with a health check.
 - `DATABASE_URL` is set by compose to the `db` service; everything else comes from `backend/.env`.
-- Host port: `APP_PORT=8800 docker compose up -d` (PowerShell: `$env:APP_PORT=8800; docker compose up -d`).
+- Ports (range 8500-8599 reserved for this stack): app 8500, PostgreSQL 8502 (localhost only), Vite dev server 8501,
+  Playwright test server 8503. Override with `APP_PORT` / `DB_PORT`.
+- `redeploy.bat` rebuilds the image, recreates changed containers, waits until they are healthy and prunes old images.
+  Data in the `pgdata` volume is kept.
 - A local LLM on the host is reachable as `LOCAL_LLM_BASE_URL=http://host.docker.internal:<port>/v1`.
 - Demo data in Docker: set `DATA_MODE=demo` in `backend/.env`.
 
@@ -50,8 +53,8 @@ docker compose logs -f app
    Spend is capped by `MONTHLY_CLOUD_BUDGET_USD`.
 4. Local LLM (optional, off by default): any OpenAI-compatible server, e.g. `vllm serve Qwen/Qwen3.8-27B` (WSL2) or llama.cpp `llama-server`,
    then `LOCAL_LLM_ENABLED=true`.
-5. `cd frontend && npm run build`. The backend serves `frontend/dist` at http://localhost:8000.
-6. `cd backend && uvicorn app.main:app`. With `SCHEDULER_ENABLED=true` it scans at :02/:17/:32/:47,
+5. `cd frontend && npm run build`. The backend serves `frontend/dist` at http://localhost:8500.
+6. `cd backend && uvicorn app.main:app --port 8500`. With `SCHEDULER_ENABLED=true` it scans at :02/:17/:32/:47,
    stocks only during NYSE hours, crypto 24/7.
 
 TradingView alerts: POST `{"symbol": "AAPL", "secret": "<WEBHOOK_SECRET>"}` to `/api/webhook/tradingview`.

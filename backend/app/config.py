@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     # "demo" uses deterministic synthetic data and needs no API keys (used by e2e tests).
     data_mode: Literal["live", "demo"] = "live"
     demo_now: datetime | None = None  # pins the demo clock so e2e runs are deterministic
-    database_url: str = "postgresql+psycopg://traderz:traderz@localhost:5432/traderz"
+    database_url: str = "postgresql+psycopg://traderz:traderz@localhost:8502/traderz"
     frontend_dist: str = "../frontend/dist"
 
     # Market data / brokers
