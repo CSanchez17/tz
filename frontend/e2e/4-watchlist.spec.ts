@@ -90,3 +90,51 @@ test.describe("editable watchlist", () => {
     await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
   });
 });
+
+test.describe("alert notifications", () => {
+  test("toggle asks for permission and a live alert shows a desktop notification", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __notes: { title: string; body: string }[]; Notification: unknown };
+      w.__notes = [];
+      class FakeNotification {
+        static permission = "default";
+        static async requestPermission() {
+          FakeNotification.permission = "granted";
+          return "granted";
+        }
+        constructor(title: string, opts: { body: string }) {
+          w.__notes.push({ title, body: opts.body });
+        }
+      }
+      w.Notification = FakeNotification;
+    });
+    let pushAlert: () => void = () => {};
+    await page.routeWebSocket("**/api/ws", (ws) => {
+      pushAlert = () =>
+        ws.send(
+          JSON.stringify({
+            type: "alert",
+            data: { id: 9001, strategy: "rsi2_meanrev", symbol: "DEMO", bar_ts: "2026-12-14T00:00:00Z", action: "SELL", price: 123.45, guidance: "Exit at the close." },
+          }),
+        );
+    });
+    await page.goto("/");
+    const toggle = page.getByTestId("notify-toggle");
+    await expect(toggle).toHaveText("Alerts: off");
+
+    await toggle.click();
+    await expect(toggle).toHaveText("Alerts: on");
+    expect(await page.evaluate(() => localStorage.getItem("traderz.notify"))).toBe("1");
+
+    pushAlert();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes)).toEqual([
+      { title: "DEMO: SELL signal", body: "rsi2_meanrev at 123.45. Exit at the close." },
+    ]);
+
+    await toggle.click();
+    await expect(toggle).toHaveText("Alerts: off");
+    pushAlert();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes)).toHaveLength(1);
+  });
+});

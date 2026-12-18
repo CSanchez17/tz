@@ -10,6 +10,20 @@ import TechnicalAnalysis from "./components/TechnicalAnalysis";
 import TradingChart from "./components/TradingChart";
 import Tour, { TOUR_DONE_KEY } from "./components/Tour";
 import Watchlist from "./components/Watchlist";
+import { notifyAlert, notifyState, toggleNotify, type NotifyState } from "./notify";
+
+const NOTIFY_LABEL: Record<NotifyState, string> = {
+  on: "Alerts: on",
+  off: "Alerts: off",
+  denied: "Alerts: blocked",
+  unsupported: "Alerts: n/a",
+};
+const NOTIFY_TITLE: Record<NotifyState, string> = {
+  on: "Desktop notifications for new BUY/SELL strategy alerts are on. Click to turn them off.",
+  off: "Get a desktop notification when a strategy alert fires (this tab must stay open).",
+  denied: "Notifications are blocked for this site. Allow them in the browser's site settings.",
+  unsupported: "This browser does not support desktop notifications.",
+};
 
 type Tab = "dashboard" | "analysis" | "performance" | "guide";
 
@@ -32,6 +46,7 @@ export default function App() {
   const [connected, setConnected] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notify, setNotify] = useState<NotifyState>(notifyState);
 
   const refresh = useCallback(async () => {
     try {
@@ -51,7 +66,10 @@ export default function App() {
   useEffect(() => {
     api.config().then(setConfig).catch(() => undefined);
     refresh();
-    return subscribe(refresh, setConnected);
+    return subscribe((event) => {
+      if (event?.type === "alert") notifyAlert(event.data);
+      refresh();
+    }, setConnected);
   }, [refresh]);
 
   const runScan = async () => {
@@ -98,6 +116,16 @@ export default function App() {
           <span className={`dot ${connected ? "on" : ""}`} />
           <span>{updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : "Loading…"}</span>
         </div>
+        <button
+          className={`notify ${notify}`}
+          onClick={async () => setNotify(await toggleNotify())}
+          disabled={notify === "unsupported"}
+          title={NOTIFY_TITLE[notify]}
+          data-testid="notify-toggle"
+          data-tour="notify"
+        >
+          {NOTIFY_LABEL[notify]}
+        </button>
         <button onClick={startTour} title="Show the guided tour">
           Tour
         </button>

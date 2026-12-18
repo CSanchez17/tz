@@ -97,7 +97,11 @@ export default function Guide({ onStartTour }: Props) {
           <dt>Signal feed</dt>
           <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: TP1, stop loss or not filled.</dd>
           <dt>Strategy alerts</dt>
-          <dd>Every BUY or SELL from the daily strategies, newest first. Also sent to Telegram if configured.</dd>
+          <dd>
+            Every BUY or SELL from the daily strategies, newest first. Also sent to Telegram if configured. Click{" "}
+            <b>Alerts: off</b> in the header to get a desktop notification for each new alert in this browser (the tab
+            must stay open; your browser asks for permission once).
+          </dd>
           <dt>Scan now</dt>
           <dd>
             Runs the whole pipeline immediately. Otherwise it runs every 15 minutes: stocks, ETFs and indices while

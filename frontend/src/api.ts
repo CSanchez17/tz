@@ -236,14 +236,30 @@ export const api = {
   performance: () => request<Performance>("/api/performance"),
 };
 
-export function subscribe(onMessage: () => void, onStatus: (connected: boolean) => void = () => {}): () => void {
+export type LiveEvent =
+  | { type: "alert"; data: Alert }
+  | { type: "signal"; data: SignalRecord }
+  | { type: "outcomes" | "watchlist" };
+
+export function subscribe(
+  onMessage: (event: LiveEvent | null) => void,
+  onStatus: (connected: boolean) => void = () => {},
+): () => void {
   let ws: WebSocket | null = null;
   let closed = false;
   const connect = () => {
     const proto = location.protocol === "https:" ? "wss" : "ws";
     ws = new WebSocket(`${proto}://${location.host}/api/ws`);
     ws.onopen = () => onStatus(true);
-    ws.onmessage = onMessage;
+    ws.onmessage = (m) => {
+      let event: LiveEvent | null = null;
+      try {
+        event = JSON.parse(m.data);
+      } catch {
+        /* non-JSON keepalive: still refresh */
+      }
+      onMessage(event);
+    };
     ws.onclose = () => {
       onStatus(false);
       if (!closed) setTimeout(connect, 2000);
