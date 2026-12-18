@@ -36,6 +36,8 @@ test.describe("dashboard", () => {
 
     const panel = page.getByTestId("signal-panel");
     await expect(panel).toContainText("LONG SIGNAL");
+    // Bar opened 14:00 UTC; the viewer runs in Europe/Berlin (UTC+1), so local time must be shown.
+    await expect(panel).toContainText("1h bar of Dec 15, 03:00 PM");
     const ticket = panel.getByRole("region", { name: "Trade ticket" });
     await expect(ticket).toContainText("LONG DEMO");
     await expect(ticket).toContainText(/Entry [\d.,]+ – [\d.,]+/);

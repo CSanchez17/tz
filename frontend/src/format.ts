@@ -5,3 +5,8 @@ export const money = (n: number) => n.toLocaleString("en-US", { maximumFractionD
 
 export const time = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+// Lightweight Charts renders timestamps as UTC. Shift each bar by the browser's offset at that instant
+// (DST-aware) so the time axis matches the viewer's clock.
+export const toLocalChartTime = (utcSeconds: number) =>
+  utcSeconds - new Date(utcSeconds * 1000).getTimezoneOffset() * 60;

@@ -12,7 +12,7 @@ import {
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { api, type SignalRecord } from "../api";
-import { price } from "../format";
+import { price, toLocalChartTime } from "../format";
 
 interface Props {
   symbol: string;
@@ -82,8 +82,9 @@ export default function TradingChart({ symbol, record }: Props) {
       .candles(symbol)
       .then((data) => {
         if (cancelled || !candles.current || !volume.current) return;
-        candles.current.setData(data.map((d) => ({ ...d, time: d.time as UTCTimestamp })));
-        volume.current.setData(data.map((d) => ({ time: d.time as UTCTimestamp, value: d.volume })));
+        const local = (t: number) => toLocalChartTime(t) as UTCTimestamp;
+        candles.current.setData(data.map((d) => ({ ...d, time: local(d.time) })));
+        volume.current.setData(data.map((d) => ({ time: local(d.time), value: d.volume })));
         // Show the most recent ~120 bars; older ones stay reachable by scrolling.
         chart.current?.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.length - 120), to: data.length + 8 });
         setLoaded(data.length);

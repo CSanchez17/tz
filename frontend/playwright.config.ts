@@ -13,6 +13,9 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
+    // Non-UTC zone so tests catch times rendered in UTC instead of the viewer's local time.
+    timezoneId: "Europe/Berlin",
+    locale: "en-US",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
