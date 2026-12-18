@@ -7,10 +7,22 @@ interface Props {
   onSelect: (symbol: string) => void;
 }
 
+function subline(w: WatchlistItem): string {
+  const last = w.last;
+  if (!last) return "Not scanned yet";
+  if (last.signal && (last.status === "LONG" || last.status === "SHORT")) {
+    return `R:R ${last.risk?.reward_risk ?? "–"} · confidence ${last.signal.confidence}/10`;
+  }
+  return last.reasons[0] ?? "";
+}
+
 export default function Watchlist({ items, selected, onSelect }: Props) {
   return (
     <div className="card">
-      <h2>Watchlist</h2>
+      <div className="card-title">
+        <h2>Watchlist</h2>
+        <span className="chip">{items.length}</span>
+      </div>
       <ul className="list" aria-label="Watchlist">
         {items.map((w) => (
           <li key={w.symbol}>
@@ -19,9 +31,11 @@ export default function Watchlist({ items, selected, onSelect }: Props) {
               onClick={() => onSelect(w.symbol)}
               data-testid={`watch-${w.symbol}`}
             >
-              <span className="symbol">{w.symbol}</span>
-              <span className="muted">{w.asset_class}</span>
+              <span>
+                <span className="symbol">{w.symbol}</span> <span className="chip">{w.asset_class}</span>
+              </span>
               <StatusBadge status={w.last?.status ?? null} />
+              <span className="sub">{subline(w)}</span>
             </button>
           </li>
         ))}

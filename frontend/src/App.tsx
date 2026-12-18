@@ -15,6 +15,8 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
   const [scanning, setScanning] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -23,6 +25,7 @@ export default function App() {
       setWatchlist(w);
       setSignals(s);
       setSelected((cur) => cur ?? w[0]?.symbol ?? null);
+      setUpdatedAt(new Date());
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -32,7 +35,7 @@ export default function App() {
   useEffect(() => {
     api.config().then(setConfig).catch(() => undefined);
     refresh();
-    return subscribe(refresh);
+    return subscribe(refresh, setConnected);
   }, [refresh]);
 
   const runScan = async () => {
@@ -52,8 +55,10 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <h1>Traderz</h1>
-        <nav>
+        <div className="brand">
+          Trader<span>z</span>
+        </div>
+        <nav className="tabs">
           <button className={tab === "dashboard" ? "active" : ""} onClick={() => setTab("dashboard")}>
             Dashboard
           </button>
@@ -61,7 +66,12 @@ export default function App() {
             Performance
           </button>
         </nav>
+        <div className="spacer" />
         {config?.data_mode === "demo" && <span className="badge demo">DEMO DATA</span>}
+        <div className="live" title={connected ? "Live updates connected" : "Live updates disconnected"}>
+          <span className={`dot ${connected ? "on" : ""}`} />
+          <span>{updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : "Loading…"}</span>
+        </div>
         <button className="primary" onClick={runScan} disabled={scanning}>
           {scanning ? "Scanning…" : "Scan now"}
         </button>
@@ -73,15 +83,20 @@ export default function App() {
       )}
       {tab === "dashboard" ? (
         <main className="grid">
-          <aside className="left">
+          <aside className="col left">
             <Watchlist items={watchlist} selected={selected} onSelect={setSelected} />
             <SignalFeed signals={signals} onSelect={setSelected} />
           </aside>
-          <section className="center">
+          <section className="col center">
             {selected && <TradingChart symbol={selected} record={item?.last ?? null} />}
           </section>
-          <aside className="right">
-            <SignalPanel record={item?.last ?? null} paperTrading={config?.paper_trading ?? false} onOrdered={refresh} />
+          <aside className="col right">
+            <SignalPanel
+              symbol={selected}
+              record={item?.last ?? null}
+              paperTrading={config?.paper_trading ?? false}
+              onOrdered={refresh}
+            />
           </aside>
         </main>
       ) : (

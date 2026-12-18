@@ -115,14 +115,16 @@ export const api = {
   performance: () => request<Performance>("/api/performance"),
 };
 
-export function subscribe(onMessage: () => void): () => void {
+export function subscribe(onMessage: () => void, onStatus: (connected: boolean) => void = () => {}): () => void {
   let ws: WebSocket | null = null;
   let closed = false;
   const connect = () => {
     const proto = location.protocol === "https:" ? "wss" : "ws";
     ws = new WebSocket(`${proto}://${location.host}/api/ws`);
+    ws.onopen = () => onStatus(true);
     ws.onmessage = onMessage;
     ws.onclose = () => {
+      onStatus(false);
       if (!closed) setTimeout(connect, 2000);
     };
   };

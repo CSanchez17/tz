@@ -4,24 +4,40 @@ import { api, type Metrics, type Performance as Perf } from "../api";
 const pct = (x: number | null) => (x === null ? "–" : `${(x * 100).toFixed(1)}%`);
 const num = (x: number | null) => (x === null ? "–" : String(x));
 
-function MetricsTable({ title, m }: { title: string; m: Metrics }) {
+function MetricsCard({ title, hint, m }: { title: string; hint: string; m: Metrics }) {
   return (
     <div className="card">
-      <h2>{title}</h2>
-      <dl className="metrics">
-        <dt>Closed trades</dt>
-        <dd>{m.trades}</dd>
-        <dt>Win rate</dt>
-        <dd>{pct(m.win_rate)}</dd>
-        <dt>Profit factor</dt>
-        <dd>{num(m.profit_factor)}</dd>
-        <dt>Expectancy (R)</dt>
-        <dd>{num(m.expectancy_r)}</dd>
-        <dt>Total (R)</dt>
-        <dd>{m.total_r}</dd>
-        <dt>Max drawdown (R)</dt>
-        <dd>{m.max_drawdown_r}</dd>
-      </dl>
+      <div className="card-title">
+        <h2>{title}</h2>
+        <span className="chip">{m.trades} closed</span>
+      </div>
+      <div className="tiles num">
+        <div className="tile">
+          <small>Closed trades</small>
+          <strong>{m.trades}</strong>
+        </div>
+        <div className="tile">
+          <small>Win rate</small>
+          <strong>{pct(m.win_rate)}</strong>
+        </div>
+        <div className="tile">
+          <small>Profit factor</small>
+          <strong>{num(m.profit_factor)}</strong>
+        </div>
+        <div className="tile">
+          <small>Expectancy (R)</small>
+          <strong>{num(m.expectancy_r)}</strong>
+        </div>
+        <div className="tile">
+          <small>Total (R)</small>
+          <strong>{m.total_r}</strong>
+        </div>
+        <div className="tile">
+          <small>Max drawdown (R)</small>
+          <strong>{m.max_drawdown_r}</strong>
+        </div>
+      </div>
+      {m.trades === 0 && <p className="empty">{hint}</p>}
     </div>
   );
 }
@@ -31,14 +47,24 @@ export default function Performance() {
   useEffect(() => {
     api.performance().then(setP).catch(() => undefined);
   }, []);
-  if (!p) return <p className="muted">Loading…</p>;
+  if (!p) return <p className="empty" style={{ padding: 16 }}>Loading…</p>;
   return (
     <main className="performance" aria-label="Performance">
-      <MetricsTable title="Signals" m={p.signals} />
-      <MetricsTable title="Vetoed (hypothetical)" m={p.vetoed_hypothetical} />
+      <MetricsCard
+        title="Signals"
+        hint="No closed trades yet. Outcomes appear once a signal hits TP1 or its stop."
+        m={p.signals}
+      />
+      <MetricsCard
+        title="Vetoed (hypothetical)"
+        hint="Vetoed setups are tracked as if taken, to prove the narrative veto helps."
+        m={p.vetoed_hypothetical}
+      />
       <div className="card">
-        <h2>Pipeline</h2>
-        <dl className="metrics">
+        <div className="card-title">
+          <h2>Pipeline</h2>
+        </div>
+        <dl className="kv num">
           {Object.entries(p.status_counts).map(([k, v]) => (
             <div key={k} style={{ display: "contents" }}>
               <dt>{k}</dt>

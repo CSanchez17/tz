@@ -4,6 +4,7 @@ import {
   createChart,
   HistogramSeries,
   LineStyle,
+  type AutoscaleInfo,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -11,6 +12,7 @@ import {
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { api, type SignalRecord } from "../api";
+import { price } from "../format";
 
 interface Props {
   symbol: string;
@@ -48,9 +50,11 @@ export default function TradingChart({ symbol, record }: Props) {
     if (!container.current) return;
     const c = createChart(container.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "#0f172a" }, textColor: "#cbd5e1" },
-      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
-      timeScale: { timeVisible: true },
+      layout: { background: { type: ColorType.Solid, color: "#0f1623" }, textColor: "#8b97ab", fontSize: 12 },
+      grid: { vertLines: { color: "#172033" }, horzLines: { color: "#172033" } },
+      rightPriceScale: { borderColor: "#1f2a3c", scaleMargins: { top: 0.08, bottom: 0.22 } },
+      timeScale: { timeVisible: true, borderColor: "#1f2a3c", rightOffset: 8 },
+      crosshair: { mode: 0 },
     });
     candles.current = c.addSeries(CandlestickSeries, {
       upColor: "#22c55e",
@@ -59,8 +63,14 @@ export default function TradingChart({ symbol, record }: Props) {
       wickDownColor: "#ef4444",
       borderVisible: false,
     });
-    volume.current = c.addSeries(HistogramSeries, { priceScaleId: "", color: "#334155", priceFormat: { type: "volume" } });
-    volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+    volume.current = c.addSeries(HistogramSeries, {
+      priceScaleId: "",
+      color: "#26324a",
+      priceFormat: { type: "volume" },
+      lastValueVisible: false,
+      priceLineVisible: false,
+    });
+    volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     chart.current = c;
     return () => c.remove();
   }, []);
@@ -74,7 +84,8 @@ export default function TradingChart({ symbol, record }: Props) {
         if (cancelled || !candles.current || !volume.current) return;
         candles.current.setData(data.map((d) => ({ ...d, time: d.time as UTCTimestamp })));
         volume.current.setData(data.map((d) => ({ time: d.time as UTCTimestamp, value: d.volume })));
-        chart.current?.timeScale().fitContent();
+        // Show the most recent ~120 bars; older ones stay reachable by scrolling.
+        chart.current?.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.length - 120), to: data.length + 8 });
         setLoaded(data.length);
         setError(null);
       })
@@ -89,6 +100,21 @@ export default function TradingChart({ symbol, record }: Props) {
     const series = candles.current;
     if (!series) return;
     lines.current.forEach((l) => series.removePriceLine(l));
+    // Keep entry, stop and targets inside the visible price range.
+    const prices = levels.map((l) => l.price);
+    series.applyOptions({
+      autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+        const res = original();
+        if (!res?.priceRange || prices.length === 0) return res;
+        return {
+          ...res,
+          priceRange: {
+            minValue: Math.min(res.priceRange.minValue, ...prices),
+            maxValue: Math.max(res.priceRange.maxValue, ...prices),
+          },
+        };
+      },
+    });
     lines.current = levels.map((l) =>
       series.createPriceLine({
         price: l.price,
@@ -101,18 +127,23 @@ export default function TradingChart({ symbol, record }: Props) {
     );
   }, [record?.id, record?.status]); // levels derive from record
 
+  const last = record?.signal;
   return (
-    <div className="card chart-card">
-      <h2>
-        {symbol} <span className="muted">1h</span>
-      </h2>
+    <div className="card chart-card grow">
+      <div className="card-title">
+        <h2>
+          {symbol} <span className="chip">1h</span>
+        </h2>
+        {last && <span className="muted num">{last.action} setup · R:R {record?.risk?.reward_risk ?? "–"}</span>}
+      </div>
       {error && <p className="error">{error}</p>}
       <div ref={container} className="chart" data-testid="chart" data-candles={loaded} />
       {levels.length > 0 && (
-        <ul className="legend" aria-label="Chart levels">
+        <ul className="legend num" aria-label="Chart levels">
           {levels.map((l) => (
-            <li key={l.name} style={{ color: l.color }}>
-              {l.name}: <strong>{l.price.toFixed(2)}</strong>
+            <li key={l.name}>
+              <i style={{ background: l.color }} />
+              {l.name}: <strong>{price(l.price)}</strong>
             </li>
           ))}
         </ul>

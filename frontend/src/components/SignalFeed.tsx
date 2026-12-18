@@ -1,4 +1,5 @@
 import type { SignalRecord } from "../api";
+import { time } from "../format";
 import StatusBadge from "./StatusBadge";
 
 interface Props {
@@ -8,19 +9,23 @@ interface Props {
 
 export default function SignalFeed({ signals, onSelect }: Props) {
   return (
-    <div className="card">
-      <h2>Signal feed</h2>
+    <div className="card scroll grow">
+      <div className="card-title">
+        <h2>Signal feed</h2>
+      </div>
       {signals.length === 0 ? (
-        <p className="muted">No signals yet.</p>
+        <p className="empty">No signals yet. Setups appear here as soon as a scan finds one.</p>
       ) : (
         <ul className="list" aria-label="Signal feed">
           {signals.map((s) => (
             <li key={s.id}>
               <button className="row" onClick={() => onSelect(s.symbol)}>
                 <span className="symbol">{s.symbol}</span>
-                <span className="muted">{new Date(s.bar_ts).toLocaleString()}</span>
                 <StatusBadge status={s.status} />
-                {s.outcome && <span className="muted">{s.outcome}</span>}
+                <span className="sub">
+                  {time(s.bar_ts)}
+                  {s.outcome && ` · ${s.outcome}${s.outcome_r != null ? ` (${s.outcome_r.toFixed(2)}R)` : ""}`}
+                </span>
               </button>
             </li>
           ))}
