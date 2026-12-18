@@ -26,3 +26,10 @@ def test_checklist_names_the_gate_that_blocks():
     daily, intraday = frames("DEMOCOIN/USD")
     failed = [c["rule"] for c in checklist("CRYPTO", daily, intraday, EventContext()) if not c["ok"]]
     assert "Long-only (crypto spot)" in failed
+
+
+def test_index_and_short_history_never_produce_a_ticket():
+    daily, intraday = frames("DEMO")  # a setup that passes every gate as a stock
+    assert build_signal("DEMO", "INDEX", daily, intraday).signal is None
+    short = build_signal("DEMO", "STOCK", daily.tail(20), intraday)
+    assert short.signal is None and "only 20 daily bars" in short.reasons[0]

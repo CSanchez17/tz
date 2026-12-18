@@ -92,7 +92,7 @@ def checklist(asset_class: AssetClass, daily: pd.DataFrame, intraday: pd.DataFra
         (
             "Pullback volume contracting",
             pull_max < settings.pullback_rvol,
-            f"max RVOL {pull_max:.2f} in last {settings.pullback_bars} bars (below {settings.pullback_rvol})",
+            f"max RVOL {pull_max:.2f} in last {settings.pullback_bars} bars (must stay below {settings.pullback_rvol})",
         ),
     ]
     return [{"rule": r, "ok": bool(ok), "detail": detail} for r, ok, detail in items]
@@ -110,6 +110,8 @@ def build_signal(
     timeframe: str = "1h",
 ) -> Evaluation:
     """`daily` and `intraday` must come from add_features() and contain only closed bars."""
+    if asset_class == "INDEX":
+        return Evaluation("NO_TRADE", ["index: reference only, not directly tradable (use an ETF that tracks it)"])
     if len(daily) < MIN_DAILY_BARS:  # e.g. a recent IPO: the EMA200 bias is meaningless on a few weeks of data
         return Evaluation("NO_TRADE", [f"only {len(daily)} daily bars of history; the daily bias needs {MIN_DAILY_BARS}"])
     bias = daily_bias(daily)

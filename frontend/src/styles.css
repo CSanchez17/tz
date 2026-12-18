@@ -203,3 +203,8 @@ select { background: var(--panel-2); color: var(--text); border: 1px solid var(-
 .guidance { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 button.link { background: none; border: 1px solid var(--border); color: var(--blue); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 button.link:hover { background: var(--panel); }
+
+/* watchlist scrolls inside its card so long lists don't push over the feeds below */
+.watchlist-card { flex: 0 1 auto; max-height: 55%; display: flex; flex-direction: column; }
+.watchlist-card .list { overflow-y: auto; min-height: 0; }
+.col.left .card.grow { min-height: 120px; }

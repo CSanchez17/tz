@@ -142,6 +142,21 @@ test.describe("dashboard", () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(900);
   });
 
+  test("a long watchlist scrolls inside its card instead of covering the feeds", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route("**/api/watchlist", async (route) => {
+      const items: { symbol: string }[] = await (await route.fetch()).json();
+      const copies = [1, 2].flatMap((n) => items.map((i) => ({ ...i, symbol: `${i.symbol}${n}` })));
+      await route.fulfill({ json: [...items, ...copies] });
+    });
+    await page.goto("/");
+    await expect(page.getByLabel("Watchlist").getByRole("listitem")).toHaveCount(12);
+    const watch = await page.locator("[data-tour=watchlist]").boundingBox();
+    const alerts = await page.locator("[data-tour=alerts]").boundingBox();
+    expect(watch!.y + watch!.height).toBeLessThanOrEqual(alerts!.y);
+    expect(alerts!.height).toBeGreaterThanOrEqual(120);
+  });
+
   test("analysis tab shows every symbol's strategies and opens the chart", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Analysis" }).click();

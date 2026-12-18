@@ -2,6 +2,7 @@
 containing only closed bars."""
 
 import hashlib
+from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -71,9 +72,24 @@ def _alpaca_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFrame:
     return df.sort_index()
 
 
+@lru_cache(maxsize=1)
+def _yf():
+    """Import yfinance once and create its time-zone cache folder up front: parallel quote threads otherwise race
+    to create it ("File exists") and yfinance falls back to running without the cache."""
+    import os
+    import tempfile
+
+    import yfinance as yf
+
+    path = os.path.join(tempfile.gettempdir(), "py-yfinance")
+    os.makedirs(path, exist_ok=True)
+    yf.set_tz_cache_location(path)
+    return yf
+
+
 def _yfinance_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFrame:
     """Development fallback only: unofficial source, not licensed for commercial use."""
-    import yfinance as yf
+    yf = _yf()
 
     period = "730d" if timeframe == "1h" else "5y"
     df = yf.download(symbol, interval=timeframe, period=period, auto_adjust=False, progress=False, multi_level_index=False)
