@@ -121,7 +121,7 @@ test.describe("dashboard", () => {
     await page.goto("/");
     await page.getByTestId("watch-BREAKOUT").click();
     const ta = page.getByRole("region", { name: "Technical analysis" });
-    await expect(ta.locator("li")).toHaveCount(4);
+    await expect(ta.locator(".ta-grid > li")).toHaveCount(4);
     const donchian = ta.getByTestId("strategy-donchian_55_20");
     await expect(donchian).toContainText("BUY");
     await expect(donchian).toContainText(/Buy signal at the close \([\d.]+\)\. Exit on a daily close below [\d.]+/);
@@ -136,6 +136,10 @@ test.describe("dashboard", () => {
     const ta = page.getByRole("region", { name: "Technical analysis" });
     await expect(ta.getByRole("heading", { name: /Technical analysis · BREAKOUT/ })).toBeVisible();
     await expect(ta.getByTestId("strategy-trend_sma200")).toBeInViewport();
+    const todo = ta.getByLabel("What to do now");
+    await expect(todo).toContainText("BUY / HOLD");
+    await expect(todo).toContainText("Signal today: BUY: Trend filter");
+    await expect(todo).toContainText(/Sell signal if a day closes below [\d.]+/);
     const chart = await page.getByTestId("chart").boundingBox();
     const box = await ta.boundingBox();
     expect(box!.y).toBeGreaterThan(chart!.y + chart!.height - 1);
@@ -163,12 +167,13 @@ test.describe("dashboard", () => {
     const board = page.getByRole("main", { name: "Analysis" }).getByRole("table", { name: "Strategy overview" });
     await expect(board.locator("tbody tr")).toHaveCount(4);
     const row = board.getByTestId("analysis-BREAKOUT");
-    await expect(row).toContainText("BUY");
-    await expect(row).toContainText(/\d\/4 long/);
+    await expect(row).toContainText("BUY / HOLD");
+    await expect(row).toContainText("3/4");
     await row.click();
     const guidance = board.getByRole("list", { name: "What to do: BREAKOUT" });
     await expect(guidance.getByRole("listitem")).toHaveCount(4);
     await expect(guidance).toContainText(/Buy signal at the close/);
+    await expect(board.getByLabel("What to do now")).toContainText("Strong: 3 of 4 rules are long");
     await row.getByRole("button", { name: "Chart" }).click();
     await expect(page.getByRole("region", { name: "Technical analysis" })).toContainText("Technical analysis · BREAKOUT");
   });

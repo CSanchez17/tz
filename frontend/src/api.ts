@@ -97,9 +97,25 @@ export interface StrategyState {
   source: string;
 }
 
+export interface Trigger {
+  price: number;
+  change: string;
+  rule: string;
+}
+
+export interface Verdict {
+  action: "BUY / HOLD" | "HOLD" | "WAIT" | "STAY OUT" | "N/A";
+  headline: string;
+  detail: string;
+  today: string[];
+  next_buy: Trigger | null;
+  next_sell: Trigger | null;
+}
+
 export interface Strategies {
   bar_ts: string;
   close: number;
+  verdict: Verdict;
   history_bars: number;
   long_count: number;
   ready_count: number;
@@ -115,6 +131,7 @@ export interface AnalysisRow {
   error: string | null;
   bar_ts?: string;
   close?: number;
+  verdict?: Verdict;
   history_bars?: number;
   long_count?: number;
   ready_count?: number;

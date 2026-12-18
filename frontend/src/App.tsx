@@ -118,7 +118,7 @@ export default function App() {
           </aside>
           <section className="col center">
             {selected && <TradingChart symbol={selected} record={item?.last ?? null} />}
-            {selected && <TechnicalAnalysis symbol={selected} refreshKey={item?.last?.id} />}
+            {selected && <TechnicalAnalysis symbol={selected} refreshKey={item?.last?.id} currency={item?.currency} />}
           </section>
           <aside className="col right">
             <SignalPanel

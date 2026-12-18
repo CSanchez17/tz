@@ -76,6 +76,14 @@ export default function Guide({ onStartTour }: Props) {
             SELL (just turned off), HOLD (stay in) or WAIT (stay out), with the exact price that would change the state.
             N/A means the symbol does not have enough history yet (for example a recent IPO).
           </dd>
+          <dt>What to do now</dt>
+          <dd>
+            The box on top of the technical analysis sums up the four rules in one action: <b>BUY / HOLD</b> (3-4 rules
+            long, trend up: holding or buying with a stop fits the rules), <b>HOLD</b> (2 long: keep what you own, don't
+            add), <b>WAIT</b> (1 long: don't buy yet), <b>STAY OUT</b> (none long). It also names the exact daily close
+            that would trigger the next sell or buy signal. It is based on the last closed day and changes at most once
+            a day.
+          </dd>
           <dt>Analysis tab</dt>
           <dd>
             The same four strategies for every symbol in one table, with the consensus (how many are long). Click a row

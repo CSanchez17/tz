@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from app.config import AssetClass, symbol_info
-from app.core.strategies import current_states
+from app.core.strategies import current_states, verdict
 from app.services.market_provider import get_bars
 
 log = logging.getLogger(__name__)
@@ -18,9 +18,11 @@ _cache: dict[str, tuple[float, dict]] = {}
 def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
     daily = get_bars(symbol, asset_class, "1d", DAILY_BARS)
     states = current_states(daily)
+    close = float(daily["close"].iloc[-1])
     return {
         "bar_ts": daily.index[-1].isoformat(),
-        "close": float(daily["close"].iloc[-1]),
+        "close": close,
+        "verdict": verdict(states, close),
         "history_bars": len(daily),
         "long_count": sum(s["in_position"] for s in states),
         "ready_count": sum(s["ready"] for s in states),

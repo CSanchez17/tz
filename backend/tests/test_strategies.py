@@ -53,3 +53,15 @@ def test_short_history_waits_and_refuses_backtest():
     assert "Not enough history" in states[0]["guidance"]
     with pytest.raises(InsufficientHistory):
         backtest(daily(np.linspace(80, 90, 25)), "trend_sma200")
+
+
+def test_verdict_summarises_rules_and_next_prices():
+    from app.core.strategies import verdict
+
+    data = daily(np.linspace(100, 200, 400))
+    v = verdict(current_states(data), 200.0)
+    assert v["action"] == "HOLD" and v["headline"].startswith("Mixed: 2 of 4") and v["next_sell"]["price"] < 200
+    down = daily(np.linspace(200, 100, 400))
+    v = verdict(current_states(down), 100.0)
+    assert v["action"] == "STAY OUT" and v["next_buy"]["price"] > 100
+    assert verdict(current_states(daily(np.linspace(80, 90, 25))), 90.0)["action"] == "N/A"

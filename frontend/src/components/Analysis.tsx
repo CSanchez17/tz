@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { api, type AnalysisRow } from "../api";
 import { day, price } from "../format";
+import VerdictBox, { VerdictBadge } from "./VerdictBox";
 
 const COLUMNS: [string, string][] = [
   ["trend_sma200", "Trend 200d"],
@@ -12,11 +13,6 @@ const COLUMNS: [string, string][] = [
 interface Props {
   refreshKey: number;
   onOpenChart: (symbol: string) => void;
-}
-
-function consensus(r: AnalysisRow): string {
-  if (!r.strategies || !r.ready_count) return "–";
-  return `${r.long_count}/${r.ready_count} long`;
 }
 
 export default function Analysis({ refreshKey, onOpenChart }: Props) {
@@ -47,10 +43,10 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
           {rows && <span className="chip">{rows.length}</span>}
         </div>
         <p className="muted">
-          Four researched daily strategies on the last closed daily bar. <b>BUY</b> / <b>SELL</b>: the strategy changed
-          state on that bar (an alert is sent). <b>HOLD</b>: stay long. <b>WAIT</b>: stay out. Click a row for what to do
-          and the exact price levels. A BUY means the rule's conditions are met, not that it will beat buy and hold;
-          compare on the Performance tab.
+          <b>What to do</b> sums up four researched daily strategies on the last closed day: <b>BUY / HOLD</b> (3-4
+          rules long, trend up), <b>HOLD</b> (2 long: keep, don't add), <b>WAIT</b> (1 long: don't buy yet),{" "}
+          <b>STAY OUT</b> (none long). Click a row for the reason and the exact prices that would trigger the next buy or
+          sell. Updated once a day after the close. Not investment advice; compare each symbol on the Performance tab.
         </p>
         {error && <p className="error">{error}</p>}
         {!rows && !error && <p className="muted">Loading the analysis for every symbol…</p>}
@@ -61,10 +57,11 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                 <tr>
                   <th>Symbol</th>
                   <th className="num">Close</th>
+                  <th>What to do</th>
                   {COLUMNS.map(([id, label]) => (
                     <th key={id}>{label}</th>
                   ))}
-                  <th>Consensus</th>
+                  <th>Long</th>
                   <th />
                 </tr>
               </thead>
@@ -92,11 +89,12 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                           {r.close !== undefined && <div className="muted small">{r.currency}{r.bar_ts ? ` · ${day(r.bar_ts)}` : ""}</div>}
                         </td>
                         {r.error ? (
-                          <td colSpan={COLUMNS.length + 1} className="error">
+                          <td colSpan={COLUMNS.length + 2} className="error">
                             No data: {r.error}
                           </td>
                         ) : (
                           <>
+                            <td>{r.verdict && <VerdictBadge verdict={r.verdict} />}</td>
                             {COLUMNS.map(([id]) => {
                               const s = byId[id];
                               return (
@@ -112,7 +110,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                                 </td>
                               );
                             })}
-                            <td className="num">{consensus(r)}</td>
+                            <td className="num">{r.ready_count ? `${r.long_count}/${r.ready_count}` : "–"}</td>
                           </>
                         )}
                         <td>
@@ -129,7 +127,10 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                       </tr>
                       {expanded && r.strategies && (
                         <tr className="details-row">
-                          <td colSpan={COLUMNS.length + 4}>
+                          <td colSpan={COLUMNS.length + 5}>
+                            {r.verdict && (
+                              <VerdictBox verdict={r.verdict} currency={r.currency} asOf={r.bar_ts ? `${day(r.bar_ts)} close` : undefined} />
+                            )}
                             <ul className="guidance" aria-label={`What to do: ${r.symbol}`}>
                               {r.strategies.map((s) => (
                                 <li key={s.id}>

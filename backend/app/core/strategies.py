@@ -278,3 +278,50 @@ def _num(x: float) -> float | None:
 
 def _pct(x: float) -> float:
     return round(float(x) * 100, 2)
+
+
+def verdict(states: list[dict], close: float) -> dict:
+    """Plain-language summary of the four strategies: one action, why, and the prices that would change it."""
+    ready = [s for s in states if s["ready"]]
+    if not ready:
+        return {
+            "action": "N/A",
+            "headline": "Not enough price history yet",
+            "detail": "The rules need about 200 trading days of data. Nothing to act on.",
+            "today": [],
+            "next_buy": None,
+            "next_sell": None,
+        }
+    longs, n = sum(s["in_position"] for s in ready), len(ready)
+    share = longs / n
+    if share >= 0.75:
+        action, headline = "BUY / HOLD", f"Strong: {longs} of {n} rules are long"
+        detail = "The trend is up. Holding, or buying with a stop, is in line with the rules."
+    elif share >= 0.5:
+        action, headline = "HOLD", f"Mixed: {longs} of {n} rules are long"
+        detail = "Keep what you own. No new buy until more rules agree."
+    elif longs:
+        action, headline = "WAIT", f"Weak: only {longs} of {n} rules are long"
+        detail = "Don't buy yet. Wait for the trend rules to turn."
+    else:
+        action, headline = "STAY OUT", f"No rule is long (0 of {n})"
+        detail = "Stay out. Buy only after a buy signal below."
+    today = [f"{s['action']}: {s['name']}" for s in ready if s["action"] in ("BUY", "SELL")]
+
+    def pct(level: float) -> str:
+        return f"{(level / close - 1) * 100:+.1f}%"
+
+    buys = [(s["entry_level"], s["name"]) for s in ready if not s["in_position"] and s["entry_level"]]
+    buys = [b for b in buys if b[0] > close]
+    sells = [(s["exit_level"], s["name"]) for s in ready if s["in_position"] and s["exit_level"]]
+    sells = [x for x in sells if x[0] < close]
+    next_buy = min(buys) if buys else None
+    next_sell = max(sells) if sells else None
+    return {
+        "action": action,
+        "headline": headline,
+        "detail": detail,
+        "today": today,
+        "next_buy": {"price": next_buy[0], "change": pct(next_buy[0]), "rule": next_buy[1]} if next_buy else None,
+        "next_sell": {"price": next_sell[0], "change": pct(next_sell[0]), "rule": next_sell[1]} if next_sell else None,
+    }

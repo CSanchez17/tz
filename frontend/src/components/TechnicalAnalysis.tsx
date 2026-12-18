@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { api, type Strategies } from "../api";
+import { day } from "../format";
+import VerdictBox from "./VerdictBox";
 
 interface Props {
   symbol: string;
   refreshKey: number | undefined;
+  currency?: string;
 }
 
-export default function TechnicalAnalysis({ symbol, refreshKey }: Props) {
+export default function TechnicalAnalysis({ symbol, refreshKey, currency }: Props) {
   const [data, setData] = useState<Strategies | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +44,7 @@ export default function TechnicalAnalysis({ symbol, refreshKey }: Props) {
       </div>
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Loading…</p>}
+      {data && <VerdictBox verdict={data.verdict} currency={currency} asOf={`${day(data.bar_ts)} close`} />}
       {data && (
         <ul className="strategies ta-grid">
           {data.strategies.map((s) => (
@@ -49,7 +53,9 @@ export default function TechnicalAnalysis({ symbol, refreshKey }: Props) {
                 <strong>{s.name}</strong>
                 <span className={`badge action-${s.action.toLowerCase()}`}>{s.action}</span>
               </div>
-              <p className="num">{s.guidance}</p>
+              <p className="num clamp" title={s.guidance}>
+                {s.guidance}
+              </p>
               <details>
                 <summary>Rules and evidence</summary>
                 <p>
@@ -64,10 +70,6 @@ export default function TechnicalAnalysis({ symbol, refreshKey }: Props) {
           ))}
         </ul>
       )}
-      <p className="muted small">
-        BUY/SELL = the state changed on the last daily bar (an alert is sent); HOLD = stay in; WAIT = stay out. All
-        symbols at once: Analysis tab. Backtests: Performance tab.
-      </p>
     </section>
   );
 }

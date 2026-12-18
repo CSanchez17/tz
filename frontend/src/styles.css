@@ -208,3 +208,20 @@ button.link:hover { background: var(--panel); }
 .watchlist-card { flex: 0 1 auto; max-height: 55%; display: flex; flex-direction: column; }
 .watchlist-card .list { overflow-y: auto; min-height: 0; }
 .col.left .card.grow { min-height: 120px; }
+
+/* what to do now */
+.verdict-box { background: var(--panel-2); border-left: 4px solid #64748b; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
+.verdict-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.verdict-head small { color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; font-size: 11px; }
+.verdict-today { margin: 6px 0 0; font-size: 13px; color: #fbbf24; }
+.verdict-levels { list-style: none; padding: 0; margin: 6px 0 0; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.badge.verdict { font-size: 12px; padding: 3px 9px; }
+.verdict-buyhold { border-color: #22c55e; } .badge.verdict-buyhold { background: #0f2e1c; color: #4ade80; }
+.verdict-hold { border-color: #3b82f6; } .badge.verdict-hold { background: #10233f; color: #60a5fa; }
+.verdict-wait { border-color: #f59e0b; } .badge.verdict-wait { background: #3a2a06; color: #fbbf24; }
+.verdict-stayout { border-color: #ef4444; } .badge.verdict-stayout { background: #3a1212; color: #f87171; }
+.verdict-na { border-color: #475569; } .badge.verdict-na { opacity: 0.6; }
+.ta-grid p.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ta-grid li { padding: 6px 9px; }
+.ta-card .verdict-box { margin-bottom: 8px; }
+.chart-card { min-height: 340px; }
