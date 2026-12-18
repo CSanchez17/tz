@@ -154,7 +154,9 @@ See `backend/app/schemas/`. Changes vs v2.0:
 
 Left watchlist with last price, day change and status badges (`NO TRADE`, `LONG`, `SHORT`, `VETOED: NARRATIVE`,
 `BLOCKED: EVENT`). Centre chart (1h/1d) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines, and
-under it the **daily technical-analysis strategies** (§5.1) for the selected symbol. Right panel with ticket, risk
+under it the **daily technical-analysis strategies** (§5.1) for the selected symbol. The chart defaults to daily bars
+and draws each rule's past BUY/SELL closes as arrows (`events` in `/api/strategies`, one rule at a time) plus the
+verdict's next buy/sell levels; the verdict carries `scenarios`, a preview of what the next daily close can change. Right panel with ticket, risk
 numbers, 3 failure reasons, **playbook checks** (each gate pass/fail with its value, from `/api/checks`, so a NO_TRADE
 explains what is missing) and the narrative audit. Left column also has the **strategy alert** feed. An **Analysis**
 tab (`/api/analysis`) shows every symbol's strategy states and consensus in one table. A **Portfolio** tab (`/api/positions`, table

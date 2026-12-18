@@ -280,6 +280,98 @@ def _pct(x: float) -> float:
     return round(float(x) * 100, 2)
 
 
+def _classify(longs: int, n: int) -> tuple[str, str, str]:
+    share = longs / n
+    if share >= 0.75:
+        return (
+            "BUY / HOLD",
+            f"Strong: {longs} of {n} rules are long",
+            "The trend is up. Holding, or buying with a stop, is in line with the rules.",
+        )
+    if share >= 0.5:
+        return "HOLD", f"Mixed: {longs} of {n} rules are long", "Keep what you own. No new buy until more rules agree."
+    if longs:
+        return "WAIT", f"Weak: only {longs} of {n} rules are long", "Don't buy yet. Wait for the trend rules to turn."
+    return "STAY OUT", f"No rule is long (0 of {n})", "Stay out. Buy only after a buy signal below."
+
+
+MEANING = {
+    "BUY / HOLD": "buying or holding is in line with the rules",
+    "HOLD": "keep what you own, no new buy",
+    "WAIT": "don't buy, consider protecting what you own",
+    "STAY OUT": "stay out or sell",
+}
+
+
+def _scenarios(action: str, longs: int, n: int, next_buy: dict | None, next_sell: dict | None) -> list[dict]:
+    """What the next daily close can change: above the nearest buy level, between the levels, below the nearest sell level."""
+    out = []
+    if next_buy:
+        after = _classify(longs + 1, n)[0]
+        out.append(
+            {
+                "case": "above",
+                "price": next_buy["price"],
+                "change": next_buy["change"],
+                "rule": next_buy["rule"],
+                "action_after": after,
+                "text": f"{next_buy['rule']} gives a buy signal. The verdict becomes {after}: {MEANING[after]}.",
+            }
+        )
+    out.append(
+        {
+            "case": "between" if next_buy and next_sell else "otherwise",
+            "price": None,
+            "change": None,
+            "rule": None,
+            "action_after": action,
+            "text": f"No level is crossed. The verdict stays {action}: {MEANING[action]}.",
+        }
+    )
+    if next_sell:
+        after = _classify(longs - 1, n)[0]
+        out.append(
+            {
+                "case": "below",
+                "price": next_sell["price"],
+                "change": next_sell["change"],
+                "rule": next_sell["rule"],
+                "action_after": after,
+                "text": f"{next_sell['rule']} gives a sell signal. The verdict becomes {after}: {MEANING[after]}.",
+            }
+        )
+    return out
+
+
+SHORT_NAMES = {"trend_sma200": "Trend", "tsmom_12m": "Momentum", "donchian_55_20": "Breakout", "rsi2_meanrev": "RSI2"}
+
+
+def events(daily: pd.DataFrame, bars: int = 300) -> list[dict]:
+    """Past buy/sell signals of every strategy over the last `bars` daily bars (warm-up excluded), oldest first."""
+    df = prepare(daily)
+    out = []
+    for s in STRATEGIES:
+        if len(df) < s.min_bars:
+            continue
+        p = s.positions(df)
+        ready = p.ready if p.ready is not None else df["sma200"].first_valid_index()
+        held = p.held.astype(bool)
+        change = held != held.shift(1, fill_value=False)
+        for ts in change[change].index:
+            if ready is None or ts <= ready or df.index.get_loc(ts) < len(df) - bars:
+                continue
+            out.append(
+                {
+                    "time": int(ts.timestamp()),
+                    "side": "BUY" if held[ts] else "SELL",
+                    "strategy": s.id,
+                    "rule": SHORT_NAMES.get(s.id, s.name),
+                    "price": round(float(df.loc[ts, "close"]), 6),
+                }
+            )
+    return sorted(out, key=lambda e: e["time"])
+
+
 def verdict(states: list[dict], close: float) -> dict:
     """Plain-language summary of the four strategies: one action, why, and the prices that would change it."""
     ready = [s for s in states if s["ready"]]
@@ -291,21 +383,10 @@ def verdict(states: list[dict], close: float) -> dict:
             "today": [],
             "next_buy": None,
             "next_sell": None,
+            "scenarios": [],
         }
     longs, n = sum(s["in_position"] for s in ready), len(ready)
-    share = longs / n
-    if share >= 0.75:
-        action, headline = "BUY / HOLD", f"Strong: {longs} of {n} rules are long"
-        detail = "The trend is up. Holding, or buying with a stop, is in line with the rules."
-    elif share >= 0.5:
-        action, headline = "HOLD", f"Mixed: {longs} of {n} rules are long"
-        detail = "Keep what you own. No new buy until more rules agree."
-    elif longs:
-        action, headline = "WAIT", f"Weak: only {longs} of {n} rules are long"
-        detail = "Don't buy yet. Wait for the trend rules to turn."
-    else:
-        action, headline = "STAY OUT", f"No rule is long (0 of {n})"
-        detail = "Stay out. Buy only after a buy signal below."
+    action, headline, detail = _classify(longs, n)
     today = [f"{s['action']}: {s['name']}" for s in ready if s["action"] in ("BUY", "SELL")]
 
     def pct(level: float) -> str:
@@ -317,11 +398,14 @@ def verdict(states: list[dict], close: float) -> dict:
     sells = [x for x in sells if x[0] < close]
     next_buy = min(buys) if buys else None
     next_sell = max(sells) if sells else None
+    nb = {"price": next_buy[0], "change": pct(next_buy[0]), "rule": next_buy[1]} if next_buy else None
+    ns = {"price": next_sell[0], "change": pct(next_sell[0]), "rule": next_sell[1]} if next_sell else None
     return {
         "action": action,
         "headline": headline,
         "detail": detail,
         "today": today,
-        "next_buy": {"price": next_buy[0], "change": pct(next_buy[0]), "rule": next_buy[1]} if next_buy else None,
-        "next_sell": {"price": next_sell[0], "change": pct(next_sell[0]), "rule": next_sell[1]} if next_sell else None,
+        "next_buy": nb,
+        "next_sell": ns,
+        "scenarios": _scenarios(action, longs, n, nb, ns),
     }

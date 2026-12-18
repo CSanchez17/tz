@@ -110,6 +110,24 @@ export interface Verdict {
   today: string[];
   next_buy: Trigger | null;
   next_sell: Trigger | null;
+  scenarios: Scenario[];
+}
+
+export interface Scenario {
+  case: "above" | "between" | "otherwise" | "below";
+  price: number | null;
+  change: string | null;
+  rule: string | null;
+  action_after: Verdict["action"];
+  text: string;
+}
+
+export interface SignalEvent {
+  time: number;
+  side: "BUY" | "SELL";
+  strategy: string;
+  rule: string;
+  price: number;
 }
 
 export interface Strategies {
@@ -120,6 +138,7 @@ export interface Strategies {
   long_count: number;
   ready_count: number;
   strategies: StrategyState[];
+  events: SignalEvent[];
 }
 
 export interface AnalysisRow {

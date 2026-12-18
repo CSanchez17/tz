@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from app.config import AssetClass, symbol_info
-from app.core.strategies import current_states, verdict
+from app.core.strategies import current_states, events, verdict
 from app.services.market_provider import get_bars
 
 log = logging.getLogger(__name__)
@@ -28,6 +28,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "long_count": sum(s["in_position"] for s in states),
         "ready_count": sum(s["ready"] for s in states),
         "strategies": states,
+        "events": events(daily),
     }
 
 
@@ -40,6 +41,7 @@ def _row(symbol: str, asset_class: AssetClass) -> dict:
         log.warning("analysis failed for %s", symbol, exc_info=True)
         return base | {"error": str(e) or type(e).__name__}
     keep = ("id", "name", "action", "in_position", "guidance", "ready")
+    st.pop("events", None)  # chart-only, keeps the overview small
     return base | {**st, "strategies": [{k: s[k] for k in keep} for s in st["strategies"]], "error": None}
 
 

@@ -84,6 +84,19 @@ export default function Guide({ onStartTour }: Props) {
             that would trigger the next sell or buy signal. It is based on the last closed day and changes at most once
             a day.
           </dd>
+          <dt>What the next daily close can change</dt>
+          <dd>
+            A preview inside the same box: if the next day closes above the buy level, below the sell level, or in
+            between, which rule turns and what the verdict becomes. Nothing else can change the verdict that day.
+          </dd>
+          <dt>Chart signals</dt>
+          <dd>
+            The chart opens on daily bars, the same bars the rules use. Green ▲ Buy and red ▼ Sell arrows mark where a
+            rule turned on or off at the day's close; pick the rule under the chart (Trend, Momentum, Breakout, RSI2).
+            Dashed lines show the closes that would trigger the next signal ("Buy signal above", "Sell signal below").
+            For an hourly setup the entry zone, stop loss and targets are drawn too. The 1h view shows the lines but no
+            arrows.
+          </dd>
           <dt>Analysis tab</dt>
           <dd>
             The same four strategies for every symbol in one table, with the consensus (how many are long). Click a row

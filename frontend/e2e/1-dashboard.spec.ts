@@ -51,7 +51,7 @@ test.describe("dashboard", () => {
     await expect(chart.locator("canvas").first()).toBeVisible();
     await expect(chart).not.toHaveAttribute("data-candles", "0");
     const legend = page.getByRole("list", { name: "Chart levels" });
-    for (const level of ["EMA 20", "EMA 200", "Entry high", "Entry low", "Stop loss", "TP1", "TP2"]) {
+    for (const level of ["EMA 20", "EMA 200", "Entry zone top", "Entry zone bottom", "Stop loss", "Target 1", "Target 2"]) {
       await expect(legend).toContainText(level);
     }
     await expect(panel.getByRole("region", { name: "Playbook checks" })).toContainText(/\((\d+)\/\1 passed\)/);
@@ -62,16 +62,34 @@ test.describe("dashboard", () => {
     await expect(page.getByTestId("quote-DEMO")).toHaveText(/^[\d.,]+ [+-]\d+\.\d{2}%$/);
   });
 
-  test("switches the chart between hourly and daily bars", async ({ page }) => {
+  test("switches the chart between daily and hourly bars", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("watch-DEMO").click();
     const chart = page.getByTestId("chart");
     const timeframe = page.getByRole("group", { name: "Timeframe" });
-    await expect(timeframe.getByRole("button", { name: "1h" })).toHaveAttribute("aria-pressed", "true");
-    await expect(chart).not.toHaveAttribute("data-candles", "0");
-    await timeframe.getByRole("button", { name: "1d" }).click();
     await expect(timeframe.getByRole("button", { name: "1d" })).toHaveAttribute("aria-pressed", "true");
     await expect(chart).not.toHaveAttribute("data-candles", "0");
+    await timeframe.getByRole("button", { name: "1h" }).click();
+    await expect(timeframe.getByRole("button", { name: "1h" })).toHaveAttribute("aria-pressed", "true");
+    await expect(chart).not.toHaveAttribute("data-candles", "0");
+    await expect(page.getByText("Buy/sell arrows show on the 1d chart")).toBeVisible();
+  });
+
+  test("the chart explains the signals and previews the next close", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-BREAKOUT").click();
+    const levels = page.getByRole("list", { name: "Chart levels" });
+    await expect(page.getByTestId("marker-legend")).toContainText(/▲ Buy \/ ▼ Sell signal at the day's close \([1-9]\d* on this chart\)/);
+    const rules = page.getByRole("group", { name: "Arrows for rule" });
+    await expect(rules.getByRole("button", { name: "Trend" })).toHaveAttribute("aria-pressed", "true");
+    await rules.getByRole("button", { name: "RSI2" }).click();
+    await expect(rules.getByRole("button", { name: "RSI2" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("marker-legend")).toContainText(/\([1-9]\d* on this chart\)/);
+    await expect(levels).toContainText(/Sell signal below: [\d.]+/);
+    const next = page.getByRole("region", { name: "Technical analysis" }).getByRole("list", { name: "What the next close can change" });
+    await expect(next.getByTestId("scenario-below")).toContainText(/▼ Close below [\d.]+ \(-\d+\.\d%\)/);
+    await expect(next.getByTestId("scenario-below")).toContainText(/(HOLD|WAIT).+ turns to sell/);
+    await expect(next.locator("li")).not.toHaveCount(0);
   });
 
   test("explains why crypto short bias produces no trade", async ({ page }) => {
@@ -139,7 +157,7 @@ test.describe("dashboard", () => {
     const todo = ta.getByLabel("What to do now");
     await expect(todo).toContainText("BUY / HOLD");
     await expect(todo).toContainText("Signal today: BUY: Trend filter");
-    await expect(todo).toContainText(/Sell signal if a day closes below [\d.]+/);
+    await expect(todo).toContainText(/Close below [\d.]+/);
     const chart = await page.getByTestId("chart").boundingBox();
     const box = await ta.boundingBox();
     expect(box!.y).toBeGreaterThan(chart!.y + chart!.height - 1);
@@ -156,7 +174,7 @@ test.describe("dashboard", () => {
     });
     await page.getByTestId("watch-CHOP").click();
     await expect(page.locator("[data-tour=chart] h2")).toContainText("CHOP");
-    await expect(page.getByRole("status").filter({ hasText: "Loading CHOP 1h chart" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Loading CHOP 1d chart" })).toBeVisible();
     await expect(chart).toHaveAttribute("data-candles", "0");
     await expect(chart).not.toHaveAttribute("data-candles", "0");
     await expect(page.getByRole("status").filter({ hasText: "Loading" })).toHaveCount(0);

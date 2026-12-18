@@ -2,6 +2,7 @@ import {
   CandlestickSeries,
   ColorType,
   createChart,
+  createSeriesMarkers,
   HistogramSeries,
   LineSeries,
   LineStyle,
@@ -9,10 +10,12 @@ import {
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
+  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { useEffect, useRef, useState } from "react";
-import { api, type SignalRecord, type Timeframe } from "../api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, type SignalRecord, type Strategies, type Timeframe } from "../api";
 import { price, toLocalChartTime } from "../format";
 
 interface Props {
@@ -26,22 +29,38 @@ const EMAS = [
   { key: "ema200", name: "EMA 200", color: "#a78bfa" },
 ] as const;
 
+// One rule's arrows at a time: all four together hide the candles.
+const RULES = [
+  { id: "trend_sma200", label: "Trend" },
+  { id: "tsmom_12m", label: "Momentum" },
+  { id: "donchian_55_20", label: "Breakout" },
+  { id: "rsi2_meanrev", label: "RSI2" },
+] as const;
+
 interface Level {
   name: string;
   price: number;
   color: string;
+  dashed?: boolean;
 }
 
-function levelsOf(record: SignalRecord | null): Level[] {
+function levelsOf(record: SignalRecord | null, info: Strategies | null): Level[] {
+  const out: Level[] = [];
+  const v = info?.verdict;
+  // Daily rules: the closes that would change "What to do now".
+  if (v?.next_buy) out.push({ name: "Buy signal above", price: v.next_buy.price, color: "#22c55e", dashed: true });
+  if (v?.next_sell) out.push({ name: "Sell signal below", price: v.next_sell.price, color: "#ef4444", dashed: true });
   const s = record?.signal;
-  if (!s || !["LONG", "SHORT", "VETOED"].includes(record.status)) return [];
-  return [
-    { name: "Entry high", price: s.entry_zone[1], color: "#3b82f6" },
-    { name: "Entry low", price: s.entry_zone[0], color: "#3b82f6" },
-    { name: "Stop loss", price: s.stop_loss, color: "#ef4444" },
-    { name: "TP1", price: s.take_profit_1, color: "#22c55e" },
-    { name: "TP2", price: s.take_profit_2, color: "#16a34a" },
-  ];
+  if (s && ["LONG", "SHORT", "VETOED"].includes(record.status)) {
+    out.push(
+      { name: "Entry zone top", price: s.entry_zone[1], color: "#3b82f6", dashed: true },
+      { name: "Entry zone bottom", price: s.entry_zone[0], color: "#3b82f6", dashed: true },
+      { name: "Stop loss", price: s.stop_loss, color: "#f97316" },
+      { name: "Target 1", price: s.take_profit_1, color: "#4ade80" },
+      { name: "Target 2", price: s.take_profit_2, color: "#16a34a" },
+    );
+  }
+  return out;
 }
 
 export default function TradingChart({ symbol, name, record }: Props) {
@@ -50,7 +69,11 @@ export default function TradingChart({ symbol, name, record }: Props) {
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
   const emaSeries = useRef<ISeriesApi<"Line">[]>([]);
-  const [timeframe, setTimeframe] = useState<Timeframe>("1h");
+  const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  // Daily by default: the buy/sell rules and "What to do now" are decided on daily closes.
+  const [timeframe, setTimeframe] = useState<Timeframe>("1d");
+  const [info, setInfo] = useState<Strategies | null>(null);
+  const [rule, setRule] = useState<string>(RULES[0].id);
   const lines = useRef<IPriceLine[]>([]);
   const [loaded, setLoaded] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +111,7 @@ export default function TradingChart({ symbol, name, record }: Props) {
         crosshairMarkerVisible: false,
       }),
     );
+    markers.current = createSeriesMarkers(candles.current, []);
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     chart.current = c;
     return () => c.remove();
@@ -124,7 +148,36 @@ export default function TradingChart({ symbol, name, record }: Props) {
     };
   }, [symbol, record?.id, timeframe]);
 
-  const levels = levelsOf(record);
+  useEffect(() => {
+    let cancelled = false;
+    setInfo(null);
+    api
+      .strategies(symbol)
+      .then((d) => !cancelled && setInfo(d))
+      .catch(() => undefined); // the chart works without the rule overlay
+    return () => {
+      cancelled = true;
+    };
+  }, [symbol, record?.id]);
+
+  // Arrows where a daily rule bought or sold; daily bars only, hourly bars would not line up.
+  const events = useMemo(
+    () => (timeframe === "1d" && loaded > 0 ? (info?.events ?? []).filter((e) => e.strategy === rule) : []),
+    [timeframe, loaded, info, rule],
+  );
+  useEffect(() => {
+    markers.current?.setMarkers(
+      events.map((e) => ({
+        time: toLocalChartTime(e.time) as UTCTimestamp,
+        position: e.side === "BUY" ? ("belowBar" as const) : ("aboveBar" as const),
+        color: e.side === "BUY" ? "#22c55e" : "#ef4444",
+        shape: e.side === "BUY" ? ("arrowUp" as const) : ("arrowDown" as const),
+        text: e.side === "BUY" ? "Buy" : "Sell",
+      })),
+    );
+  }, [events]);
+
+  const levels = levelsOf(record, info);
   useEffect(() => {
     const series = candles.current;
     if (!series) return;
@@ -149,12 +202,12 @@ export default function TradingChart({ symbol, name, record }: Props) {
         price: l.price,
         color: l.color,
         lineWidth: 2,
-        lineStyle: l.name.startsWith("Entry") ? LineStyle.Dashed : LineStyle.Solid,
+        lineStyle: l.dashed ? LineStyle.Dashed : LineStyle.Solid,
         axisLabelVisible: true,
         title: l.name,
       }),
     );
-  }, [record?.id, record?.status]); // levels derive from record
+  }, [record?.id, record?.status, info]); // levels derive from record and info
 
   const last = record?.signal;
   return (
@@ -179,6 +232,7 @@ export default function TradingChart({ symbol, name, record }: Props) {
           </div>
         </div>
         {last && <span className="muted num">{last.action} setup · R:R {record?.risk?.reward_risk ?? "–"}</span>}
+        {timeframe === "1h" && <span className="muted chart-hint">Buy/sell arrows show on the 1d chart</span>}
       </div>
       <div className="chart-wrap">
         <div ref={container} className="chart" data-testid="chart" data-candles={loaded} />
@@ -189,16 +243,33 @@ export default function TradingChart({ symbol, name, record }: Props) {
         )}
       </div>
       <ul className="legend num" aria-label="Chart levels">
-        {EMAS.map((e) => (
-          <li key={e.key}>
-            <i style={{ background: e.color }} />
-            {e.name}
-          </li>
-        ))}
+        {timeframe === "1d" && (
+          <>
+            <li className="rule-picker">
+              <div className="tabs small" role="group" aria-label="Arrows for rule">
+                {RULES.map((r) => (
+                  <button key={r.id} className={r.id === rule ? "active" : ""} aria-pressed={r.id === rule} onClick={() => setRule(r.id)}>
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </li>
+            <li data-testid="marker-legend">
+              <span className="up">▲ Buy</span> / <span className="down">▼ Sell</span> signal at the day's close
+              {info && ` (${events.length} on this chart)`}
+            </li>
+          </>
+        )}
         {levels.map((l) => (
           <li key={l.name}>
             <i style={{ background: l.color }} />
             {l.name}: <strong>{price(l.price)}</strong>
+          </li>
+        ))}
+        {EMAS.map((e) => (
+          <li key={e.key}>
+            <i style={{ background: e.color }} />
+            {e.name}
           </li>
         ))}
       </ul>
