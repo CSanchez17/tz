@@ -65,3 +65,26 @@ def test_verdict_summarises_rules_and_next_prices():
     v = verdict(current_states(down), 100.0)
     assert v["action"] == "STAY OUT" and v["next_buy"]["price"] > 100
     assert verdict(current_states(daily(np.linspace(80, 90, 25))), 90.0)["action"] == "N/A"
+
+
+def test_scenarios_preview_the_next_close():
+    from app.core.strategies import verdict
+
+    v = verdict(current_states(daily(np.linspace(100, 200, 400))), 200.0)
+    cases = {s["case"]: s for s in v["scenarios"]}
+    assert cases["below"]["price"] == v["next_sell"]["price"] and cases["below"]["action_after"] == "WAIT"
+    assert "stays HOLD" in (cases.get("between") or cases["otherwise"])["text"]
+    v = verdict(current_states(daily(np.linspace(200, 100, 400))), 100.0)
+    above = next(s for s in v["scenarios"] if s["case"] == "above")
+    assert above["action_after"] == "WAIT" and "buy signal" in above["text"]
+
+
+def test_events_mark_buys_and_sells_after_warm_up():
+    from app.core.strategies import events
+
+    closes = np.concatenate([np.linspace(100, 200, 300), np.linspace(200, 120, 150)])
+    ev = events(daily(closes))
+    assert ev and {e["side"] for e in ev} == {"BUY", "SELL"}
+    assert [e["time"] for e in ev] == sorted(e["time"] for e in ev)
+    trend = [e for e in ev if e["strategy"] == "trend_sma200"]
+    assert trend[-1]["side"] == "SELL" and trend[-1]["rule"] == "Trend"

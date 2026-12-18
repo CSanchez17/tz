@@ -1,6 +1,7 @@
 """Runs scans for the watchlist, sends alerts and pushes updates. Used by the scheduler and the API."""
 
 import logging
+import threading
 
 from app.config import settings
 from app.db.session import SessionLocal
@@ -11,9 +12,15 @@ from app.services import watchlist as wl_service
 from app.services.market_hours import stock_scan_due
 
 log = logging.getLogger(__name__)
+_scan_lock = threading.Lock()  # a manual scan waits for a running scheduled scan instead of fetching twice
 
 
 def scan(symbols: list[str] | None = None, respect_market_hours: bool = False) -> list[dict]:
+    with _scan_lock:
+        return _scan(symbols, respect_market_hours)
+
+
+def _scan(symbols: list[str] | None, respect_market_hours: bool) -> list[dict]:
     watchlist = wl_service.current()
     results = []
     with SessionLocal() as db:

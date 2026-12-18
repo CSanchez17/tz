@@ -24,29 +24,37 @@ export default function VerdictBox({ verdict: v, currency, asOf }: Props) {
       </div>
       <strong>{v.headline}.</strong> {v.detail}
       {v.today.length > 0 && <p className="verdict-today">Signal today: {v.today.join(", ")}.</p>}
-      {(v.next_buy || v.next_sell) && (
-        <ul className="verdict-levels num">
-          {v.next_sell && (
-            <li>
-              <span className="down">Sell signal</span> if a day closes below{" "}
-              <b>
-                {price(v.next_sell.price)}
-                {cur}
-              </b>{" "}
-              ({v.next_sell.change}, {v.next_sell.rule})
-            </li>
-          )}
-          {v.next_buy && (
-            <li>
-              <span className="up">Buy signal</span> if a day closes above{" "}
-              <b>
-                {price(v.next_buy.price)}
-                {cur}
-              </b>{" "}
-              ({v.next_buy.change}, {v.next_buy.rule})
-            </li>
-          )}
-        </ul>
+      {v.scenarios.length > 1 && (
+        <div className="scenarios">
+          <small>What the next daily close can change</small>
+          <ul aria-label="What the next close can change" className="num">
+            {v.scenarios.map((sc) => (
+              <li key={sc.case} className={`scenario scenario-${sc.case}`} data-testid={`scenario-${sc.case}`}>
+                <span className="scenario-when">
+                  {sc.case === "above" && <span className="up">▲ Close above </span>}
+                  {sc.case === "below" && <span className="down">▼ Close below </span>}
+                  {sc.price !== null ? (
+                    <>
+                      <b>
+                        {price(sc.price)}
+                        {cur}
+                      </b>{" "}
+                      <span className="muted">({sc.change})</span>
+                    </>
+                  ) : (
+                    <span className="muted">■ {sc.case === "between" ? "In between" : "Any other close"}</span>
+                  )}
+                </span>
+                <VerdictBadge action={sc.action_after} />
+                <span className="scenario-text" title={sc.text}>
+                  {sc.case === "above" && `${sc.rule} turns to buy`}
+                  {sc.case === "below" && `${sc.rule} turns to sell`}
+                  {sc.price === null && "Nothing changes"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
