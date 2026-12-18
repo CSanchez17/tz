@@ -1,5 +1,6 @@
 import {
   CandlestickSeries,
+  type MouseEventParams,
   ColorType,
   createChart,
   createSeriesMarkers,
@@ -14,20 +15,70 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type SignalRecord, type Strategies, type Timeframe } from "../api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, type Candle, type SignalRecord, type Strategies, type Timeframe } from "../api";
 import { price, toLocalChartTime } from "../format";
 
 interface Props {
   symbol: string;
   name?: string;
   record: SignalRecord | null;
+  currency?: string; // the symbol's own quote currency
 }
 
-const EMAS = [
-  { key: "ema20", name: "EMA 20", color: "#f59e0b" },
-  { key: "ema200", name: "EMA 200", color: "#a78bfa" },
-] as const;
+type Key = keyof Candle;
+interface Indicator {
+  id: string;
+  name: string;
+  pane: "price" | "rsi" | "macd" | "volume";
+  lines: { key: Key; color: string; histogram?: boolean; dashed?: boolean }[];
+}
+
+// Chart indicators the user can switch on; values come warmed up from /api/candles.
+const INDICATORS: Indicator[] = [
+  { id: "ema20", name: "EMA 20", pane: "price", lines: [{ key: "ema20", color: "#f59e0b" }] },
+  { id: "ema50", name: "EMA 50", pane: "price", lines: [{ key: "ema50", color: "#22d3ee" }] },
+  { id: "ema200", name: "EMA 200", pane: "price", lines: [{ key: "ema200", color: "#a78bfa" }] },
+  { id: "sma50", name: "SMA 50", pane: "price", lines: [{ key: "sma50", color: "#38bdf8", dashed: true }] },
+  { id: "sma200", name: "SMA 200", pane: "price", lines: [{ key: "sma200", color: "#f472b6", dashed: true }] },
+  {
+    id: "bb",
+    name: "Bollinger Bands (20, 2)",
+    pane: "price",
+    lines: [
+      { key: "bb_upper", color: "#64748b" },
+      { key: "bb_mid", color: "#475569", dashed: true },
+      { key: "bb_lower", color: "#64748b" },
+    ],
+  },
+  { id: "volume", name: "Volume", pane: "volume", lines: [] },
+  { id: "rsi", name: "RSI 14", pane: "rsi", lines: [{ key: "rsi14", color: "#e879f9" }] },
+  {
+    id: "macd",
+    name: "MACD (12, 26, 9)",
+    pane: "macd",
+    lines: [
+      { key: "macd_hist", color: "#334155", histogram: true },
+      { key: "macd", color: "#60a5fa" },
+      { key: "macd_signal", color: "#f97316" },
+    ],
+  },
+];
+const DEFAULT_INDICATORS = ["ema20", "ema200", "volume"];
+
+const stored = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+interface Point {
+  time: number; // chart time (local-shifted seconds)
+  price: number;
+}
 
 // One rule's arrows at a time: all four together hide the candles.
 const RULES = [
@@ -63,20 +114,35 @@ function levelsOf(record: SignalRecord | null, info: Strategies | null): Level[]
   return out;
 }
 
-export default function TradingChart({ symbol, name, record }: Props) {
+export default function TradingChart({ symbol, name, record, currency: native = "USD" }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
-  const emaSeries = useRef<ISeriesApi<"Line">[]>([]);
+  const indicatorSeries = useRef<ISeriesApi<"Line" | "Histogram">[]>([]);
+  const measureLine = useRef<ISeriesApi<"Line"> | null>(null);
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   // Daily by default: the buy/sell rules and "What to do now" are decided on daily closes.
   const [timeframe, setTimeframe] = useState<Timeframe>("1d");
   const [info, setInfo] = useState<Strategies | null>(null);
   const [rule, setRule] = useState<string>(RULES[0].id);
+  const [active, setActive] = useState<string[]>(() => stored("traderz.indicators", DEFAULT_INDICATORS));
+  const [choice, setChoice] = useState<string>(() => stored("traderz.currency", ""));
+  const [measuring, setMeasuring] = useState(false);
+  const [a, setA] = useState<Point | null>(null);
+  const [b, setB] = useState<Point | null>(null);
+  const [preview, setPreview] = useState<Point | null>(null);
+  const [data, setData] = useState<Candle[]>([]);
   const lines = useRef<IPriceLine[]>([]);
-  const [loaded, setLoaded] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const loaded = data.length;
+
+  const convertible = native === "USD" || native === "EUR";
+  const shown = convertible && choice ? choice : native;
+  const fx = data.at(-1)?.fx ?? 1; // native -> shown, today's rate (levels are in the native currency)
+
+  useEffect(() => localStorage.setItem("traderz.indicators", JSON.stringify(active)), [active]);
+  useEffect(() => localStorage.setItem("traderz.currency", JSON.stringify(choice)), [choice]);
 
   useEffect(() => {
     if (!container.current) return;
@@ -102,15 +168,14 @@ export default function TradingChart({ symbol, name, record }: Props) {
       lastValueVisible: false,
       priceLineVisible: false,
     });
-    emaSeries.current = EMAS.map((e) =>
-      c.addSeries(LineSeries, {
-        color: e.color,
-        lineWidth: 1,
-        priceLineVisible: false,
-        lastValueVisible: false,
-        crosshairMarkerVisible: false,
-      }),
-    );
+    measureLine.current = c.addSeries(LineSeries, {
+      color: "#e2e8f0",
+      lineWidth: 2,
+      lineStyle: LineStyle.Dashed,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
     markers.current = createSeriesMarkers(candles.current, []);
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     chart.current = c;
@@ -119,34 +184,65 @@ export default function TradingChart({ symbol, name, record }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    setLoaded(0);
+    setData([]);
     setError(null);
+    setA(null);
+    setB(null);
     // Clear the previous symbol right away so its candles are never shown under the new title.
     candles.current?.setData([]);
     volume.current?.setData([]);
-    emaSeries.current.forEach((s) => s?.setData([]));
     api
-      .candles(symbol, timeframe)
-      .then((data) => {
+      .candles(symbol, timeframe, convertible && choice ? choice : undefined)
+      .then((rows) => {
         if (cancelled || !candles.current || !volume.current) return;
         const local = (t: number) => toLocalChartTime(t) as UTCTimestamp;
-        candles.current.setData(data.map((d) => ({ ...d, time: local(d.time) })));
-        volume.current.setData(data.map((d) => ({ time: local(d.time), value: d.volume })));
-        EMAS.forEach((e, i) =>
-          emaSeries.current[i]?.setData(
-            data.flatMap((d) => (d[e.key] == null ? [] : [{ time: local(d.time), value: d[e.key] as number }])),
-          ),
-        );
+        candles.current.setData(rows.map((d) => ({ ...d, time: local(d.time) })));
+        volume.current.setData(rows.map((d) => ({ time: local(d.time), value: d.volume })));
         // Show the most recent ~120 bars; older ones stay reachable by scrolling.
-        chart.current?.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.length - 120), to: data.length + 8 });
-        setLoaded(data.length);
-        setError(null);
+        chart.current?.timeScale().setVisibleLogicalRange({ from: Math.max(0, rows.length - 120), to: rows.length + 8 });
+        setData(rows);
       })
       .catch((e: Error) => !cancelled && setError(e.message));
     return () => {
       cancelled = true;
     };
-  }, [symbol, record?.id, timeframe]);
+  }, [symbol, record?.id, timeframe, choice, convertible]);
+
+  // Indicator series and their panes are rebuilt when the data or the selection changes.
+  useEffect(() => {
+    const c = chart.current;
+    if (!c) return;
+    indicatorSeries.current.forEach((s) => c.removeSeries(s));
+    indicatorSeries.current = [];
+    while (c.panes().length > 1) c.removePane(c.panes().length - 1);
+    volume.current?.applyOptions({ visible: active.includes("volume") });
+    if (data.length === 0) return;
+    const local = (t: number) => toLocalChartTime(t) as UTCTimestamp;
+    const panes = ["price"];
+    for (const ind of INDICATORS.filter((i) => active.includes(i.id) && i.lines.length)) {
+      if (!panes.includes(ind.pane)) panes.push(ind.pane);
+      const paneIndex = panes.indexOf(ind.pane);
+      for (const l of ind.lines) {
+        const points = data.flatMap((d) => (d[l.key] == null ? [] : [{ time: local(d.time), value: d[l.key] as number }]));
+        const common = { priceLineVisible: false, lastValueVisible: paneIndex > 0, crosshairMarkerVisible: false };
+        const series = l.histogram
+          ? c.addSeries(HistogramSeries, { ...common, color: l.color }, paneIndex)
+          : c.addSeries(
+              LineSeries,
+              { ...common, color: l.color, lineWidth: 1, lineStyle: l.dashed ? LineStyle.Dashed : LineStyle.Solid },
+              paneIndex,
+            );
+        series.setData(points);
+        if (ind.id === "rsi") {
+          [70, 30].forEach((v) =>
+            series.createPriceLine({ price: v, color: "#475569", lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false, title: "" }),
+          );
+        }
+        indicatorSeries.current.push(series);
+      }
+    }
+    c.panes().forEach((p, i) => p.setStretchFactor(i === 0 ? 2.5 : 1)); // oscillator panels get a readable share
+  }, [data, active]);
 
   useEffect(() => {
     let cancelled = false;
@@ -177,7 +273,78 @@ export default function TradingChart({ symbol, name, record }: Props) {
     );
   }, [events]);
 
-  const levels = levelsOf(record, info);
+  // Measure tool: click point A, then point B (TradingView "price range"). A preview follows the cursor.
+  const measuringRef = useRef(false);
+  const pointsRef = useRef<{ a: Point | null; b: Point | null }>({ a: null, b: null });
+  measuringRef.current = measuring;
+  pointsRef.current = { a, b };
+  const pointAt = useCallback((param: MouseEventParams<Time>): Point | null => {
+    if (!param.point || param.time === undefined || !candles.current) return null;
+    const p = candles.current.coordinateToPrice(param.point.y);
+    return p === null ? null : { time: param.time as number, price: p };
+  }, []);
+  useEffect(() => {
+    const c = chart.current;
+    if (!c) return;
+    const onClick = (param: MouseEventParams<Time>) => {
+      if (!measuringRef.current) return;
+      const pt = pointAt(param);
+      if (!pt) return;
+      const { a: pa, b: pb } = pointsRef.current;
+      if (!pa || pb) {
+        setA(pt);
+        setB(null);
+      } else {
+        setB(pt);
+      }
+    };
+    const onMove = (param: MouseEventParams<Time>) => {
+      const { a: pa, b: pb } = pointsRef.current;
+      if (!measuringRef.current || !pa || pb) return;
+      const pt = pointAt(param);
+      if (pt) setPreview(pt);
+    };
+    c.subscribeClick(onClick);
+    c.subscribeCrosshairMove(onMove);
+    return () => {
+      c.unsubscribeClick(onClick);
+      c.unsubscribeCrosshairMove(onMove);
+    };
+  }, [pointAt]);
+  const end = b ?? (a ? preview : null);
+  useEffect(() => {
+    const pts = a && end && end.time !== a.time ? [a, end].sort((x, y) => x.time - y.time) : [];
+    measureLine.current?.setData(pts.map((p) => ({ time: p.time as UTCTimestamp, value: p.price })));
+    measureLine.current?.applyOptions({ color: end && a && end.price < a.price ? "#f87171" : "#4ade80" });
+  }, [a, end]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMeasuring(false);
+        setA(null);
+        setB(null);
+        setPreview(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const toggleMeasure = () => {
+    setMeasuring((m) => !m);
+    setA(null);
+    setB(null);
+    setPreview(null);
+  };
+  const measure = useMemo(() => {
+    if (!a || !end || end.time === a.time) return null;
+    const idx = (t: number) => data.findIndex((d) => toLocalChartTime(d.time) === t);
+    const change = end.price - a.price;
+    const bars = Math.abs(idx(end.time) - idx(a.time));
+    const days = Math.round(Math.abs(end.time - a.time) / 86400);
+    return { change, pct: (change / a.price) * 100, bars, days };
+  }, [a, end, data]);
+
+  const levels = levelsOf(record, info).map((l) => ({ ...l, price: l.price * fx }));
   useEffect(() => {
     const series = candles.current;
     if (!series) return;
@@ -207,12 +374,15 @@ export default function TradingChart({ symbol, name, record }: Props) {
         title: l.name,
       }),
     );
-  }, [record?.id, record?.status, info]); // levels derive from record and info
+  }, [record?.id, record?.status, info, fx]); // levels derive from record, info and fx
 
+  const toggle = (id: string) => setActive((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const overlays = INDICATORS.filter((i) => active.includes(i.id) && i.lines.length);
+  const cur = shown === "USD" ? "$" : `${shown} `;
   const last = record?.signal;
   return (
     <div className="card chart-card grow" data-tour="chart">
-      <div className="card-title">
+      <div className="card-title chart-title">
         <div className="title-group">
           <h2>
             {symbol}
@@ -230,15 +400,66 @@ export default function TradingChart({ symbol, name, record }: Props) {
               </button>
             ))}
           </div>
+          {convertible && (
+            <div className="tabs small" role="group" aria-label="Currency">
+              {(["USD", "EUR"] as const).map((c) => (
+                <button
+                  key={c}
+                  className={c === shown ? "active" : ""}
+                  aria-pressed={c === shown}
+                  onClick={() => setChoice(c === native ? "" : c)}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            className={`tool ${measuring ? "active" : ""}`}
+            aria-pressed={measuring}
+            onClick={toggleMeasure}
+            title="Click two points on the chart to measure the change. Esc to stop."
+          >
+            Measure
+          </button>
+          <details className="indicator-menu">
+            <summary>Indicators</summary>
+            <fieldset aria-label="Indicators">
+              {INDICATORS.map((i) => (
+                <label key={i.id}>
+                  <input type="checkbox" checked={active.includes(i.id)} onChange={() => toggle(i.id)} /> {i.name}
+                </label>
+              ))}
+            </fieldset>
+          </details>
         </div>
         {last && <span className="muted num">{last.action} setup · R:R {record?.risk?.reward_risk ?? "–"}</span>}
         {timeframe === "1h" && <span className="muted chart-hint">Buy/sell arrows show on the 1d chart</span>}
       </div>
-      <div className="chart-wrap">
-        <div ref={container} className="chart" data-testid="chart" data-candles={loaded} />
+      <div className={`chart-wrap ${measuring ? "measuring" : ""}`}>
+        <div ref={container} className="chart" data-testid="chart" data-candles={loaded} data-currency={shown} />
         {loaded === 0 && (
           <div className={`chart-overlay ${error ? "error" : ""}`} role="status">
             {error ? `Could not load ${symbol}: ${error}` : `Loading ${symbol} ${timeframe} chart…`}
+          </div>
+        )}
+        {measuring && (
+          <div className="measure-box num" data-testid="measure-result" aria-live="polite">
+            {!a && "Click the start point"}
+            {a && !measure && `From ${cur}${price(a.price)}: click the end point`}
+            {a && measure && (
+              <>
+                <b className={measure.change >= 0 ? "up" : "down"}>
+                  {measure.change >= 0 ? "+" : ""}
+                  {measure.pct.toFixed(2)}%
+                </b>{" "}
+                {cur}
+                {price(a.price)} → {cur}
+                {price(end!.price)} ({measure.change >= 0 ? "+" : "−"}
+                {price(Math.abs(measure.change))}) · {measure.bars} bars, {measure.days} days
+                {!b && <span className="muted"> · click to fix</span>}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -266,10 +487,10 @@ export default function TradingChart({ symbol, name, record }: Props) {
             {l.name}: <strong>{price(l.price)}</strong>
           </li>
         ))}
-        {EMAS.map((e) => (
-          <li key={e.key}>
-            <i style={{ background: e.color }} />
-            {e.name}
+        {overlays.map((i) => (
+          <li key={i.id}>
+            <i style={{ background: i.lines[0].color }} />
+            {i.name}
           </li>
         ))}
       </ul>

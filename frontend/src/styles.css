@@ -276,3 +276,15 @@ button.link-plain:hover { text-decoration: underline; }
 .holding { margin: -2px 0 8px; font-size: 13px; background: var(--panel-2); border-radius: 8px; padding: 6px 10px; }
 
 .legend .rule-picker { padding: 0; background: none; }
+
+.chart-title { flex-wrap: wrap; }
+.chart-title .title-group { flex-wrap: wrap; }
+button.tool { padding: 2px 10px; font-size: 12px; }
+button.tool.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.indicator-menu { position: relative; background: none; padding: 0; margin: 0; }
+.indicator-menu summary { list-style: none; font-size: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 2px 10px; background: var(--panel-2); }
+.indicator-menu summary::-webkit-details-marker { display: none; }
+.indicator-menu fieldset { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 210px; margin: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--panel); border: 1px solid #2b3a55; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 13px; }
+.indicator-menu label { display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+.chart-wrap.measuring .chart { cursor: crosshair; }
+.measure-box { position: absolute; top: 8px; left: 8px; z-index: 5; background: rgba(15,22,35,.92); border: 1px solid #2b3a55; border-radius: 8px; padding: 5px 10px; font-size: 13px; pointer-events: none; }

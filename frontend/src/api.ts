@@ -228,8 +228,19 @@ export interface Candle {
   low: number;
   close: number;
   volume: number;
+  fx: number; // multiplier applied to convert from the symbol's own currency
   ema20: number | null;
+  ema50: number | null;
   ema200: number | null;
+  sma50: number | null;
+  sma200: number | null;
+  bb_upper: number | null;
+  bb_mid: number | null;
+  bb_lower: number | null;
+  rsi14: number | null;
+  macd: number | null;
+  macd_signal: number | null;
+  macd_hist: number | null;
 }
 
 export interface Metrics {
@@ -271,8 +282,10 @@ export const api = {
   removeSymbol: (symbol: string) =>
     request<{ removed: string }>(`/api/watchlist/${encodeURIComponent(symbol)}`, { method: "DELETE" }),
   signals: () => request<SignalRecord[]>("/api/signals?status=LONG&status=SHORT&status=VETOED&limit=50"),
-  candles: (symbol: string, timeframe: Timeframe) =>
-    request<Candle[]>(`/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}`),
+  candles: (symbol: string, timeframe: Timeframe, currency?: string) =>
+    request<Candle[]>(
+      `/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}${currency ? `&currency=${currency}` : ""}`,
+    ),
   checks: (symbol: string) =>
     request<{ bar_ts: string; checks: Check[] }>(`/api/checks?symbol=${encodeURIComponent(symbol)}`),
   strategies: (symbol: string) => request<Strategies>(`/api/strategies?symbol=${encodeURIComponent(symbol)}`),

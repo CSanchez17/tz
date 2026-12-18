@@ -55,3 +55,23 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
     out["vwap"] = vwap(out)
     out["rvol"] = rvol(out["volume"])
     return out
+
+
+CHART_INDICATORS = (
+    "ema20", "ema50", "ema200", "sma50", "sma200",
+    "bb_upper", "bb_mid", "bb_lower", "rsi14", "macd", "macd_signal", "macd_hist",
+)
+
+
+def chart_indicators(df: pd.DataFrame) -> pd.DataFrame:
+    """Overlays and oscillators the chart can show, on top of add_features (EMAs, RSI)."""
+    out = df.copy()
+    close = out["close"]
+    out["sma50"] = close.rolling(50).mean()
+    out["sma200"] = close.rolling(200).mean()
+    mid, sd = close.rolling(20).mean(), close.rolling(20).std(ddof=0)
+    out["bb_mid"], out["bb_upper"], out["bb_lower"] = mid, mid + 2 * sd, mid - 2 * sd  # Bollinger 20, 2
+    out["macd"] = ema(close, 12) - ema(close, 26)
+    out["macd_signal"] = ema(out["macd"], 9)
+    out["macd_hist"] = out["macd"] - out["macd_signal"]
+    return out
