@@ -108,6 +108,7 @@ export interface StrategyBacktest {
   cagr_pct: number;
   max_drawdown_pct: number;
   trades: number;
+  open_trade: boolean;
   win_rate: number | null;
   exposure_pct: number;
   buy_hold_return_pct: number;

@@ -28,7 +28,7 @@ TRACKED = ACTIONABLE | {"VETOED"}  # vetoed signals are tracked too, to measure 
 
 def scan_strategies(db: Session, symbol: str, asset_class: AssetClass) -> list[StrategyAlert]:
     """Store a BUY/SELL alert when a strategy changes state on the last closed daily bar. Returns the new alerts."""
-    daily = get_bars(symbol, asset_class, "1d", 600)
+    daily = get_bars(symbol, asset_class, "1d", 1500)
     bar_ts = daily.index[-1].to_pydatetime()
     close = float(daily["close"].iloc[-1])
     new = []

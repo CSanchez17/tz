@@ -143,7 +143,9 @@ export default function Guide({ onStartTour }: Props) {
           What the research says: studies that correct for testing thousands of rules find that simple indicator rules
           lost most of their edge on stock indices after trading costs. Trend filters mainly reduce deep drawdowns
           rather than beat the market. That is why each strategy shows its own backtest per symbol and why several
-          strategies agreeing (e.g. 3/4 long) is more useful than any single one.
+          strategies agreeing (e.g. 3/4 long) is more useful than any single one. A BUY means the rule's conditions are
+          met, not that it will beat buy and hold: in rising markets these rules usually earn less than holding, in
+          exchange for smaller drawdowns. Check the Performance tab for the symbol before acting.
         </p>
 
         <h2>How to use it</h2>

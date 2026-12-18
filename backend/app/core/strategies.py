@@ -38,6 +38,7 @@ class Positions:
     held: pd.Series  # bool per bar: long after this bar's close
     exit_level: pd.Series  # price whose daily close below it ends the trade (NaN if none)
     entry_level: pd.Series  # price whose daily close above it starts a trade (NaN if not a level rule)
+    ready: pd.Timestamp | None = None  # first bar on which the rule could decide (end of indicator warm-up)
 
 
 def prepare(daily: pd.DataFrame) -> pd.DataFrame:
@@ -65,7 +66,7 @@ def _tsmom(df: pd.DataFrame) -> Positions:
     signal = (df["ret252"] > 0).where(month_end & df["ret252"].notna())
     held = signal.ffill().fillna(False).astype(bool)
     nan = pd.Series(np.nan, index=df.index)
-    return Positions(held, nan, nan)
+    return Positions(held, nan, nan, signal.first_valid_index())
 
 
 def _donchian(df: pd.DataFrame) -> Positions:
@@ -147,13 +148,15 @@ STRATEGIES: list[Strategy] = [
 BY_ID = {s.id: s for s in STRATEGIES}
 
 
-def _guidance(action: Action, close: float, p: Positions, entry_px: float | None) -> str:
+def _guidance(action: Action, close: float, p: Positions, entry_px: float | None, since: str | None = None) -> str:
     exit_lvl, entry_lvl = p.exit_level.iloc[-1], p.entry_level.iloc[-1]
     if action == "BUY":
         text = f"Buy signal at the close ({close:.2f})."
         return text + (f" Exit on a daily close below {exit_lvl:.2f}." if exit_lvl == exit_lvl else "")
     if action == "HOLD":
         gain = f" Open trade {((close / entry_px) - 1) * 100:+.1f}% since entry at {entry_px:.2f}." if entry_px else ""
+        if since:
+            gain = f" Long since before {since} (start of the loaded history), so the entry price is unknown."
         level = f" Exit on a daily close below {exit_lvl:.2f} ({(exit_lvl / close - 1) * 100:+.1f}% away)." if exit_lvl == exit_lvl else ""
         return "Stay long." + level + gain
     if action == "SELL":
@@ -171,11 +174,15 @@ def current_states(daily: pd.DataFrame) -> list[dict]:
         p = s.positions(df)
         now, before = bool(p.held.iloc[-1]), bool(p.held.iloc[-2]) if len(p.held) > 1 else False
         action: Action = "BUY" if now and not before else "SELL" if before and not now else "HOLD" if now else "WAIT"
-        entry_ts = entry_px = None
+        entry_ts = entry_px = since = None
         if now:
             starts = p.held & ~p.held.shift(1, fill_value=False)
             entry_ts = starts[starts].index[-1]
-            entry_px = float(df.loc[entry_ts, "close"])
+            ready = p.ready if p.ready is not None else df["sma200"].first_valid_index()
+            if ready is not None and entry_ts <= ready:  # trade began during the warm-up: real entry not in the data
+                since, entry_ts = entry_ts.date().isoformat(), None
+            else:
+                entry_px = float(df.loc[entry_ts, "close"])
         out.append(
             {
                 "id": s.id,
@@ -183,7 +190,7 @@ def current_states(daily: pd.DataFrame) -> list[dict]:
                 "kind": s.kind,
                 "action": action,
                 "in_position": now,
-                "guidance": _guidance(action, close, p, entry_px),
+                "guidance": _guidance(action, close, p, entry_px, since),
                 "exit_level": _num(p.exit_level.iloc[-1]),
                 "entry_level": _num(p.entry_level.iloc[-1]),
                 "entry_ts": entry_ts.isoformat() if entry_ts is not None else None,
@@ -227,6 +234,7 @@ def backtest(daily: pd.DataFrame, strategy_id: str) -> dict:
         "cagr_pct": _pct(equity.iloc[-1] ** (1 / years) - 1),
         "max_drawdown_pct": _pct((equity / equity.cummax() - 1).min()),
         "trades": len(pnl),
+        "open_trade": bool(held.iloc[-1]),
         "win_rate": round(sum(x > 0 for x in pnl) / len(pnl), 3) if pnl else None,
         "exposure_pct": _pct(held.mean()),
         "buy_hold_return_pct": _pct(bh.iloc[-1] - 1),

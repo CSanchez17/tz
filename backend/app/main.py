@@ -150,7 +150,7 @@ def checks(symbol: str) -> dict:
 @app.get("/api/strategies")
 def strategy_states(symbol: str) -> dict:
     """Current state of each technical-analysis strategy on closed daily bars, with what to do now."""
-    daily = get_bars(_known(symbol), settings.watchlist()[symbol], "1d", 600)  # type: ignore[arg-type]
+    daily = get_bars(_known(symbol), settings.watchlist()[symbol], "1d", 1500)  # type: ignore[arg-type]
     states = strategies.current_states(daily)
     return {
         "bar_ts": daily.index[-1].isoformat(),

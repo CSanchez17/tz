@@ -64,7 +64,7 @@ export default function StrategyBacktest({ symbols }: { symbols: string[] }) {
                   <td className={r.return_pct >= r.buy_hold_return_pct ? "up" : "down"}>{pct(r.return_pct)}</td>
                   <td>{pct(r.cagr_pct)}</td>
                   <td>{pct(r.max_drawdown_pct)}</td>
-                  <td>{r.trades}</td>
+                  <td>{r.trades}{r.open_trade ? " + 1 open" : ""}</td>
                   <td>{r.win_rate === null ? "–" : pct(r.win_rate * 100)}</td>
                   <td>{pct(r.exposure_pct)}</td>
                 </tr>

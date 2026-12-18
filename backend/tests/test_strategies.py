@@ -33,3 +33,11 @@ def test_backtest_reports_every_strategy():
     for s in STRATEGIES:
         r = backtest(data, s.id)
         assert r["max_drawdown_pct"] <= 0 and 0 <= r["exposure_pct"] <= 100
+
+
+def test_position_held_since_warmup_has_unknown_entry():
+    states = {s["id"]: s for s in current_states(daily(np.linspace(100, 200, 400)))}
+    tsmom = states["tsmom_12m"]  # long from the first decidable month end: the real entry predates the data
+    assert tsmom["entry_ts"] is None and tsmom["entry_price"] is None
+    assert "start of the loaded history" in tsmom["guidance"]
+    assert backtest(daily(np.linspace(100, 200, 400)), "tsmom_12m")["open_trade"]
