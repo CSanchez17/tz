@@ -240,4 +240,5 @@ viewer's time zone.
 | Narrative auditor with triggers + monthly budget | Done. Default `AUDIT_PROVIDER=simulated` (rule-based stand-in, no API call); `anthropic` (Opus 5.5) or `openai` (GPT-6.3 Astra) for real audits |
 | Dashboard, performance tab, Alpaca paper bracket orders | Done |
 | Playwright UI + API tests (demo mode) | Done |
+| Market regime (`services/regime.py`, `/api/regime`), staged buy plan (`core/buy_plan.py`, `/api/buy-plan`), target weights + rebalance band (`target_weights`, `PUT /api/targets`, REBALANCE alerts) | Done. Levels are computed from prices daily, never typed in. Breadth = RSP/SPY vs its 50-day average (proxy for % of members above SMA50). |
 | Database migrations | Not yet: tables are created on startup. Add Alembic before the first schema change in production. |

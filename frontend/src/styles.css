@@ -320,3 +320,21 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .badge.impact-high { background: #3a1212; color: #f87171; }
 .badge.impact-medium { background: #3a2a06; color: #fbbf24; }
 .badge.impact-low { background: #263246; color: #94a3b8; }
+
+/* Market regime, buy plan, allocation */
+.badge.regime-tailwind { background: rgba(38, 166, 91, 0.18); color: var(--green); }
+.badge.regime-mixed { background: rgba(240, 180, 41, 0.18); color: var(--amber); }
+.badge.regime-headwind { background: rgba(239, 83, 80, 0.18); color: var(--red); }
+.regime-stats { display: flex; flex-wrap: wrap; gap: 24px; margin: 8px 0; }
+.regime-stats > div { display: flex; flex-direction: column; gap: 2px; }
+.regime-stats b { font-size: 1.2em; }
+.regime-checks, .plan-rules { margin: 8px 0; padding-left: 18px; }
+.regime-checks li, .plan-rules li { margin: 4px 0; }
+.regime-checks li.ok::marker { content: "✓  "; color: var(--green); }
+.regime-checks li.bad::marker { content: "✗  "; color: var(--red); }
+.tranche-table td, .tranche-table th { padding: 4px 8px; }
+.badge.tranche-buy { background: rgba(38, 166, 91, 0.18); color: var(--green); }
+.badge.tranche-wait { background: rgba(240, 180, 41, 0.18); color: var(--amber); }
+.badge.tranche-limit { background: rgba(120, 144, 156, 0.2); }
+.allocation-table input { width: 80px; }
+.alloc-over td.advice, .alloc-under td.advice { color: var(--amber); }

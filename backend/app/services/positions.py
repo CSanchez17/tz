@@ -4,10 +4,10 @@ from collections import defaultdict
 
 import logging
 
-from app.config import AssetClass, symbol_info
+from app.config import AssetClass, settings, symbol_info
 from app.core import exit_plan
 from app.db.models import Position
-from app.services import analysis
+from app.services import analysis, fx
 from app.services.market_provider import get_bars
 from app.services.quotes import quotes
 
@@ -41,7 +41,48 @@ def position_plan(p: Position, asset_class: AssetClass, rule_exit: float | None)
         return None
 
 
-def enrich(rows: list[Position], watchlist: dict[str, AssetClass]) -> dict:
+def to_base(amount: float, currency: str) -> float | None:
+    """Convert an amount into the base currency with the latest EUR/USD rate (None for other currencies)."""
+    base = settings.base_currency
+    if currency == base:
+        return amount
+    if {currency, base} != {"USD", "EUR"}:
+        return None
+    rate = float(fx.eurusd().iloc[-1])  # USD per EUR
+    return amount / rate if base == "EUR" else amount * rate
+
+
+def allocation(rows: list[dict], targets: dict[str, float]) -> dict:
+    """Weight of each symbol in the portfolio vs its target; outside the band means rebalance."""
+    base, band = settings.base_currency, settings.rebalance_band_pp
+    values: dict[str, float] = defaultdict(float)
+    for r in rows:
+        v = to_base(r["value"], r["currency"]) if r["value"] is not None else None
+        if v is not None:
+            values[r["symbol"]] += v
+    total = sum(values.values())
+    out = []
+    for symbol in sorted(set(values) | set(targets)):
+        weight = values.get(symbol, 0.0) / total * 100 if total else 0.0
+        target = targets.get(symbol)
+        drift = weight - target if target is not None else None
+        if drift is None:
+            status, text = "none", "No target set."
+        elif abs(drift) <= band:
+            status, text = "ok", f"Within the ±{band:g} pp band."
+        else:
+            amount = abs(drift) / 100 * total
+            status = "over" if drift > 0 else "under"
+            verb = "sell" if drift > 0 else "buy"
+            text = (f"{'Over' if drift > 0 else 'Under'} target by {abs(drift):.1f} pp: {verb} about "
+                    f"{amount:,.0f} {base} to get back to {target:g}%.")
+        out.append({"symbol": symbol, "value": round(values.get(symbol, 0.0), 2), "weight_pct": round(weight, 2),
+                    "target_pct": target, "drift_pp": round(drift, 2) if drift is not None else None,
+                    "status": status, "text": text})
+    return {"base_currency": base, "band_pp": band, "total": round(total, 2), "rows": out}
+
+
+def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict[str, float] | None = None) -> dict:
     """Positions with last price, value, profit/loss and what to do, plus totals per currency."""
     held = {p.symbol: watchlist[p.symbol] for p in rows if p.symbol in watchlist}
     states = {r["symbol"]: r for r in analysis.overview(held)} if held else {}
@@ -85,4 +126,9 @@ def enrich(rows: list[Position], watchlist: dict[str, AssetClass]) -> dict:
          "pnl_pct": round((t["value"] / t["cost"] - 1) * 100, 2) if t["cost"] else None}
         for c, t in sorted(totals.items())
     ]
-    return {"positions": out, "totals": total_rows}
+    try:
+        alloc = allocation(out, targets or {})
+    except Exception:
+        log.warning("allocation failed", exc_info=True)
+        alloc = None
+    return {"positions": out, "totals": total_rows, "allocation": alloc}

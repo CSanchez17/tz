@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     entry_timeframe: Literal["1h"] = "1h"
     account_equity: float = 10_000.0
     max_risk_pct: float = 0.01
+    base_currency: str = "EUR"  # portfolio weights and currency risk are measured in this currency
+    rebalance_band_pp: float = 5.0  # rebalance when a weight drifts this many percentage points from its target
+    plan_risk_pct: float = 1.0  # % of capital at risk per buy plan (sizes the largest position)
     min_rr: float = 2.5
     min_stop_atr: float = 0.5
     max_extension_atr: float = 2.0

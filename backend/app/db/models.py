@@ -143,3 +143,12 @@ class VerdictState(Base):
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
     action: Mapped[str] = mapped_column(String(16))
     bar_ts: Mapped[str] = mapped_column(String(40))
+
+
+class TargetWeight(Base):
+    """Target share of the portfolio for one symbol, in percent (rebalancing bands)."""
+
+    __tablename__ = "target_weights"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    weight_pct: Mapped[float] = mapped_column(Float)

@@ -14,19 +14,20 @@ from sqlalchemy.orm import Session
 from app import scanner
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
-from app.core import strategies
+from app.core import buy_plan, strategies
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
-from app.db.models import Position, SignalRecord, SmartAlert, StrategyAlert
+from app.db.models import Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
 from app.db.session import get_db, init_db
 from app.realtime import broadcaster
-from app.services import analysis, broker, events, fx, news_provider, positions
+from app.services import analysis, regime, broker, events, fx, news_provider, positions
 from app.services import watchlist as wl_service
 from app.services.market_provider import get_bars
 from app.services.quotes import quotes
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -220,10 +221,62 @@ def strategy_states(symbol: str) -> dict:
 @app.get("/api/positions")
 def list_positions(db: Session = Depends(get_db)) -> dict:
     rows = db.scalars(select(Position).order_by(Position.symbol, Position.id)).all()
-    out = positions.enrich(list(rows), wl_service.current())
+    targets = {t.symbol: t.weight_pct for t in db.scalars(select(TargetWeight))}
+    out = positions.enrich(list(rows), wl_service.current(), targets)
     names = wl_service.names()
     for p in out["positions"]:
         p["name"] = names.get(p["symbol"], p["name"])
+    return out
+
+
+class TargetIn(BaseModel):
+    symbol: str
+    weight_pct: float | None = Field(None, ge=0, le=100)  # None or 0 removes the target
+
+
+@app.put("/api/targets")
+def set_target(body: TargetIn, db: Session = Depends(get_db)) -> dict:
+    symbol = _known(body.symbol.strip().upper())
+    row = db.get(TargetWeight, symbol)
+    if not body.weight_pct:
+        if row:
+            db.delete(row)
+    elif row:
+        row.weight_pct = body.weight_pct
+    else:
+        db.add(TargetWeight(symbol=symbol, weight_pct=body.weight_pct))
+    db.commit()
+    return {"symbol": symbol, "weight_pct": body.weight_pct or None}
+
+
+@app.get("/api/regime")
+def market_regime() -> dict:
+    """Is the broad market a tailwind or headwind for new buys (S&P 500 trend, momentum, breadth, VIX, EUR/USD)."""
+    return regime.market_regime()
+
+
+@app.get("/api/buy-plan")
+def get_buy_plan(symbol: str) -> dict:
+    """Staged buy plan for one symbol: three tranches, breakout level, structural stop, size and currency risk."""
+    ac = wl_service.current()[_known(symbol)]
+    p = buy_plan.plan(get_bars(symbol, ac, "1d", 1500), settings.plan_risk_pct)
+    info = symbol_info(symbol, ac)
+    out = {"symbol": symbol, "currency": info["currency"], "index_only": ac == "INDEX", "plan": p, "currency_risk": None}
+    base = settings.base_currency
+    if info["currency"] != base and {info["currency"], base} == set(fx.SUPPORTED):
+        try:
+            r = regime.market_regime().get("eurusd") or {}
+            if r:
+                out["currency_risk"] = {
+                    "pair": "EUR/USD", "rate": r["rate"], "change_1y_pct": r["change_1y_pct"], "base": base,
+                    "text": (f"You pay in {base} for an asset priced in {info['currency']}. If the "
+                             f"{info['currency']} falls 5% against the {base}, this position loses about 5% in "
+                             f"{base} on top of the price move (and gains if it rises). EUR/USD {r['rate']:.4f}, "
+                             f"{r['change_1y_pct']:+.1f}% in a year. An {base}-hedged or {base}-listed fund removes "
+                             f"most of this risk."),
+                }
+        except Exception:
+            log.warning("currency risk failed for %s", symbol, exc_info=True)
     return out
 
 

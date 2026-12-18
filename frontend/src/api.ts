@@ -204,9 +204,84 @@ export interface PositionRow {
   plan: ExitPlan | null;
 }
 
+export interface AllocationRow {
+  symbol: string;
+  value: number;
+  weight_pct: number;
+  target_pct: number | null;
+  drift_pp: number | null;
+  status: "none" | "ok" | "over" | "under";
+  text: string;
+}
+
 export interface Portfolio {
   positions: PositionRow[];
   totals: { currency: string; cost: number; value: number; pnl: number; pnl_pct: number | null }[];
+  allocation: { base_currency: string; band_pp: number; total: number; rows: AllocationRow[] } | null;
+}
+
+export interface RegimeCheck {
+  name: string;
+  ok: boolean;
+  text: string;
+}
+
+export interface MarketRegime {
+  regime: "TAILWIND" | "MIXED" | "HEADWIND" | "UNKNOWN";
+  text: string;
+  checks: RegimeCheck[];
+  index: {
+    bar_ts: string;
+    close: number;
+    change_pct: number;
+    sma50: number;
+    sma200: number;
+    above_sma200: boolean;
+    dist_sma200_pct: number;
+    rsi14: number;
+    high_52w: number;
+    drawdown_pct: number;
+    atr_pct: number;
+  } | null;
+  vix: { value: number; change: number; label: string } | null;
+  breadth: { ratio: number; above_sma50: boolean; change_20d_pct: number } | null;
+  eurusd: { rate: number; change_1y_pct: number } | null;
+}
+
+export interface Tranche {
+  n: number;
+  label: string;
+  basis: string;
+  price: number;
+  low: number;
+  high: number;
+  share: number;
+  status: "buy" | "wait" | "limit";
+}
+
+export interface BuyPlan {
+  symbol: string;
+  currency: string;
+  index_only: boolean;
+  plan: {
+    close: number;
+    atr: number;
+    atr_pct: number;
+    volatility: "low" | "normal" | "high";
+    sma200: number;
+    high_52w: number;
+    drawdown_pct: number;
+    tranches: Tranche[];
+    breakout: number;
+    structural_stop: number;
+    weekly_close: number;
+    structure_broken: boolean;
+    risk_pct: number;
+    stop_distance_pct: number;
+    max_position_pct: number | null;
+    summary: string;
+  } | null;
+  currency_risk: { pair: string; rate: number; change_1y_pct: number; base: string; text: string } | null;
 }
 
 export interface PositionIn {
@@ -243,7 +318,7 @@ export interface NewsItem {
 
 export interface SmartAlert {
   id: number;
-  kind: "STOP" | "TARGET" | "VERDICT" | "EARNINGS" | "GAP" | "EVENT";
+  kind: "STOP" | "TARGET" | "VERDICT" | "EARNINGS" | "GAP" | "EVENT" | "REBALANCE";
   severity: "action" | "warn" | "info";
   symbol: string | null;
   title: string;
@@ -346,6 +421,13 @@ export const api = {
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
   },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
+  regime: () => request<MarketRegime>("/api/regime"),
+  buyPlan: (symbol: string) => request<BuyPlan>(`/api/buy-plan?symbol=${encodeURIComponent(symbol)}`),
+  setTarget: (symbol: string, weight_pct: number | null) =>
+    request<{ symbol: string; weight_pct: number | null }>("/api/targets", {
+      method: "PUT",
+      body: JSON.stringify({ symbol, weight_pct }),
+    }),
   alerts: () => request<Alert[]>("/api/alerts?limit=50"),
   smartAlerts: () => request<SmartAlert[]>("/api/smart-alerts?limit=50"),
   events: (days = 30) => request<MarketEvent[]>(`/api/events?days=${days}`),

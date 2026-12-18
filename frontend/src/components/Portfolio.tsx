@@ -56,6 +56,17 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
     }
   };
 
+  const saveTarget = async (sym: string, value: string) => {
+    const n = value.trim() === "" ? null : Number(value);
+    if (n !== null && (Number.isNaN(n) || n < 0 || n > 100)) return;
+    try {
+      await api.setTarget(sym, n || null);
+      setReload((k) => k + 1);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   const remove = async (id: number) => {
     try {
       await api.deletePosition(id);
@@ -195,6 +206,58 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
           </div>
         )}
       </div>
+      {data?.allocation && data.positions.length > 0 && (
+        <div className="card wide-card">
+          <div className="card-title">
+            <h2>Allocation and rebalancing</h2>
+          </div>
+          <p className="muted">
+            Set a target share for each holding. When one drifts more than ±{data.allocation.band_pp} percentage points from
+            its target (for example after a rally), trim the excess or top it up. Values in{" "}
+            {data.allocation.base_currency} at today's exchange rate; total {price(data.allocation.total)}{" "}
+            {data.allocation.base_currency}.
+          </p>
+          <div className="table-wrap">
+            <table className="table allocation-table" aria-label="Allocation">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Value</th>
+                  <th>Weight</th>
+                  <th>Target %</th>
+                  <th>Rebalance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.allocation.rows.map((r) => (
+                  <tr key={r.symbol} data-testid={`alloc-${r.symbol}`} className={`alloc-${r.status}`}>
+                    <td>
+                      <strong>{r.symbol}</strong>
+                    </td>
+                    <td className="num">{price(r.value)}</td>
+                    <td className="num">{r.weight_pct.toFixed(1)}%</td>
+                    <td>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        aria-label={`Target % for ${r.symbol}`}
+                        defaultValue={r.target_pct ?? ""}
+                        onBlur={(e) => {
+                          if (e.target.value !== String(r.target_pct ?? "")) saveTarget(r.symbol, e.target.value);
+                        }}
+                        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                      />
+                    </td>
+                    <td className="advice">{r.text}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

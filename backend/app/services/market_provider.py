@@ -174,6 +174,8 @@ def _demo_path(symbol: str, timeframe: Timeframe, n: int, rng: np.random.Generat
         return path, volume
     if symbol == "BREAKOUT":
         return 54 + np.sin(t / 6) * 0.4 + rng.normal(0, 0.05, n), volume
+    if symbol == "^VIX":
+        return 17 + np.sin(t / 9) * 3 + rng.normal(0, 0.3, n), volume
     if symbol == "DEMOCOIN/USD":
         return np.interp(t, [0, n - 1], [60_000, 40_000]) + np.sin(t / 5) * 300, volume
     return 100 + np.sin(t / 6) * 3 + rng.normal(0, 0.3, n), volume

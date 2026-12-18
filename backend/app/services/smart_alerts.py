@@ -9,9 +9,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import AssetClass, settings
-from app.db.models import Position, SmartAlert, VerdictState
+from app.db.models import Position, SmartAlert, TargetWeight, VerdictState
 from app.services import analysis, events
 from app.services.market_provider import get_bars
+from app.services import positions as positions_service
 from app.services.positions import position_plan
 
 log = logging.getLogger(__name__)
@@ -115,12 +116,27 @@ def calendar_alerts(db: Session) -> list[SmartAlert]:
     return new
 
 
+def rebalance_alerts(db: Session, watchlist: dict[str, AssetClass]) -> list[SmartAlert]:
+    targets = {t.symbol: t.weight_pct for t in db.scalars(select(TargetWeight))}
+    if not targets:
+        return []
+    rows = list(db.scalars(select(Position)))
+    alloc = positions_service.enrich(rows, watchlist, targets)["allocation"] or {"rows": []}
+    new = []
+    for r in alloc["rows"]:
+        if r["status"] in ("over", "under"):
+            a = _add(db, f"rebal:{r['symbol']}:{r['status']}:{_today()}", "REBALANCE", "warn", r["symbol"],
+                     f"{r['symbol']}: {r['weight_pct']:.1f}% of the portfolio, target {r['target_pct']:g}%", r["text"])
+            new += [a] if a else []
+    return new
+
+
 def run(db: Session, watchlist: dict[str, AssetClass]) -> list[SmartAlert]:
     rows = analysis.overview(watchlist)
     by_symbol = {r["symbol"]: r for r in rows}
     out: list[SmartAlert] = []
     for step in (lambda: verdict_changes(db, rows), lambda: position_alerts(db, watchlist, by_symbol),
-                 lambda: calendar_alerts(db)):
+                 lambda: calendar_alerts(db), lambda: rebalance_alerts(db, watchlist)):
         try:
             out += step()
         except Exception:

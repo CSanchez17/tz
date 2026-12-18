@@ -98,6 +98,21 @@ export default function Guide({ onStartTour }: Props) {
           </dd>
           <dt>News</dt>
           <dd>The latest headlines for the selected symbol, under the decision panel (Yahoo Finance, or Finnhub with a key).</dd>
+          <dt>Market regime</dt>
+          <dd>
+            On the Analysis tab: is the broad market a tailwind or a headwind for new buys? Four checks on daily closes:
+            S&P 500 above or below its 200-day average (trend), RSI(14) (momentum; above 70 don't chase, below 30
+            rebounds are likely but fragile), equal-weight vs cap-weight S&P 500 (breadth: does the average stock keep up
+            or only the giants?) and the VIX (above 20: smaller tranches). Plus EUR/USD for buying in euros.
+          </dd>
+          <dt>Buy plan</dt>
+          <dd>
+            Under the chart, for the selected symbol: buy in thirds instead of all at once. 1/3 now (only while the price is
+            above its 200-day average), 1/3 and 1/3 as limit orders at the next support zones (55-day low, 200-day average,
+            52-week low). Add on a daily close above the 55-day high. The idea is wrong on a weekly close below the 52-week
+            low minus 1 ATR. The size line says how much of your capital fits in the position if you risk 1% of it, and for
+            USD assets bought in EUR how the exchange rate adds risk. All levels are recalculated from prices every day.
+          </dd>
           <dt>Exit plan</dt>
           <dd>
             For each position: a starting stop 2 ATR below the buy price, target 1 at 2x that risk (sell part, move the
@@ -107,7 +122,8 @@ export default function Guide({ onStartTour }: Props) {
           <dt>Alerts</dt>
           <dd>
             After each scan: stop hit, target reached, "What to do now" changed, earnings within two days for something
-            you own, a gap of 3% or more, and big market days today or tomorrow. Each fires once, in the app, as a desktop
+            you own, a gap of 3% or more, big market days today or tomorrow, and a holding that drifted more than 5 percentage
+            points from its target weight. Each fires once, in the app, as a desktop
             notification if switched on, and on Telegram if configured. Strategy BUY/SELL signals are listed below them.
           </dd>
           <dt>Chart tools</dt>
@@ -234,7 +250,7 @@ export default function Guide({ onStartTour }: Props) {
         <h2>Settings</h2>
         <p>
           Configured in <code>backend/.env</code> (copy <code>.env.example</code>), then run <code>redeploy.bat</code>:
-          the starting watchlist (<code>WATCHLIST_STOCKS</code>, <code>WATCHLIST_ETFS</code>, <code>WATCHLIST_INDICES</code>, <code>WATCHLIST_CRYPTO</code>; Xetra tickers end in .DE and are quoted in EUR; only used while the saved watchlist is empty, afterwards edit it on the dashboard), account size and risk per trade, Alpaca keys (better data and paper trading), Finnhub (news, earnings), Telegram bot, audit provider
+          the starting watchlist (<code>WATCHLIST_STOCKS</code>, <code>WATCHLIST_ETFS</code>, <code>WATCHLIST_INDICES</code>, <code>WATCHLIST_CRYPTO</code>; Xetra tickers end in .DE and are quoted in EUR; only used while the saved watchlist is empty, afterwards edit it on the dashboard), account size and risk per trade, <code>BASE_CURRENCY</code> (EUR), <code>REBALANCE_BAND_PP</code> (5) and <code>PLAN_RISK_PCT</code> (1), Alpaca keys (better data and paper trading), Finnhub (news, earnings), Telegram bot, audit provider
           and monthly AI budget.
         </p>
       </article>
