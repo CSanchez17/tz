@@ -1,10 +1,11 @@
 """Staged buy plan from price structure, recomputed from the data every day instead of fixed price levels.
 
-- Tranche 1 (1/3): now, but only while the close is above the 200-day average; otherwise wait for a close above it.
+- Tranche 1 (1/3): now, but only while the close is above the 200-day average and the broad market is not a headwind;
+  otherwise wait.
 - Tranches 2 and 3 (1/3 each): the next support levels at least 1 ATR below the close, taken from the 55-day low,
   the 200-day average and the 52-week low. Each is a zone of +-0.5 ATR around the level.
 - Breakout confirmation: a daily close above the prior 55-day high (same level as the Breakout rule).
-- Structural stop: a weekly close below the 52-week low minus 1 ATR means the structure is broken. Support levels
+- Structural stop: a weekly close below the 52-week low minus 2 ATR (room below the deepest tranche) means the structure is broken. Support levels
   come from the bars before the current week, so a break this week shows instead of moving the levels down with it.
 - Size: with `risk_pct` of the capital at risk, the largest position is risk_pct / (distance from the average
   entry to the structural stop).
@@ -22,7 +23,7 @@ def _zone(level: float, a: float) -> dict:
     return {"price": round(level, 6), "low": round(level - 0.5 * a, 6), "high": round(level + 0.5 * a, 6)}
 
 
-def plan(daily: pd.DataFrame, risk_pct: float = 1.0) -> dict | None:
+def plan(daily: pd.DataFrame, risk_pct: float = 1.0, market_headwind: bool = False) -> dict | None:
     if len(daily) < MIN_BARS:
         return None
     close = float(daily["close"].iloc[-1])
@@ -44,14 +45,16 @@ def plan(daily: pd.DataFrame, risk_pct: float = 1.0) -> dict | None:
     t3 = supports[1] if len(supports) > 1 else ("tranche 2 - 2 ATR", t2[1] - 2 * a)
 
     trend_up = close > sma200
+    buy_now = trend_up and not market_headwind
+    first_label = ("Now" if buy_now else "When the market regime improves" if trend_up
+                   else "After a close above the 200-day average")
     tranches = [
-        {"n": 1, "label": "Now" if trend_up else "After a close above the 200-day average",
-         "basis": "last close" if trend_up else "200-day average", **_zone(close if trend_up else sma200, a),
-         "share": SHARE, "status": "buy" if trend_up else "wait"},
+        {"n": 1, "label": first_label, "basis": "last close" if trend_up else "200-day average",
+         **_zone(close if trend_up else sma200, a), "share": SHARE, "status": "buy" if buy_now else "wait"},
         {"n": 2, "label": "Pullback", "basis": t2[0], **_zone(t2[1], a), "share": SHARE, "status": "limit"},
         {"n": 3, "label": "Deep correction", "basis": t3[0], **_zone(t3[1], a), "share": SHARE, "status": "limit"},
     ]
-    stop = low52w - a
+    stop = low52w - 2 * a
     weekly = daily["close"].resample("W-FRI").last().dropna()
     weekly_close = float(weekly.iloc[-1])
     broken = weekly_close < stop
@@ -64,6 +67,10 @@ def plan(daily: pd.DataFrame, risk_pct: float = 1.0) -> dict | None:
     if broken:
         summary = (f"Structure broken: the weekly close {weekly_close:,.2f} is below {stop:,.2f}. Don't buy; "
                    f"sell or reduce what you hold until a new base forms.")
+    elif trend_up and market_headwind:
+        summary = (f"The broad market is a headwind: hold off on the first tranche. Limit orders near "
+                   f"{t2[1]:,.2f} and {t3[1]:,.2f} can wait; buy 1/3 once the regime improves or on a close above "
+                   f"{high55:,.2f} (breakout).")
     elif not trend_up:
         summary = (f"Below the 200-day average ({sma200:,.2f}): no first tranche yet. Limit orders for tranches 2 "
                    f"and 3 can wait at the support zones.")
@@ -83,6 +90,7 @@ def plan(daily: pd.DataFrame, risk_pct: float = 1.0) -> dict | None:
         "structural_stop": round(stop, 6),
         "weekly_close": round(weekly_close, 6),
         "structure_broken": broken,
+        "market_headwind": market_headwind,
         "risk_pct": risk_pct,
         "stop_distance_pct": round(distance_pct, 2),
         "max_position_pct": round(max_position_pct, 1) if max_position_pct is not None else None,

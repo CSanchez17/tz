@@ -83,7 +83,7 @@ export default function BuyPlan({ symbol, refreshKey }: Props) {
             </li>
             <li data-testid="structural-stop">
               <b>Idea wrong:</b> a weekly close below <b>{price(p.structural_stop)}</b>
-              {cur} (52-week low − 1 ATR). Last weekly close {price(p.weekly_close)}.
+              {cur} (52-week low − 2 ATR). Last weekly close {price(p.weekly_close)}.
             </li>
             <li data-testid="position-size">
               <b>Size:</b>{" "}

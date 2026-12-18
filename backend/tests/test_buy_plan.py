@@ -21,6 +21,16 @@ def test_uptrend_buys_first_third_now_and_stages_the_rest_lower():
     assert round(p["max_position_pct"], 1) == round(min(100, 1 / p["stop_distance_pct"] * 100), 1)
 
 
+def test_market_headwind_holds_the_first_tranche():
+    p = plan(daily(np.linspace(80, 120, 300)), market_headwind=True)
+    assert p["tranches"][0]["status"] == "wait" and "headwind" in p["summary"]
+
+
+def test_deepest_tranche_has_room_above_the_stop():
+    p = plan(daily(np.linspace(80, 120, 300)))
+    assert p["tranches"][2]["low"] - p["structural_stop"] >= p["atr"]
+
+
 def test_downtrend_waits_for_the_200_day_average():
     p = plan(daily(np.linspace(120, 80, 300)))
     assert p["tranches"][0]["status"] == "wait"

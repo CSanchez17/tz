@@ -259,7 +259,12 @@ def market_regime() -> dict:
 def get_buy_plan(symbol: str) -> dict:
     """Staged buy plan for one symbol: three tranches, breakout level, structural stop, size and currency risk."""
     ac = wl_service.current()[_known(symbol)]
-    p = buy_plan.plan(get_bars(symbol, ac, "1d", 1500), settings.plan_risk_pct)
+    try:
+        headwind = regime.market_regime()["regime"] == "HEADWIND"
+    except Exception:
+        log.warning("regime unavailable for the buy plan", exc_info=True)
+        headwind = False
+    p = buy_plan.plan(get_bars(symbol, ac, "1d", 1500), settings.plan_risk_pct, headwind)
     info = symbol_info(symbol, ac)
     out = {"symbol": symbol, "currency": info["currency"], "index_only": ac == "INDEX", "plan": p, "currency_risk": None}
     base = settings.base_currency

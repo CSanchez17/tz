@@ -16,8 +16,10 @@ test.describe("market regime, buy plan and rebalancing", () => {
     await page.getByTestId("watch-DEMO").click();
     const plan = page.getByRole("region", { name: "Buy plan" });
     await expect(plan).toContainText("Buy plan · DEMO");
-    await expect(plan.getByTestId("buy-plan-summary")).toContainText("Buy in thirds");
-    await expect(plan.getByTestId("tranche-1")).toContainText("Buy now");
+    // DEMO trends up, but the demo market regime is a headwind: the first third waits
+    await expect(plan.getByTestId("buy-plan-summary")).toContainText("The broad market is a headwind");
+    await expect(plan.getByTestId("tranche-1")).toContainText("When the market regime improves");
+    await expect(plan.getByTestId("tranche-1")).toContainText("Wait");
     await expect(plan.getByTestId("tranche-2")).toContainText("Limit order");
     await expect(plan.getByTestId("tranche-3")).toContainText("Limit order");
     await expect(plan.getByTestId("structural-stop")).toContainText(/weekly close below [\d.,]+/);

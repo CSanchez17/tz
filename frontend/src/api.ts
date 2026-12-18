@@ -276,6 +276,7 @@ export interface BuyPlan {
     structural_stop: number;
     weekly_close: number;
     structure_broken: boolean;
+    market_headwind: boolean;
     risk_pct: number;
     stop_distance_pct: number;
     max_position_pct: number | null;

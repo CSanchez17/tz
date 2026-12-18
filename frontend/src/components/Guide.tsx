@@ -108,9 +108,9 @@ export default function Guide({ onStartTour }: Props) {
           <dt>Buy plan</dt>
           <dd>
             Under the chart, for the selected symbol: buy in thirds instead of all at once. 1/3 now (only while the price is
-            above its 200-day average), 1/3 and 1/3 as limit orders at the next support zones (55-day low, 200-day average,
+            above its 200-day average and the market regime is not a headwind), 1/3 and 1/3 as limit orders at the next support zones (55-day low, 200-day average,
             52-week low). Add on a daily close above the 55-day high. The idea is wrong on a weekly close below the 52-week
-            low minus 1 ATR. The size line says how much of your capital fits in the position if you risk 1% of it, and for
+            low minus 2 ATR. The size line says how much of your capital fits in the position if you risk 1% of it, and for
             USD assets bought in EUR how the exchange rate adds risk. All levels are recalculated from prices every day.
           </dd>
           <dt>Exit plan</dt>
