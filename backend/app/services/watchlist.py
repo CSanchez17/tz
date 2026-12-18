@@ -38,6 +38,23 @@ _lock = threading.RLock()
 _entries: list[Entry] | None = None
 
 
+# Earlier default names, replaced by the current SYMBOL_NAMES so the S&P 500 index is not confused with the funds.
+# A name the user chose is left alone.
+_OLD_DEFAULT_NAMES = {
+    "SPY": "SPDR S&P 500 ETF",
+    "SXR8.DE": "iShares Core S&P 500 UCITS ETF USD (Acc)",
+    "^GSPC": "S&P 500 index",
+}
+
+
+def _rename_old_defaults(db) -> None:
+    for symbol, old in _OLD_DEFAULT_NAMES.items():
+        row = db.get(WatchlistItem, symbol)
+        if row is not None and row.name == old and symbol in SYMBOL_NAMES:
+            row.name = SYMBOL_NAMES[symbol]
+    db.commit()
+
+
 def _load() -> list[Entry]:
     global _entries
     with _lock:
@@ -47,6 +64,7 @@ def _load() -> list[Entry]:
                     for pos, (symbol, asset_class) in enumerate(settings.watchlist().items()):
                         db.add(WatchlistItem(symbol=symbol, asset_class=asset_class, name=SYMBOL_NAMES.get(symbol, symbol), position=pos))
                     db.commit()
+                _rename_old_defaults(db)
                 rows = db.scalars(select(WatchlistItem).order_by(WatchlistItem.position, WatchlistItem.added_at))
                 _entries = [Entry(r.symbol, r.asset_class, r.name) for r in rows]  # type: ignore[arg-type]
         return _entries
