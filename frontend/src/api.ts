@@ -69,6 +69,9 @@ export interface Quote {
 export interface WatchlistItem {
   symbol: string;
   asset_class: string;
+  name: string;
+  exchange: string;
+  currency: string;
   quote: Quote | null;
   last: SignalRecord | null;
 }
@@ -88,6 +91,7 @@ export interface StrategyState {
   entry_level: number | null;
   entry_ts: string | null;
   entry_price: number | null;
+  ready: boolean;
   rules: string;
   evidence: string;
   source: string;
@@ -96,8 +100,25 @@ export interface StrategyState {
 export interface Strategies {
   bar_ts: string;
   close: number;
+  history_bars: number;
   long_count: number;
+  ready_count: number;
   strategies: StrategyState[];
+}
+
+export interface AnalysisRow {
+  symbol: string;
+  asset_class: string;
+  name: string;
+  exchange: string;
+  currency: string;
+  error: string | null;
+  bar_ts?: string;
+  close?: number;
+  history_bars?: number;
+  long_count?: number;
+  ready_count?: number;
+  strategies?: Pick<StrategyState, "id" | "name" | "action" | "in_position" | "guidance" | "ready">[];
 }
 
 export interface StrategyBacktest {
@@ -183,9 +204,10 @@ export const api = {
     request<{ bar_ts: string; checks: Check[] }>(`/api/checks?symbol=${encodeURIComponent(symbol)}`),
   strategies: (symbol: string) => request<Strategies>(`/api/strategies?symbol=${encodeURIComponent(symbol)}`),
   strategyBacktest: (symbol: string) =>
-    request<{ symbol: string; cost_bps_per_side: number; results: StrategyBacktest[] }>(
+    request<{ symbol: string; cost_bps_per_side: number; results: StrategyBacktest[]; note: string | null }>(
       `/api/strategies/backtest?symbol=${encodeURIComponent(symbol)}`,
     ),
+  analysis: () => request<AnalysisRow[]>("/api/analysis"),
   alerts: () => request<Alert[]>("/api/alerts?limit=50"),
   scan: () => request<SignalRecord[]>("/api/scan", { method: "POST", body: "{}" }),
   paperOrder: (id: number) => request<{ order_id: string }>(`/api/signals/${id}/paper-order`, { method: "POST" }),

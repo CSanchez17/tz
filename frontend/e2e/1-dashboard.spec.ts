@@ -129,6 +129,35 @@ test.describe("dashboard", () => {
     await expect(donchian).toContainText("55-day high");
   });
 
+  test("technical analysis is visible under the chart without scrolling", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.getByTestId("watch-BREAKOUT").click();
+    const ta = page.getByRole("region", { name: "Technical analysis" });
+    await expect(ta.getByRole("heading", { name: /Technical analysis · BREAKOUT/ })).toBeVisible();
+    await expect(ta.getByTestId("strategy-trend_sma200")).toBeInViewport();
+    const chart = await page.getByTestId("chart").boundingBox();
+    const box = await ta.boundingBox();
+    expect(box!.y).toBeGreaterThan(chart!.y + chart!.height - 1);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+  });
+
+  test("analysis tab shows every symbol's strategies and opens the chart", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Analysis" }).click();
+    const board = page.getByRole("main", { name: "Analysis" }).getByRole("table", { name: "Strategy overview" });
+    await expect(board.locator("tbody tr")).toHaveCount(4);
+    const row = board.getByTestId("analysis-BREAKOUT");
+    await expect(row).toContainText("BUY");
+    await expect(row).toContainText(/\d\/4 long/);
+    await row.click();
+    const guidance = board.getByRole("list", { name: "What to do: BREAKOUT" });
+    await expect(guidance.getByRole("listitem")).toHaveCount(4);
+    await expect(guidance).toContainText(/Buy signal at the close/);
+    await row.getByRole("button", { name: "Chart" }).click();
+    await expect(page.getByRole("region", { name: "Technical analysis" })).toContainText("Technical analysis · BREAKOUT");
+  });
+
   test("backtests every strategy against buy and hold", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Performance" }).click();

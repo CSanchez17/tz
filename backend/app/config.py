@@ -3,7 +3,40 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-AssetClass = Literal["STOCK", "ETF", "CRYPTO"]
+AssetClass = Literal["STOCK", "ETF", "INDEX", "CRYPTO"]
+
+# Display names for the default watchlist. Exchange and currency follow from the ticker suffix (see symbol_info).
+SYMBOL_NAMES = {
+    "AAPL": "Apple",
+    "NVDA": "NVIDIA",
+    "MSFT": "Microsoft",
+    "SPCX": "SpaceX",
+    "ANT": "Anthropic",
+    "SPY": "SPDR S&P 500 ETF",
+    "QQQ": "Invesco QQQ (Nasdaq-100)",
+    "EUNL.DE": "iShares Core MSCI World UCITS ETF USD (Acc)",
+    "SXR8.DE": "iShares Core S&P 500 UCITS ETF USD (Acc)",
+    "^GSPC": "S&P 500 index",
+    "BTC/USD": "Bitcoin",
+    "ETH/USD": "Ether",
+}
+# yfinance suffix -> (exchange calendar, display exchange, quote currency)
+EXCHANGES = {
+    ".DE": ("XETR", "Xetra", "EUR"),
+}
+
+
+def symbol_info(symbol: str, asset_class: str) -> dict:
+    """Name, exchange and quote currency of a watchlist symbol."""
+    calendar, exchange, currency = "XNYS", "US", "USD"
+    for suffix, info in EXCHANGES.items():
+        if symbol.endswith(suffix):
+            calendar, exchange, currency = info
+    if asset_class == "CRYPTO":
+        calendar, exchange, currency = "24/7", "Crypto", symbol.split("/")[-1]
+    elif symbol.startswith("^"):
+        exchange = "Index"
+    return {"name": SYMBOL_NAMES.get(symbol, symbol), "exchange": exchange, "currency": currency, "calendar": calendar}
 
 
 class Settings(BaseSettings):
@@ -47,8 +80,9 @@ class Settings(BaseSettings):
     scan_interval_minutes: int = 15
 
     # Watchlists
-    watchlist_stocks: list[str] = ["AAPL", "NVDA", "MSFT"]
-    watchlist_etfs: list[str] = ["SPY", "QQQ"]
+    watchlist_stocks: list[str] = ["AAPL", "NVDA", "MSFT", "SPCX", "ANT"]
+    watchlist_etfs: list[str] = ["SPY", "QQQ", "EUNL.DE", "SXR8.DE"]  # .DE = Xetra listing, quoted in EUR
+    watchlist_indices: list[str] = ["^GSPC"]  # reference only: an index is not tradable
     watchlist_crypto: list[str] = ["BTC/USD", "ETH/USD"]
 
     # Playbook / risk thresholds (all tunable for backtests)
@@ -79,6 +113,7 @@ class Settings(BaseSettings):
             return {"DEMO": "STOCK", "CHOP": "ETF", "BREAKOUT": "ETF", "DEMOCOIN/USD": "CRYPTO"}
         out: dict[str, AssetClass] = {s: "STOCK" for s in self.watchlist_stocks}
         out |= {s: "ETF" for s in self.watchlist_etfs}
+        out |= {s: "INDEX" for s in self.watchlist_indices}
         out |= {s: "CRYPTO" for s in self.watchlist_crypto}
         return out
 

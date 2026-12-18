@@ -37,7 +37,7 @@ const STEPS: Step[] = [
   {
     target: "ta",
     title: "Technical analysis",
-    body: "Four classic daily strategies telling you to BUY, SELL, HOLD or WAIT, with the price that would change their mind. Open 'Rules and evidence' for the research behind each.",
+    body: "Below the chart: four classic daily strategies telling you to BUY, SELL, HOLD or WAIT, with the price that would change their mind. Open 'Rules and evidence' for the research behind each.",
   },
   {
     target: "alerts",
@@ -56,8 +56,8 @@ const STEPS: Step[] = [
   },
   {
     target: "tabs",
-    title: "Performance and Guide",
-    body: "Performance backtests each strategy per symbol against buy and hold. The Guide explains every feature; you can restart this tour there.",
+    title: "Analysis, Performance and Guide",
+    body: "Analysis shows the strategies for every symbol in one table. Performance backtests them per symbol against buy and hold. The Guide explains every feature; you can restart this tour there.",
   },
 ];
 

@@ -41,3 +41,15 @@ def test_position_held_since_warmup_has_unknown_entry():
     assert tsmom["entry_ts"] is None and tsmom["entry_price"] is None
     assert "start of the loaded history" in tsmom["guidance"]
     assert backtest(daily(np.linspace(100, 200, 400)), "tsmom_12m")["open_trade"]
+
+
+def test_short_history_waits_and_refuses_backtest():
+    import pytest
+
+    from app.core.strategies import InsufficientHistory
+
+    states = current_states(daily(np.linspace(80, 90, 25)))  # a recent IPO: a month of bars
+    assert all(s["action"] == "WAIT" and not s["ready"] for s in states)
+    assert "Not enough history" in states[0]["guidance"]
+    with pytest.raises(InsufficientHistory):
+        backtest(daily(np.linspace(80, 90, 25)), "trend_sma200")

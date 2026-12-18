@@ -56,7 +56,7 @@ def run(symbol: str, asset_class: AssetClass, daily: pd.DataFrame, intraday: pd.
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("symbol")
-    p.add_argument("--asset-class", default="STOCK", choices=["STOCK", "ETF", "CRYPTO"])
+    p.add_argument("--asset-class", default="STOCK", choices=["STOCK", "ETF", "INDEX", "CRYPTO"])
     p.add_argument("--bars", type=int, default=3000, help="number of 1h bars")
     p.add_argument("--show-trades", action="store_true")
     p.add_argument("--strategies", action="store_true", help="backtest the daily technical-analysis strategies instead")

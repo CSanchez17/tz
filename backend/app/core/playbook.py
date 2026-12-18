@@ -98,6 +98,9 @@ def checklist(asset_class: AssetClass, daily: pd.DataFrame, intraday: pd.DataFra
     return [{"rule": r, "ok": bool(ok), "detail": detail} for r, ok, detail in items]
 
 
+MIN_DAILY_BARS = 200
+
+
 def build_signal(
     symbol: str,
     asset_class: AssetClass,
@@ -107,6 +110,8 @@ def build_signal(
     timeframe: str = "1h",
 ) -> Evaluation:
     """`daily` and `intraday` must come from add_features() and contain only closed bars."""
+    if len(daily) < MIN_DAILY_BARS:  # e.g. a recent IPO: the EMA200 bias is meaningless on a few weeks of data
+        return Evaluation("NO_TRADE", [f"only {len(daily)} daily bars of history; the daily bias needs {MIN_DAILY_BARS}"])
     bias = daily_bias(daily)
     if bias == "NONE":
         return Evaluation("NO_TRADE", ["no daily bias (EMA200 + HH/HL or LH/LL)"])

@@ -76,7 +76,7 @@ def scan_symbol(db: Session, symbol: str, asset_class: AssetClass) -> tuple[Sign
     if existing:
         return existing, False
 
-    is_equity = asset_class != "CRYPTO"
+    has_news = asset_class in ("STOCK", "ETF") and not any(c in symbol for c in ".^")  # Finnhub: US tickers
     events = EventContext(
         earnings_dates=news_provider.earnings_dates(symbol) if asset_class == "STOCK" else [],
         macro_events=news_provider.macro_events(),
@@ -86,7 +86,7 @@ def scan_symbol(db: Session, symbol: str, asset_class: AssetClass) -> tuple[Sign
 
     if ev.signal:
         last = intraday.iloc[-1]
-        news = news_provider.company_news(symbol) if is_equity else []
+        news = news_provider.company_news(symbol) if has_news else []
         tri = triage(symbol, news)
         filings = sec_collector.recent_filings(symbol, days=2) if asset_class == "STOCK" else []
         move = float(last["close"] - intraday["close"].iloc[-6])

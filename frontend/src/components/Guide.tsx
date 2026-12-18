@@ -72,8 +72,14 @@ export default function Guide({ onStartTour }: Props) {
           <dd>Each entry gate of the hourly playbook, passed or failed, with the measured value and threshold.</dd>
           <dt>Technical analysis (daily)</dt>
           <dd>
-            Four classic strategies with what to do now: BUY (just turned on), SELL (just turned off), HOLD (stay in)
-            or WAIT (stay out), with the exact price that would change the state.
+            Below the chart: four classic strategies with what to do now for the selected symbol: BUY (just turned on),
+            SELL (just turned off), HOLD (stay in) or WAIT (stay out), with the exact price that would change the state.
+            N/A means the symbol does not have enough history yet (for example a recent IPO).
+          </dd>
+          <dt>Analysis tab</dt>
+          <dd>
+            The same four strategies for every symbol in one table, with the consensus (how many are long). Click a row
+            for the guidance and price levels, or "Chart" to open the symbol on the dashboard.
           </dd>
           <dt>Signal feed</dt>
           <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: TP1, stop loss or not filled.</dd>
@@ -81,8 +87,8 @@ export default function Guide({ onStartTour }: Props) {
           <dd>Every BUY or SELL from the daily strategies, newest first. Also sent to Telegram if configured.</dd>
           <dt>Scan now</dt>
           <dd>
-            Runs the whole pipeline immediately. Otherwise it runs every 15 minutes (stocks and ETFs only while the US
-            market is open, crypto around the clock).
+            Runs the whole pipeline immediately. Otherwise it runs every 15 minutes: stocks, ETFs and indices while
+            their exchange is open (US symbols on NYSE hours, .DE symbols on Xetra hours), crypto around the clock.
           </dd>
           <dt>Performance</dt>
           <dd>
@@ -150,7 +156,7 @@ export default function Guide({ onStartTour }: Props) {
 
         <h2>How to use it</h2>
         <ol>
-          <li>Open the dashboard, check the watchlist badges and the alert feed.</li>
+          <li>Open the Analysis tab for the overview of every symbol, and check the alert feed.</li>
           <li>Click a symbol. Read the decision, then the playbook checks and the daily strategies.</li>
           <li>Only act on a LONG/SHORT ticket or a strategy BUY you have checked in the backtest.</li>
           <li>Put the stop in immediately. Risk a small, fixed share of the account per trade.</li>
@@ -160,7 +166,7 @@ export default function Guide({ onStartTour }: Props) {
         <h2>Settings</h2>
         <p>
           Configured in <code>backend/.env</code> (copy <code>.env.example</code>), then run <code>redeploy.bat</code>:
-          watchlist, account size and risk per trade, Alpaca keys (better data and paper trading), Finnhub (news, earnings), Telegram bot, audit provider
+          watchlist (<code>WATCHLIST_STOCKS</code>, <code>WATCHLIST_ETFS</code>, <code>WATCHLIST_INDICES</code>, <code>WATCHLIST_CRYPTO</code>; Xetra tickers end in .DE and are quoted in EUR), account size and risk per trade, Alpaca keys (better data and paper trading), Finnhub (news, earnings), Telegram bot, audit provider
           and monthly AI budget.
         </p>
       </article>

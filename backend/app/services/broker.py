@@ -14,8 +14,10 @@ class BrokerError(Exception):
 def submit_bracket_order(signal: dict, quantity: float) -> dict:
     if not (settings.alpaca_api_key and settings.alpaca_secret_key):
         raise BrokerError("Alpaca keys are not configured")
-    if signal["asset_class"] == "CRYPTO":
+    if signal["asset_class"] in ("CRYPTO", "INDEX"):
         raise BrokerError("Paper orders are only wired for stocks and ETFs")
+    if any(c in signal["symbol"] for c in ".^"):
+        raise BrokerError("Alpaca only trades US-listed symbols")
     if quantity < 1:
         raise BrokerError("Quantity is below one share")
     entry = round(sum(signal["entry_zone"]) / 2, 2)

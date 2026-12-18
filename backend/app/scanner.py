@@ -18,7 +18,7 @@ def scan(symbols: list[str] | None = None, respect_market_hours: bool = False) -
     with SessionLocal() as db:
         for symbol in symbols or list(watchlist):
             asset_class = watchlist[symbol]
-            if respect_market_hours and asset_class != "CRYPTO" and settings.data_mode == "live" and not stock_scan_due():
+            if respect_market_hours and asset_class != "CRYPTO" and settings.data_mode == "live" and not stock_scan_due(symbol):
                 continue
             try:
                 rec, created = scan_symbol(db, symbol, asset_class)

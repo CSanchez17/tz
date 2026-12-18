@@ -7,6 +7,7 @@ export default function StrategyBacktest({ symbols }: { symbols: string[] }) {
   const [symbol, setSymbol] = useState(symbols[0] ?? "");
   const [rows, setRows] = useState<Result[] | null>(null);
   const [cost, setCost] = useState<number | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -22,6 +23,7 @@ export default function StrategyBacktest({ symbols }: { symbols: string[] }) {
       .then((r) => {
         if (cancelled) return;
         setRows(r.results);
+        setNote(r.note);
         setCost(r.cost_bps_per_side);
         setError(null);
       })
@@ -43,7 +45,8 @@ export default function StrategyBacktest({ symbols }: { symbols: string[] }) {
       </div>
       {error && <p className="error">{error}</p>}
       {!rows && !error && <p className="muted">Running backtest…</p>}
-      {rows && (
+      {rows && rows.length === 0 && <p className="muted">{note ?? "No backtest results."}</p>}
+      {rows && rows.length > 0 && (
         <>
           <table className="table num">
             <thead>

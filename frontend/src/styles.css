@@ -180,3 +180,26 @@ select { background: var(--panel-2); color: var(--text); border: 1px solid var(-
 .tour-pop h3 { font-size: 16px; margin: 4px 0 6px; }
 .tour-pop p { font-size: 14px; line-height: 1.5; margin: 0 0 12px; }
 .tour-actions { display: flex; gap: 8px; align-items: center; }
+
+/* technical analysis card (dashboard) */
+.ta-card { flex: none; }
+.ta-card h2 .muted { font-weight: 500; }
+.ta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ta-grid .strategy-head { gap: 6px; }
+.ta-grid .strategy-head strong { font-size: 12px; }
+@media (max-width: 1100px) { .ta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ta-grid { grid-template-columns: 1fr; } }
+
+/* analysis tab */
+.analysis { flex: 1; padding: 12px; display: grid; gap: 12px; align-content: start; }
+.table-wrap { overflow-x: auto; }
+.analysis-table th, .analysis-table td { text-align: center; vertical-align: middle; }
+.analysis-table th:first-child, .analysis-table td:first-child { text-align: left; }
+.analysis-table td.num, .analysis-table th.num { text-align: right; }
+.analysis-table tr.clickable { cursor: pointer; }
+.analysis-table tr.clickable:hover, .analysis-table tr.selected { background: var(--panel-2); }
+.analysis-table .details-row td { text-align: left; background: var(--panel-2); }
+.badge.faded { opacity: 0.45; }
+.guidance { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+button.link { background: none; border: 1px solid var(--border); color: var(--blue); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+button.link:hover { background: var(--panel); }

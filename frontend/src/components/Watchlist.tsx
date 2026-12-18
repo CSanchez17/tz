@@ -34,18 +34,22 @@ export default function Watchlist({ items, selected, onSelect }: Props) {
             >
               <span>
                 <span className="symbol">{w.symbol}</span> <span className="chip">{w.asset_class}</span>
+                {w.exchange !== "US" && w.exchange !== "Crypto" && <span className="chip">{w.exchange}</span>}
               </span>
               <StatusBadge status={w.last?.status ?? null} />
               {w.quote && (
                 <span className="quote num" data-testid={`quote-${w.symbol}`}>
-                  {price(w.quote.last)}{" "}
+                  {price(w.quote.last)} {w.currency !== "USD" && <small className="muted">{w.currency} </small>}
                   <span className={w.quote.change_pct >= 0 ? "up" : "down"}>
                     {w.quote.change_pct >= 0 ? "+" : ""}
                     {w.quote.change_pct.toFixed(2)}%
                   </span>
                 </span>
               )}
-              <span className="sub">{subline(w)}</span>
+              <span className="sub" title={w.name}>
+                {w.name !== w.symbol ? `${w.name} · ` : ""}
+                {subline(w)}
+              </span>
             </button>
           </li>
         ))}

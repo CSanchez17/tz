@@ -153,11 +153,14 @@ See `backend/app/schemas/`. Changes vs v2.0:
 ## 7. Dashboard (Phase 4)
 
 Left watchlist with last price, day change and status badges (`NO TRADE`, `LONG`, `SHORT`, `VETOED: NARRATIVE`,
-`BLOCKED: EVENT`). Centre chart (1h/1d) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines. Right
-panel with ticket, risk numbers, 3 failure reasons, **playbook checks** (each gate pass/fail with its value, from
-`/api/checks`, so a NO_TRADE explains what is missing), the **daily technical-analysis strategies** (§5.1) and the
-narrative audit. Left column also has the **strategy alert** feed. A **Guide** tab documents every feature and a
-first-run **tour** walks through the screen (restartable from the header). A **performance tab** (strategy backtests vs. buy and hold per symbol; win rate, profit
+`BLOCKED: EVENT`). Centre chart (1h/1d) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines, and
+under it the **daily technical-analysis strategies** (§5.1) for the selected symbol. Right panel with ticket, risk
+numbers, 3 failure reasons, **playbook checks** (each gate pass/fail with its value, from `/api/checks`, so a NO_TRADE
+explains what is missing) and the narrative audit. Left column also has the **strategy alert** feed. An **Analysis**
+tab (`/api/analysis`) shows every symbol's strategy states and consensus in one table. A **Guide** tab documents every feature and a
+first-run **tour** walks through the screen (restartable from the header). Non-US listings use their own exchange
+calendar (`.DE` = Xetra, EUR quotes); indices (`^GSPC`) are reference-only (no paper orders); symbols with less than
+200 daily bars (recent IPOs) show N/A instead of a strategy state. A **performance tab** (strategy backtests vs. buy and hold per symbol; win rate, profit
 factor, expectancy in R, max drawdown, veto hit rate) because that is what proves the system works. Times follow the
 viewer's time zone.
 

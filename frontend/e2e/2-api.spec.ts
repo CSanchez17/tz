@@ -69,6 +69,18 @@ test.describe("api", () => {
     expect(res.headers()["cache-control"]).toBe("no-cache");
   });
 
+  test("analysis lists every watchlist symbol with name, exchange and strategies", async ({ request }) => {
+    const rows = await (await request.get("/api/analysis")).json();
+    expect(rows.map((r: { symbol: string }) => r.symbol)).toEqual(["DEMO", "CHOP", "BREAKOUT", "DEMOCOIN/USD"]);
+    for (const r of rows) {
+      expect(r.error).toBeNull();
+      expect(r.strategies).toHaveLength(4);
+      expect(r.currency).toBeTruthy();
+    }
+    const items = await (await request.get("/api/watchlist")).json();
+    expect(items[0]).toMatchObject({ symbol: "DEMO", name: "DEMO", exchange: "US", currency: "USD" });
+  });
+
   test("strategies report state and guidance on closed daily bars", async ({ request }) => {
     const res = await (await request.get("/api/strategies?symbol=BREAKOUT")).json();
     expect(res.strategies.map((s: { id: string }) => s.id)).toEqual([

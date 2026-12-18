@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, subscribe, type Alert, type PublicConfig, type SignalRecord, type WatchlistItem } from "./api";
 import AlertFeed from "./components/AlertFeed";
+import Analysis from "./components/Analysis";
 import Guide from "./components/Guide";
 import Performance from "./components/Performance";
 import SignalFeed from "./components/SignalFeed";
 import SignalPanel from "./components/SignalPanel";
+import TechnicalAnalysis from "./components/TechnicalAnalysis";
 import TradingChart from "./components/TradingChart";
 import Tour, { TOUR_DONE_KEY } from "./components/Tour";
 import Watchlist from "./components/Watchlist";
 
-type Tab = "dashboard" | "performance" | "guide";
+type Tab = "dashboard" | "analysis" | "performance" | "guide";
 
 const TABS: [Tab, string][] = [
   ["dashboard", "Dashboard"],
+  ["analysis", "Analysis"],
   ["performance", "Performance"],
   ["guide", "Guide"],
 ];
@@ -67,6 +70,12 @@ export default function App() {
     setTourOpen(true);
   };
 
+  const openChart = (symbol: string) => {
+    setSelected(symbol);
+    setTab("dashboard");
+  };
+  const refreshKey = updatedAt?.getTime() ?? 0;
+
   const item = watchlist.find((w) => w.symbol === selected) ?? null;
 
   return (
@@ -109,6 +118,7 @@ export default function App() {
           </aside>
           <section className="col center">
             {selected && <TradingChart symbol={selected} record={item?.last ?? null} />}
+            {selected && <TechnicalAnalysis symbol={selected} refreshKey={item?.last?.id} />}
           </section>
           <aside className="col right">
             <SignalPanel
@@ -119,6 +129,8 @@ export default function App() {
             />
           </aside>
         </main>
+      ) : tab === "analysis" ? (
+        <Analysis refreshKey={refreshKey} onOpenChart={openChart} />
       ) : tab === "performance" ? (
         <Performance symbols={watchlist.map((w) => w.symbol)} />
       ) : (

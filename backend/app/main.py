@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import scanner
 from app.agents.forensic_auditor import spent_this_month
-from app.config import settings
+from app.config import settings, symbol_info
 from app.core import strategies
 from app.core.indicators import add_features
 from app.core.outcome import metrics
@@ -20,7 +20,7 @@ from app.core.playbook import EventContext, checklist
 from app.db.models import SignalRecord, StrategyAlert
 from app.db.session import get_db, init_db
 from app.realtime import broadcaster
-from app.services import broker, news_provider
+from app.services import analysis, broker, news_provider
 from app.services.market_provider import get_bars
 from app.services.quotes import quotes
 
@@ -85,7 +85,18 @@ def watchlist(db: Session = Depends(get_db)) -> list[dict]:
     prices = quotes(wl)
     for symbol, asset_class in wl.items():
         last = db.scalar(select(SignalRecord).where(SignalRecord.symbol == symbol).order_by(desc(SignalRecord.bar_ts)).limit(1))
-        out.append({"symbol": symbol, "asset_class": asset_class, "quote": prices[symbol], "last": last.to_dict() if last else None})
+        info = symbol_info(symbol, asset_class)
+        out.append(
+            {
+                "symbol": symbol,
+                "asset_class": asset_class,
+                "name": info["name"],
+                "exchange": info["exchange"],
+                "currency": info["currency"],
+                "quote": prices[symbol],
+                "last": last.to_dict() if last else None,
+            }
+        )
     return out
 
 
@@ -150,24 +161,24 @@ def checks(symbol: str) -> dict:
 @app.get("/api/strategies")
 def strategy_states(symbol: str) -> dict:
     """Current state of each technical-analysis strategy on closed daily bars, with what to do now."""
-    daily = get_bars(_known(symbol), settings.watchlist()[symbol], "1d", 1500)  # type: ignore[arg-type]
-    states = strategies.current_states(daily)
-    return {
-        "bar_ts": daily.index[-1].isoformat(),
-        "close": float(daily["close"].iloc[-1]),
-        "long_count": sum(s["in_position"] for s in states),
-        "strategies": states,
-    }
+    return analysis.strategy_states(_known(symbol), settings.watchlist()[symbol])  # type: ignore[arg-type]
+
+
+@app.get("/api/analysis")
+def analysis_overview() -> list[dict]:
+    """Every watchlist symbol with the current action of each daily strategy."""
+    return analysis.overview(settings.watchlist())
 
 
 @app.get("/api/strategies/backtest")
 def strategy_backtest(symbol: str, bars: int = Query(1500, ge=300, le=5000)) -> dict:
     daily = get_bars(_known(symbol), settings.watchlist()[symbol], "1d", bars)  # type: ignore[arg-type]
-    return {
-        "symbol": symbol,
-        "cost_bps_per_side": settings.fee_bps + settings.slippage_bps,
-        "results": [strategies.backtest(daily, s.id) for s in strategies.STRATEGIES],
-    }
+    out = {"symbol": symbol, "cost_bps_per_side": settings.fee_bps + settings.slippage_bps, "results": [], "note": None}
+    try:
+        out["results"] = [strategies.backtest(daily, s.id) for s in strategies.STRATEGIES]
+    except strategies.InsufficientHistory as e:
+        out["note"] = f"Not enough history to backtest {symbol}: {e}."
+    return out
 
 
 @app.get("/api/alerts")

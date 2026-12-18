@@ -23,9 +23,11 @@ def get_bars(symbol: str, asset_class: AssetClass, timeframe: Timeframe, limit: 
     elif asset_class == "CRYPTO":
         df = _ccxt_bars(symbol, timeframe, limit)
     else:
-        df = _alpaca_bars(symbol, timeframe, limit) if settings.alpaca_api_key else _yfinance_bars(symbol, timeframe, limit)
+        us_listed = not any(c in symbol for c in ".^")  # Alpaca serves US-listed stocks and ETFs only
+        use_alpaca = settings.alpaca_api_key and us_listed
+        df = _alpaca_bars(symbol, timeframe, limit) if use_alpaca else _yfinance_bars(symbol, timeframe, limit)
         if timeframe == "1h":
-            df = regular_hours_only(df)
+            df = regular_hours_only(df, symbol)
     return drop_open_bar(df, timeframe).tail(limit)
 
 

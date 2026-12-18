@@ -27,19 +27,22 @@ export default function TechnicalAnalysis({ symbol, refreshKey }: Props) {
   }, [symbol, refreshKey]);
 
   return (
-    <section className="section" aria-label="Technical analysis" data-tour="ta">
-      <h3>
-        Technical analysis (daily){" "}
-        {data && (
-          <span className="num">
-            · {data.long_count}/{data.strategies.length} long
-          </span>
-        )}
-      </h3>
+    <section className="card ta-card" aria-label="Technical analysis" data-tour="ta">
+      <div className="card-title">
+        <h2>
+          Technical analysis · {symbol}{" "}
+          {data && data.ready_count > 0 && (
+            <span className="num muted">
+              · {data.long_count}/{data.ready_count} long
+            </span>
+          )}
+        </h2>
+        <span className="muted small">daily, last close</span>
+      </div>
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Loading…</p>}
       {data && (
-        <ul className="strategies">
+        <ul className="strategies ta-grid">
           {data.strategies.map((s) => (
             <li key={s.id} data-testid={`strategy-${s.id}`}>
               <div className="strategy-head">
@@ -62,8 +65,8 @@ export default function TechnicalAnalysis({ symbol, refreshKey }: Props) {
         </ul>
       )}
       <p className="muted small">
-        Evaluated on closed daily bars, long or flat. BUY/SELL = the state changed on the last bar (an alert is stored);
-        HOLD = stay in; WAIT = stay out. Check the backtest per symbol under Performance.
+        BUY/SELL = the state changed on the last daily bar (an alert is sent); HOLD = stay in; WAIT = stay out. All
+        symbols at once: Analysis tab. Backtests: Performance tab.
       </p>
     </section>
   );

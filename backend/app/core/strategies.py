@@ -22,6 +22,10 @@ from app.core.indicators import atr, rsi
 Action = Literal["BUY", "SELL", "HOLD", "WAIT"]
 
 
+class InsufficientHistory(ValueError):
+    pass
+
+
 @dataclass(frozen=True)
 class Strategy:
     id: str
@@ -31,6 +35,7 @@ class Strategy:
     evidence: str
     source: str
     positions: Callable[[pd.DataFrame], "Positions"]
+    min_bars: int = 200  # daily bars the rule needs before it can decide (indicator warm-up)
 
 
 @dataclass
@@ -121,6 +126,7 @@ STRATEGIES: list[Strategy] = [
         "of the 10 worst 60/40 drawdowns. Single-asset results are much noisier than the diversified portfolio.",
         "https://www.etf.com/sections/index-investor-corner/swedroe-why-financial-trends-persist",
         _tsmom,
+        253,
     ),
     Strategy(
         "donchian_55_20",
@@ -132,6 +138,7 @@ STRATEGIES: list[Strategy] = [
         "stock indices after costs since the 2000s (Zarrabi et al. 2023). Works better on trending assets like crypto.",
         "https://link.springer.com/10.1007/s11408-023-00433-2",
         _donchian,
+        56,
     ),
     Strategy(
         "rsi2_meanrev",
@@ -171,6 +178,26 @@ def current_states(daily: pd.DataFrame) -> list[dict]:
     close = float(df["close"].iloc[-1])
     out = []
     for s in STRATEGIES:
+        if len(df) < s.min_bars:  # e.g. a recent IPO
+            out.append(
+                {
+                    "id": s.id,
+                    "name": s.name,
+                    "kind": s.kind,
+                    "action": "WAIT",
+                    "in_position": False,
+                    "guidance": f"Not enough history yet: this rule needs {s.min_bars} daily bars, {len(df)} available.",
+                    "exit_level": None,
+                    "entry_level": None,
+                    "entry_ts": None,
+                    "entry_price": None,
+                    "ready": False,
+                    "rules": s.rules,
+                    "evidence": s.evidence,
+                    "source": s.source,
+                }
+            )
+            continue
         p = s.positions(df)
         now, before = bool(p.held.iloc[-1]), bool(p.held.iloc[-2]) if len(p.held) > 1 else False
         action: Action = "BUY" if now and not before else "SELL" if before and not now else "HOLD" if now else "WAIT"
@@ -195,6 +222,7 @@ def current_states(daily: pd.DataFrame) -> list[dict]:
                 "entry_level": _num(p.entry_level.iloc[-1]),
                 "entry_ts": entry_ts.isoformat() if entry_ts is not None else None,
                 "entry_price": entry_px,
+                "ready": True,
                 "rules": s.rules,
                 "evidence": s.evidence,
                 "source": s.source,
@@ -206,6 +234,8 @@ def current_states(daily: pd.DataFrame) -> list[dict]:
 def backtest(daily: pd.DataFrame, strategy_id: str) -> dict:
     """Trade at the signal bar's close, pay fee + slippage per side, compare with buy-and-hold over the same bars."""
     full = prepare(daily)
+    if full["sma200"].first_valid_index() is None or len(full) < BY_ID[strategy_id].min_bars + 20:
+        raise InsufficientHistory(f"{len(full)} daily bars; a backtest needs about a year of history")
     start = full.index.get_loc(full["sma200"].first_valid_index())  # skip the indicator warm-up
     held = BY_ID[strategy_id].positions(full).held.iloc[start:].astype(float)
     df = full.iloc[start:]
