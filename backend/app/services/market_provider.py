@@ -2,6 +2,7 @@
 containing only closed bars."""
 
 import hashlib
+import time
 from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -18,7 +19,27 @@ TF_DELTA = {"1h": timedelta(hours=1), "1d": timedelta(days=1)}
 COLUMNS = ["open", "high", "low", "close", "volume"]
 
 
+CACHE_TTL = {"1h": 60.0, "1d": 300.0}  # seconds; bars close hourly/daily, so a short cache loses nothing
+_cache: dict[tuple, tuple[float, pd.DataFrame]] = {}
+
+
 def get_bars(symbol: str, asset_class: AssetClass, timeframe: Timeframe, limit: int = 300) -> pd.DataFrame:
+    if settings.data_mode == "demo":
+        return _fetch_bars(symbol, asset_class, timeframe, limit)
+    # yfinance always downloads the full period, so one cached frame serves every limit; other sources fetch `limit`.
+    full_period = not (asset_class == "CRYPTO" or (settings.alpaca_api_key and not any(c in symbol for c in ".^")))
+    key = (symbol, timeframe, None if full_period else limit)
+    now = time.monotonic()
+    hit = _cache.get(key)
+    if hit and now - hit[0] < CACHE_TTL[timeframe]:
+        df = hit[1]
+    else:
+        df = _fetch_bars(symbol, asset_class, timeframe, 100_000 if full_period else limit)
+        _cache[key] = (now, df)
+    return drop_open_bar(df, timeframe).tail(limit)
+
+
+def _fetch_bars(symbol: str, asset_class: AssetClass, timeframe: Timeframe, limit: int) -> pd.DataFrame:
     if settings.data_mode == "demo":
         df = demo_bars(symbol, timeframe, limit, settings.demo_now)
     elif asset_class == "CRYPTO":

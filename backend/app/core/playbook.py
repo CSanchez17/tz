@@ -81,7 +81,8 @@ def checklist(asset_class: AssetClass, daily: pd.DataFrame, intraday: pd.DataFra
     blocked = event_block(asset_class, intraday.index[-1].to_pydatetime(), events)
     structure = "HH/HL" if hh and hl else "LH/LL" if lh and ll else "mixed"
 
-    trend = f"close {d['close']:.2f} {'above' if above else 'below'} EMA200 {d['ema200']:.2f}, 10-day structure {structure}"
+    label = {"LONG": "bullish", "SHORT": "bearish"}.get(bias, "no clear")
+    trend = f"{label} bias: close {d['close']:.2f} {'above' if above else 'below'} EMA200 {d['ema200']:.2f}, 10-day structure {structure}"
     items = [("Daily trend", bias != "NONE", trend)]
     if asset_class == "CRYPTO":
         items.append(("Long-only (crypto spot)", bias != "SHORT", f"daily bias {bias}"))

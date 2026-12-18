@@ -117,7 +117,7 @@ export default function App() {
             <SignalFeed signals={signals} onSelect={setSelected} />
           </aside>
           <section className="col center">
-            {selected && <TradingChart symbol={selected} record={item?.last ?? null} />}
+            {selected && <TradingChart symbol={selected} name={item?.name} record={item?.last ?? null} />}
             {selected && <TechnicalAnalysis symbol={selected} refreshKey={item?.last?.id} currency={item?.currency} />}
           </section>
           <aside className="col right">

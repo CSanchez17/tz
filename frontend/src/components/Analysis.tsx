@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { api, type AnalysisRow } from "../api";
 import { day, price } from "../format";
+import Sparkline from "./Sparkline";
 import VerdictBox, { VerdictBadge } from "./VerdictBox";
 
 const COLUMNS: [string, string][] = [
@@ -46,7 +47,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
           <b>What to do</b> sums up four researched daily strategies on the last closed day: <b>BUY / HOLD</b> (3-4
           rules long, trend up), <b>HOLD</b> (2 long: keep, don't add), <b>WAIT</b> (1 long: don't buy yet),{" "}
           <b>STAY OUT</b> (none long). Click a row for the reason and the exact prices that would trigger the next buy or
-          sell. Updated once a day after the close. Not investment advice; compare each symbol on the Performance tab.
+          sell, or "Chart" for the full chart. Updated once a day after the close. Not investment advice; compare each symbol on the Performance tab.
         </p>
         {error && <p className="error">{error}</p>}
         {!rows && !error && <p className="muted">Loading the analysis for every symbol…</p>}
@@ -56,6 +57,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
               <thead>
                 <tr>
                   <th>Symbol</th>
+                  <th>6 months</th>
                   <th className="num">Close</th>
                   <th>What to do</th>
                   {COLUMNS.map(([id, label]) => (
@@ -84,6 +86,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                             {r.exchange}
                           </div>
                         </td>
+                        <td>{r.spark && <Sparkline values={r.spark} />}</td>
                         <td className="num">
                           {r.close !== undefined ? price(r.close) : "–"}
                           {r.close !== undefined && <div className="muted small">{r.currency}{r.bar_ts ? ` · ${day(r.bar_ts)}` : ""}</div>}
@@ -127,7 +130,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                       </tr>
                       {expanded && r.strategies && (
                         <tr className="details-row">
-                          <td colSpan={COLUMNS.length + 5}>
+                          <td colSpan={COLUMNS.length + 6}>
                             {r.verdict && (
                               <VerdictBox verdict={r.verdict} currency={r.currency} asOf={r.bar_ts ? `${day(r.bar_ts)} close` : undefined} />
                             )}

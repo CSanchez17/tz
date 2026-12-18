@@ -132,6 +132,7 @@ export interface AnalysisRow {
   bar_ts?: string;
   close?: number;
   verdict?: Verdict;
+  spark?: number[];
   history_bars?: number;
   long_count?: number;
   ready_count?: number;

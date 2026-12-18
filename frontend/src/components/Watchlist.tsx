@@ -24,6 +24,7 @@ export default function Watchlist({ items, selected, onSelect }: Props) {
         <h2>Watchlist</h2>
         <span className="chip">{items.length}</span>
       </div>
+      <p className="muted small hint">Click a symbol to open its chart and analysis.</p>
       <ul className="list" aria-label="Watchlist">
         {items.map((w) => (
           <li key={w.symbol}>

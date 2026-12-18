@@ -17,6 +17,7 @@ import { price, toLocalChartTime } from "../format";
 
 interface Props {
   symbol: string;
+  name?: string;
   record: SignalRecord | null;
 }
 
@@ -43,7 +44,7 @@ function levelsOf(record: SignalRecord | null): Level[] {
   ];
 }
 
-export default function TradingChart({ symbol, record }: Props) {
+export default function TradingChart({ symbol, name, record }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -95,6 +96,11 @@ export default function TradingChart({ symbol, record }: Props) {
   useEffect(() => {
     let cancelled = false;
     setLoaded(0);
+    setError(null);
+    // Clear the previous symbol right away so its candles are never shown under the new title.
+    candles.current?.setData([]);
+    volume.current?.setData([]);
+    emaSeries.current.forEach((s) => s?.setData([]));
     api
       .candles(symbol, timeframe)
       .then((data) => {
@@ -155,7 +161,10 @@ export default function TradingChart({ symbol, record }: Props) {
     <div className="card chart-card grow" data-tour="chart">
       <div className="card-title">
         <div className="title-group">
-          <h2>{symbol}</h2>
+          <h2>
+            {symbol}
+            {name && name !== symbol && <span className="chart-name"> · {name}</span>}
+          </h2>
           <div className="tabs small" role="group" aria-label="Timeframe">
             {(["1h", "1d"] as const).map((tf) => (
               <button
@@ -171,8 +180,14 @@ export default function TradingChart({ symbol, record }: Props) {
         </div>
         {last && <span className="muted num">{last.action} setup · R:R {record?.risk?.reward_risk ?? "–"}</span>}
       </div>
-      {error && <p className="error">{error}</p>}
-      <div ref={container} className="chart" data-testid="chart" data-candles={loaded} />
+      <div className="chart-wrap">
+        <div ref={container} className="chart" data-testid="chart" data-candles={loaded} />
+        {loaded === 0 && (
+          <div className={`chart-overlay ${error ? "error" : ""}`} role="status">
+            {error ? `Could not load ${symbol}: ${error}` : `Loading ${symbol} ${timeframe} chart…`}
+          </div>
+        )}
+      </div>
       <ul className="legend num" aria-label="Chart levels">
         {EMAS.map((e) => (
           <li key={e.key}>

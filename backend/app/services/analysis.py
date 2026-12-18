@@ -23,6 +23,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "bar_ts": daily.index[-1].isoformat(),
         "close": close,
         "verdict": verdict(states, close),
+        "spark": [round(float(x), 6) for x in daily["close"].tail(120)],  # ~6 months of daily closes
         "history_bars": len(daily),
         "long_count": sum(s["in_position"] for s in states),
         "ready_count": sum(s["ready"] for s in states),

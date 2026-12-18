@@ -146,6 +146,22 @@ test.describe("dashboard", () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(900);
   });
 
+  test("switching symbols clears the old chart and shows the new one", async ({ page }) => {
+    await page.goto("/");
+    const chart = page.getByTestId("chart");
+    await expect(chart).not.toHaveAttribute("data-candles", "0");
+    await page.route("**/api/candles?symbol=CHOP*", async (route) => {
+      await new Promise((r) => setTimeout(r, 800)); // slow network
+      await route.continue();
+    });
+    await page.getByTestId("watch-CHOP").click();
+    await expect(page.locator("[data-tour=chart] h2")).toContainText("CHOP");
+    await expect(page.getByRole("status").filter({ hasText: "Loading CHOP 1h chart" })).toBeVisible();
+    await expect(chart).toHaveAttribute("data-candles", "0");
+    await expect(chart).not.toHaveAttribute("data-candles", "0");
+    await expect(page.getByRole("status").filter({ hasText: "Loading" })).toHaveCount(0);
+  });
+
   test("a long watchlist scrolls inside its card instead of covering the feeds", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.route("**/api/watchlist", async (route) => {
@@ -169,6 +185,7 @@ test.describe("dashboard", () => {
     const row = board.getByTestId("analysis-BREAKOUT");
     await expect(row).toContainText("BUY / HOLD");
     await expect(row).toContainText("3/4");
+    await expect(board.locator("svg.sparkline")).toHaveCount(4);
     await row.click();
     const guidance = board.getByRole("list", { name: "What to do: BREAKOUT" });
     await expect(guidance.getByRole("listitem")).toHaveCount(4);
