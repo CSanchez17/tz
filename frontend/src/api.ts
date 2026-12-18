@@ -158,19 +158,26 @@ export interface AnalysisRow {
   strategies?: Pick<StrategyState, "id" | "name" | "action" | "in_position" | "guidance" | "ready">[];
 }
 
-export interface StrategyBacktest {
-  id: string;
-  name: string;
+export interface BacktestStats {
   period: [string, string];
   return_pct: number;
   cagr_pct: number;
   max_drawdown_pct: number;
+  sharpe: number | null;
+  buy_hold_return_pct: number;
+  buy_hold_cagr_pct: number;
+  buy_hold_max_drawdown_pct: number;
+  buy_hold_sharpe: number | null;
+}
+
+export interface StrategyBacktest extends BacktestStats {
+  id: string;
+  name: string;
   trades: number;
   open_trade: boolean;
   win_rate: number | null;
   exposure_pct: number;
-  buy_hold_return_pct: number;
-  buy_hold_max_drawdown_pct: number;
+  out_of_sample: BacktestStats | null; // last 30% of the bars, rules fixed in advance
 }
 
 export interface Alert {

@@ -120,7 +120,8 @@ export default function Guide({ onStartTour }: Props) {
             least 1 ATR); nearby turning points are grouped and counted as touches. It names the structure (higher
             highs and lows = uptrend), the range the price sits in, and the last events: a <b>breakout</b> or{" "}
             <b>breakdown</b> (a close beyond a level), a <b>false breakout</b> (back inside within three days), a{" "}
-            <b>sweep</b> (the high or low pierces a level but the close comes back) and RSI <b>divergences</b>. The
+            <b>sweep</b> (the high or low pierces a level but the close comes back; a trader-community hypothesis, not
+            a validated signal) and RSI <b>divergences</b>. The
             commentary is written in Spanish from those numbers only. Pick <b>Chart reading</b> under the chart to draw
             the levels and marks.
           </dd>
@@ -239,13 +240,112 @@ export default function Guide({ onStartTour }: Props) {
             </tr>
           </tbody>
         </table>
-        <p>
-          What the research says: studies that correct for testing thousands of rules find that simple indicator rules
-          lost most of their edge on stock indices after trading costs. Trend filters mainly reduce deep drawdowns
-          rather than beat the market. That is why each strategy shows its own backtest per symbol and why several
-          strategies agreeing (e.g. 3/4 long) is more useful than any single one. A BUY means the rule's conditions are
-          met, not that it will beat buy and hold: in rising markets these rules usually earn less than holding, in
-          exchange for smaller drawdowns. Check the Performance tab for the symbol before acting.
+        <h2>Indicators: what they measure</h2>
+        <dl className="glossary" aria-label="Indicator definitions">
+          <dt>RSI (14)</dt>
+          <dd>
+            RSI = 100 − 100 / (1 + RS), where RS = average gain / average loss over 14 days, smoothed the Wilder way
+            (each new day counts 1/14). Above 70 = overbought, below 30 = oversold. A high RSI alone is no reason to
+            sell short: in strong trends it stays high for weeks.
+          </dd>
+          <dt>MACD (12, 26, 9)</dt>
+          <dd>MACD = EMA 12 − EMA 26 of the close; signal line = EMA 9 of the MACD; histogram = MACD − signal.</dd>
+          <dt>ATR (14 or 20)</dt>
+          <dd>
+            Average of the true range: the largest of high − low, |high − previous close| and |low − previous close|.
+            Unlike the plain high-low range it counts overnight gaps. Used here for stops, zones and sizing.
+          </dd>
+          <dt>VIX</dt>
+          <dd>
+            The market's expected S&P 500 volatility over the next 30 days, derived from SPX option prices and stated
+            as an annual percentage, not a daily move (VIX 20 ≈ 20% a year ≈ 1.3% a day). The European equivalent is
+            the VSTOXX.
+          </dd>
+          <dt>Breadth</dt>
+          <dd>
+            Whether the average stock keeps up with the index (here: equal-weight RSP vs cap-weight SPY). It describes
+            an index, so it does not apply to a single stock. Its weakness: a breadth divergence can last for months
+            without the index falling.
+          </dd>
+          <dt>EUR/USD (and why no DXY)</dt>
+          <dd>
+            The dollar index DXY is 57.6% euro (yen 13.6%, pound 11.9%, Canadian dollar 9.1%, Swedish krona 4.2%, Swiss
+            franc 3.6%) and its basket was changed only once, in 1999, so it leaves out China and Mexico. Buying from
+            EUR, EUR/USD says almost the same thing and is the rate you actually pay, so the app shows only EUR/USD.
+          </dd>
+          <dt>Not in the app, on purpose</dt>
+          <dd>
+            <b>Yield curve</b>: reflects rate expectations and the business cycle, not credit risk. Macro context, not a
+            timer: the 10-year minus 3-month curve was inverted from 25 Oct 2022 to 12 Dec 2024 (534 trading days, the
+            longest run in that series) and no recession followed. <b>High-yield spreads</b> are the credit-risk
+            gauge. <b>Gamma / dealer positioning</b> is an estimate, not an observation: open interest does not show who
+            is long, so providers assume dealers are long calls and short puts and get different numbers. Monthly
+            expiries also matter less now that same-day (0DTE) options were 59% of SPX volume in 2025. <b>Forward
+            P/E</b> rests on analyst estimates, which lean optimistic; compare it with trailing P/E.
+          </dd>
+          <dt>Liquidity sweeps and "traps"</dt>
+          <dd>
+            A trader-community idea with no academic validation found. The chart reading shows them as a hypothesis to
+            check, never as a signal on their own.
+          </dd>
+        </dl>
+
+        <h2>Evidence and limits</h2>
+        <ul aria-label="Evidence">
+          <li>
+            <b>Moving-average trend filters are the best-supported rule, mainly for risk.</b> Faber's 10-month average
+            (close to the 200-day) on a 5-asset portfolio, 1973–2011: 11.12% a year at 7.00% volatility and −9.56% max
+            drawdown, against 9.92%, 10.14% and −46% for buy and hold. On the S&P 500 alone the gain is smaller:
+            10.18% vs 9.57% a year, with volatility 11.79% vs 15.80%. In sideways markets it whipsaws (false entries
+            and exits).
+          </li>
+          <li>
+            <b>Technical analysis in general: mixed.</b> Park & Irwin (2007) reviewed 95 modern studies: 56 positive,
+            20 negative, 19 mixed, most with problems such as data snooping or rules picked after the fact. In 12 US
+            futures markets, the large profits of 1978–1984 were no longer there in 1985–2003.
+          </li>
+          <li>
+            <b>How this app tests a rule:</b> parameters fixed before testing (the published defaults, never tuned to a
+            symbol), the last 30% of the history reported as out of sample, fees and slippage on every trade (taxes not
+            included), and always compared with buy and hold on drawdown and Sharpe, not return alone. Changing a
+            parameter (say RSI 13 instead of 14) until a backtest "works" is overfitting.
+          </li>
+          <li>
+            In rising markets these rules usually earn less than holding, in exchange for smaller drawdowns. Several
+            rules agreeing (3 of 4 long) is more useful than any single one. Check the Performance tab for the symbol
+            before acting.
+          </li>
+        </ul>
+        <p className="muted small">
+          Sources:{" "}
+          <a href="https://www.juniata.edu/offices/juniata-voices/media/andrew-and-castro.pdf" target="_blank" rel="noreferrer">
+            Faber's results updated to 2011 (Juniata Voices)
+          </a>
+          ,{" "}
+          <a href="https://ideas.repec.org/a/bla/jecsur/v21y2007i4p786-826.html" target="_blank" rel="noreferrer">
+            Park & Irwin 2007
+          </a>
+          ,{" "}
+          <a href="https://ageconsearch.umn.edu/record/14771" target="_blank" rel="noreferrer">
+            Park & Irwin, US futures 1978–2003
+          </a>
+          ,{" "}
+          <a href="https://www.ice.com/publicdocs/ICE_USDX_Brochure.pdf" target="_blank" rel="noreferrer">
+            ICE U.S. Dollar Index
+          </a>
+          ,{" "}
+          <a href="https://eco3min.fr/en/t10y3m-2022-2024-longest-inversion-since-1980/" target="_blank" rel="noreferrer">
+            10y−3m inversion 2022–2024
+          </a>
+          ,{" "}
+          <a
+            href="https://ir.cboe.com/news/news-details/2026/Cboe-Global-Markets-Reports-Trading-Volume-for-December-and-Full-Year-2025/default.aspx"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Cboe 2025 volume (0DTE 59%)
+          </a>
+          . Education, not personal financial advice.
         </p>
 
         <h2>How to use it</h2>

@@ -59,7 +59,9 @@ export default function ChartReading({ symbol, refreshKey }: Props) {
           </div>
           <p className="muted small">
             Computed from daily prices: turning points, how often each level was touched, closes beyond them and RSI.
-            Pick "Chart reading" under the chart to see the levels and marks. Information, not personal advice.
+            Pick "Chart reading" under the chart to see the levels and marks. Sweeps and false breakouts are a
+            trader-community idea without academic validation: treat them as a hypothesis. Information, not personal
+            advice.
           </p>
         </>
       )}

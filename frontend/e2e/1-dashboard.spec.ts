@@ -218,17 +218,21 @@ test.describe("dashboard", () => {
     await page.getByRole("button", { name: "Performance" }).click();
     const bt = page.getByLabel("Strategy backtest");
     await bt.getByLabel("Backtest symbol").selectOption("DEMO");
-    const rows = bt.locator("tbody tr");
+    const rows = bt.locator("table").first().locator("tbody tr");
     await expect(rows).toHaveCount(5);
     await expect(rows.last()).toContainText("Buy and hold");
     await expect(rows.first()).toContainText(/Trend filter.*-?\d+\.\d%/);
+    // honest backtest: out-of-sample period compared with buy and hold on drawdown and Sharpe
+    const oos = bt.getByRole("table", { name: "Out of sample" });
+    await expect(oos.getByTestId("oos-trend_sma200")).toContainText(/(Better|Worse) risk-adjusted \(B&H/);
+    await expect(bt.getByTestId("backtest-rules")).toContainText("fixed before testing");
   });
 
   test("guide explains the app and starts the tour", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Guide" }).click();
     const guide = page.getByRole("main", { name: "Guide" });
-    for (const text of ["What Traderz does", "Playbook checks", "Technical analysis (daily)", "NO TRADE", "Settings"]) {
+    for (const text of ["What Traderz does", "Playbook checks", "Technical analysis (daily)", "NO TRADE", "Settings", "Indicators: what they measure", "Evidence and limits", "RSI = 100 − 100 / (1 + RS)", "out of sample"]) {
       await expect(guide).toContainText(text);
     }
     await guide.getByRole("button", { name: "Start the tour" }).click();

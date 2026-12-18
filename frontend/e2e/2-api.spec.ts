@@ -112,6 +112,9 @@ test.describe("api", () => {
     for (const r of res.results) {
       expect(r.max_drawdown_pct).toBeLessThanOrEqual(0);
       expect(r.exposure_pct).toBeGreaterThanOrEqual(0);
+      expect(r).toHaveProperty("sharpe");
+      expect(r).toHaveProperty("buy_hold_sharpe");
+      expect(r.out_of_sample.period[1]).toBe(r.period[1]);
     }
   });
 

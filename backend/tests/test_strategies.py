@@ -88,3 +88,14 @@ def test_events_mark_buys_and_sells_after_warm_up():
     assert [e["time"] for e in ev] == sorted(e["time"] for e in ev)
     trend = [e for e in ev if e["strategy"] == "trend_sma200"]
     assert trend[-1]["side"] == "SELL" and trend[-1]["rule"] == "Trend"
+
+
+def test_backtest_reports_sharpe_and_out_of_sample():
+    rng = np.random.default_rng(3)
+    r = backtest(daily(100 * np.cumprod(1 + rng.normal(0.0004, 0.01, 1200))), "trend_sma200")
+    assert r["sharpe"] is not None and r["buy_hold_sharpe"] is not None
+    oos = r["out_of_sample"]
+    assert oos is not None
+    assert oos["period"][0] > r["period"][0] and oos["period"][1] == r["period"][1]
+    for k in ("return_pct", "max_drawdown_pct", "sharpe", "buy_hold_return_pct", "buy_hold_max_drawdown_pct", "buy_hold_sharpe"):
+        assert k in oos

@@ -231,8 +231,37 @@ def current_states(daily: pd.DataFrame) -> list[dict]:
     return out
 
 
+OOS_SHARE = 0.3  # last 30% of the bars are out of sample: the rules were fixed before, nothing is fitted on them
+
+
+def _stats(strat: pd.Series, ret: pd.Series) -> dict:
+    """Return, CAGR, max drawdown and Sharpe (daily, annualised with 252, no risk-free rate) for strategy and buy-and-hold."""
+    equity, bh = (1 + strat).cumprod(), (1 + ret).cumprod()
+    years = max((strat.index[-1] - strat.index[0]).days / 365.25, 1e-9)
+
+    def sharpe(r: pd.Series) -> float | None:
+        sd = r.std()
+        return round(float(r.mean() / sd * 252 ** 0.5), 2) if sd > 0 else None
+
+    return {
+        "period": [strat.index[0].date().isoformat(), strat.index[-1].date().isoformat()],
+        "return_pct": _pct(equity.iloc[-1] - 1),
+        "cagr_pct": _pct(equity.iloc[-1] ** (1 / years) - 1),
+        "max_drawdown_pct": _pct((equity / equity.cummax() - 1).min()),
+        "sharpe": sharpe(strat),
+        "buy_hold_return_pct": _pct(bh.iloc[-1] - 1),
+        "buy_hold_cagr_pct": _pct(bh.iloc[-1] ** (1 / years) - 1),
+        "buy_hold_max_drawdown_pct": _pct((bh / bh.cummax() - 1).min()),
+        "buy_hold_sharpe": sharpe(ret),
+    }
+
+
 def backtest(daily: pd.DataFrame, strategy_id: str) -> dict:
-    """Trade at the signal bar's close, pay fee + slippage per side, compare with buy-and-hold over the same bars."""
+    """Trade at the signal bar's close, pay fee + slippage per side, compare with buy-and-hold over the same bars.
+
+    The rule parameters are the published defaults and are never tuned on this data. The last OOS_SHARE of the
+    bars is reported separately as out of sample.
+    """
     full = prepare(daily)
     if full["sma200"].first_valid_index() is None or len(full) < BY_ID[strategy_id].min_bars + 20:
         raise InsufficientHistory(f"{len(full)} daily bars; a backtest needs about a year of history")
@@ -243,7 +272,7 @@ def backtest(daily: pd.DataFrame, strategy_id: str) -> dict:
     cost = (settings.fee_bps + settings.slippage_bps) / 10_000
     trades = held.diff().abs().fillna(held.iloc[0])
     strat = held.shift(1, fill_value=0.0) * ret - trades * cost
-    equity, bh = (1 + strat).cumprod(), (1 + ret).cumprod()
+    equity = (1 + strat).cumprod()
 
     entries = held.diff().fillna(held.iloc[0]) > 0
     exits = held.diff().fillna(0) < 0
@@ -255,20 +284,17 @@ def backtest(daily: pd.DataFrame, strategy_id: str) -> dict:
         if exits[ts] and entry:
             pnl.append(equity[ts] / entry - 1)
             entry = None
-    years = max((df.index[-1] - df.index[0]).days / 365.25, 1e-9)
+    split = int(len(df) * (1 - OOS_SHARE))
+    oos = _stats(strat.iloc[split:], ret.iloc[split:]) if len(df) - split >= 60 else None
     return {
         "id": strategy_id,
         "name": BY_ID[strategy_id].name,
-        "period": [df.index[0].date().isoformat(), df.index[-1].date().isoformat()],
-        "return_pct": _pct(equity.iloc[-1] - 1),
-        "cagr_pct": _pct(equity.iloc[-1] ** (1 / years) - 1),
-        "max_drawdown_pct": _pct((equity / equity.cummax() - 1).min()),
+        **_stats(strat, ret),
         "trades": len(pnl),
         "open_trade": bool(held.iloc[-1]),
         "win_rate": round(sum(x > 0 for x in pnl) / len(pnl), 3) if pnl else None,
         "exposure_pct": _pct(held.mean()),
-        "buy_hold_return_pct": _pct(bh.iloc[-1] - 1),
-        "buy_hold_max_drawdown_pct": _pct((bh / bh.cummax() - 1).min()),
+        "out_of_sample": oos,
     }
 
 

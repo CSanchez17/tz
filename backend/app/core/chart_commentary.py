@@ -67,6 +67,10 @@ def commentary(symbol: str, r: dict) -> list[str]:
                                        rsi0=str(rsi[0]).replace(".", ","), rsi1=str(rsi[1]).replace(".", ","))
         out.append(f"El {_d(e['time'])} {text}.")
 
+    if any(e["kind"] in ("sweep_high", "sweep_low", "false_breakout", "false_breakdown") for e in r["events"][-4:]):
+        out.append("Ojo: los barridos y las rupturas falsas son una idea de la comunidad de trading sin validación "
+                   "académica; tómalos como hipótesis, no como señal.")
+
     rsi = r["rsi14"]
     if rsi >= 70:
         out.append(f"RSI(14) en {str(rsi).replace('.', ',')}: sobrecompra, mejor no perseguir el precio.")
