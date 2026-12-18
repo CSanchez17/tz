@@ -4,6 +4,17 @@ import { day, price } from "../format";
 import Sparkline from "./Sparkline";
 import VerdictBox, { VerdictBadge } from "./VerdictBox";
 
+/** "SELL: RSI(2) pullback (Connors)" -> a small "SELL today · RSI(2) pullback" tag next to the verdict. The verdict
+ * itself follows the trend rules; a same-day signal of one rule is shown here so the row doesn't read HOLD alone. */
+function TodayMarker({ text }: { text: string }) {
+  const [action, rule = ""] = text.split(": ");
+  return (
+    <span className={`today-marker ${action === "SELL" ? "down" : "up"}`} title={`${text} on the last close`}>
+      {action} today · {rule.split(" (")[0]}
+    </span>
+  );
+}
+
 const COLUMNS: [string, string][] = [
   ["trend_sma200", "Trend 200d"],
   ["tsmom_12m", "Momentum 12m"],
@@ -97,7 +108,12 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                           </td>
                         ) : (
                           <>
-                            <td>{r.verdict && <VerdictBadge verdict={r.verdict} />}</td>
+                            <td>
+                              {r.verdict && <VerdictBadge verdict={r.verdict} />}
+                              {r.verdict?.today.map((t) => (
+                                <TodayMarker key={t} text={t} />
+                              ))}
+                            </td>
                             {COLUMNS.map(([id]) => {
                               const s = byId[id];
                               return (

@@ -138,3 +138,16 @@ test.describe("alert notifications", () => {
     expect(await page.evaluate(() => (window as unknown as { __notes: unknown[] }).__notes)).toHaveLength(1);
   });
 });
+
+test("analysis marks a same-day signal next to an unchanged verdict", async ({ page }) => {
+  await page.route("**/api/analysis", async (route) => {
+    const rows = await (await route.fetch()).json();
+    rows[0].verdict = { ...rows[0].verdict, action: "HOLD", today: ["SELL: RSI(2) pullback (Connors)"] };
+    await route.fulfill({ json: rows });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Analysis" }).click();
+  const row = page.getByTestId("analysis-DEMO");
+  await expect(row).toContainText("HOLD");
+  await expect(row.locator(".today-marker")).toHaveText("SELL today · RSI(2) pullback");
+});

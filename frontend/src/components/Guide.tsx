@@ -92,7 +92,9 @@ export default function Guide({ onStartTour }: Props) {
           <dt>Analysis tab</dt>
           <dd>
             The same four strategies for every symbol in one table, with the consensus (how many are long). Click a row
-            for the guidance and price levels, or "Chart" to open the symbol on the dashboard.
+            for the guidance and price levels, or "Chart" to open the symbol on the dashboard. A tag such as{" "}
+            <b>SELL today · RSI(2) pullback</b> next to the verdict means one rule changed state on the last close
+            while the overall verdict (which follows the majority of the rules) stayed the same.
           </dd>
           <dt>Signal feed</dt>
           <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: TP1, stop loss or not filled.</dd>
