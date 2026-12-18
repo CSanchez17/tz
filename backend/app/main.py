@@ -1,8 +1,8 @@
+import asyncio
 import hmac
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
-import asyncio
 
 from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -13,15 +13,16 @@ from sqlalchemy.orm import Session
 from app import scanner
 from app.agents.forensic_auditor import spent_this_month
 from app.config import settings
+from app.core import strategies
+from app.core.indicators import add_features
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
-from app.db.models import SignalRecord
+from app.db.models import SignalRecord, StrategyAlert
 from app.db.session import get_db, init_db
 from app.realtime import broadcaster
-from app.core.indicators import add_features
 from app.services import broker, news_provider
-from app.services.quotes import quotes
 from app.services.market_provider import get_bars
+from app.services.quotes import quotes
 
 logging.basicConfig(level=logging.INFO)
 
@@ -144,6 +145,35 @@ def checks(symbol: str) -> dict:
         macro_events=news_provider.macro_events(),
     )
     return {"bar_ts": intraday.index[-1].isoformat(), "checks": checklist(asset_class, daily, intraday, events)}
+
+
+@app.get("/api/strategies")
+def strategy_states(symbol: str) -> dict:
+    """Current state of each technical-analysis strategy on closed daily bars, with what to do now."""
+    daily = get_bars(_known(symbol), settings.watchlist()[symbol], "1d", 600)  # type: ignore[arg-type]
+    states = strategies.current_states(daily)
+    return {
+        "bar_ts": daily.index[-1].isoformat(),
+        "close": float(daily["close"].iloc[-1]),
+        "long_count": sum(s["in_position"] for s in states),
+        "strategies": states,
+    }
+
+
+@app.get("/api/strategies/backtest")
+def strategy_backtest(symbol: str, bars: int = Query(1500, ge=300, le=5000)) -> dict:
+    daily = get_bars(_known(symbol), settings.watchlist()[symbol], "1d", bars)  # type: ignore[arg-type]
+    return {
+        "symbol": symbol,
+        "cost_bps_per_side": settings.fee_bps + settings.slippage_bps,
+        "results": [strategies.backtest(daily, s.id) for s in strategies.STRATEGIES],
+    }
+
+
+@app.get("/api/alerts")
+def list_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db)) -> list[dict]:
+    q = select(StrategyAlert).order_by(desc(StrategyAlert.bar_ts), desc(StrategyAlert.id)).limit(limit)
+    return [a.to_dict() for a in db.scalars(q)]
 
 
 @app.post("/api/scan")

@@ -152,7 +152,7 @@ export default function TradingChart({ symbol, record }: Props) {
 
   const last = record?.signal;
   return (
-    <div className="card chart-card grow">
+    <div className="card chart-card grow" data-tour="chart">
       <div className="card-title">
         <div className="title-group">
           <h2>{symbol}</h2>

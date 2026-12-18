@@ -9,7 +9,7 @@ interface Props {
 
 export default function SignalFeed({ signals, onSelect }: Props) {
   return (
-    <div className="card scroll grow">
+    <div className="card scroll grow" data-tour="signals">
       <div className="card-title">
         <h2>Signal feed</h2>
       </div>

@@ -64,10 +64,12 @@ TradingView alerts: POST `{"symbol": "AAPL", "secret": "<WEBHOOK_SECRET>"}` to `
 ```powershell
 cd backend
 python -m app.backtest SPY --asset-class ETF --bars 3000 [--show-trades]
+python -m app.backtest SPY --asset-class ETF --strategies [--days 1500]
 ```
 
 Walk-forward over 1h bars with daily context from the previous day only. Reports win rate, profit factor,
 expectancy and max drawdown in R, plus buy-and-hold for comparison. Fees and slippage: `FEE_BPS`, `SLIPPAGE_BPS`.
+`--strategies` backtests the four daily technical-analysis strategies (same code as the live alerts) on daily bars.
 
 ## Tests
 

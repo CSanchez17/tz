@@ -19,7 +19,7 @@ function subline(w: WatchlistItem): string {
 
 export default function Watchlist({ items, selected, onSelect }: Props) {
   return (
-    <div className="card">
+    <div className="card" data-tour="watchlist">
       <div className="card-title">
         <h2>Watchlist</h2>
         <span className="chip">{items.length}</span>

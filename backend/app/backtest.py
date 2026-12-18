@@ -1,6 +1,7 @@
 """Walk-forward backtest of the playbook on historical bars.
 
     python -m app.backtest SPY --asset-class ETF --bars 3000
+    python -m app.backtest SPY --asset-class ETF --strategies   # daily technical-analysis strategies
 
 Each 1h bar only sees closed 1h bars up to itself and daily bars up to the previous day (no lookahead).
 """
@@ -58,7 +59,15 @@ def main() -> None:
     p.add_argument("--asset-class", default="STOCK", choices=["STOCK", "ETF", "CRYPTO"])
     p.add_argument("--bars", type=int, default=3000, help="number of 1h bars")
     p.add_argument("--show-trades", action="store_true")
+    p.add_argument("--strategies", action="store_true", help="backtest the daily technical-analysis strategies instead")
+    p.add_argument("--days", type=int, default=1500, help="daily bars for --strategies")
     a = p.parse_args()
+    if a.strategies:
+        from app.core.strategies import STRATEGIES, backtest
+
+        daily = get_bars(a.symbol, a.asset_class, "1d", a.days)
+        print(json.dumps([backtest(daily, s.id) for s in STRATEGIES], indent=2))
+        return
     daily = get_bars(a.symbol, a.asset_class, "1d", a.bars // 6 + 260)
     intraday = get_bars(a.symbol, a.asset_class, "1h", a.bars)
     out = run(a.symbol, a.asset_class, daily, intraday)

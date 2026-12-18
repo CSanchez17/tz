@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type Metrics, type Performance as Perf } from "../api";
+import StrategyBacktest from "./StrategyBacktest";
 
 const pct = (x: number | null) => (x === null ? "–" : `${(x * 100).toFixed(1)}%`);
 const num = (x: number | null) => (x === null ? "–" : String(x));
@@ -42,7 +43,7 @@ function MetricsCard({ title, hint, m }: { title: string; hint: string; m: Metri
   );
 }
 
-export default function Performance() {
+export default function Performance({ symbols }: { symbols: string[] }) {
   const [p, setP] = useState<Perf | null>(null);
   useEffect(() => {
     api.performance().then(setP).catch(() => undefined);
@@ -50,6 +51,7 @@ export default function Performance() {
   if (!p) return <p className="empty" style={{ padding: 16 }}>Loading…</p>;
   return (
     <main className="performance" aria-label="Performance">
+      <StrategyBacktest symbols={symbols} />
       <MetricsCard
         title="Signals"
         hint="No closed trades yet. Outcomes appear once a signal hits TP1 or its stop."

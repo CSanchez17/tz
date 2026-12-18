@@ -76,7 +76,7 @@ class Settings(BaseSettings):
 
     def watchlist(self) -> dict[str, AssetClass]:
         if self.data_mode == "demo":
-            return {"DEMO": "STOCK", "CHOP": "ETF", "DEMOCOIN/USD": "CRYPTO"}
+            return {"DEMO": "STOCK", "CHOP": "ETF", "BREAKOUT": "ETF", "DEMOCOIN/USD": "CRYPTO"}
         out: dict[str, AssetClass] = {s: "STOCK" for s in self.watchlist_stocks}
         out |= {s: "ETF" for s in self.watchlist_etfs}
         out |= {s: "CRYPTO" for s in self.watchlist_crypto}

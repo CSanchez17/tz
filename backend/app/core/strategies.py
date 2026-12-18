@@ -1,0 +1,242 @@
+"""Classic technical-analysis strategies on closed daily bars, long or flat.
+
+Each strategy is a deterministic state machine over the bar history: the decision on bar i uses data up to and including
+the close of bar i, and the trade is taken at that close. The same code produces the live state (last bar) and the
+backtest, so what the dashboard shows is exactly what was tested.
+
+Evidence matters more than the number of indicators. Studies that correct for data snooping (Zarrabi et al. 2023,
+6,406 rules on 41 stock indices) find that simple rules lost their edge on stock indices after
+costs, while trend following on broad asset classes (Faber 2007/2018; Hurst, Ooi & Pedersen 2017) mostly reduced
+drawdowns rather than raising returns. Treat these as decision aids and check each one's backtest per symbol.
+"""
+
+from dataclasses import dataclass
+from typing import Callable, Literal
+
+import numpy as np
+import pandas as pd
+
+from app.config import settings
+from app.core.indicators import atr, rsi
+
+Action = Literal["BUY", "SELL", "HOLD", "WAIT"]
+
+
+@dataclass(frozen=True)
+class Strategy:
+    id: str
+    name: str
+    kind: str
+    rules: str
+    evidence: str
+    source: str
+    positions: Callable[[pd.DataFrame], "Positions"]
+
+
+@dataclass
+class Positions:
+    held: pd.Series  # bool per bar: long after this bar's close
+    exit_level: pd.Series  # price whose daily close below it ends the trade (NaN if none)
+    entry_level: pd.Series  # price whose daily close above it starts a trade (NaN if not a level rule)
+
+
+def prepare(daily: pd.DataFrame) -> pd.DataFrame:
+    df = daily.copy()
+    df["sma5"] = df["close"].rolling(5).mean()
+    df["sma200"] = df["close"].rolling(200).mean()
+    df["rsi2"] = rsi(df["close"], 2)
+    df["atr20"] = atr(df, 20)
+    df["high55"] = df["high"].rolling(55).max().shift(1)
+    df["low20"] = df["low"].rolling(20).min().shift(1)
+    df["ret252"] = df["close"] / df["close"].shift(252) - 1
+    return df
+
+
+def _trend_sma200(df: pd.DataFrame) -> Positions:
+    held = (df["close"] > df["sma200"]) & df["sma200"].notna()
+    return Positions(held, df["sma200"].where(held), df["sma200"].where(~held))
+
+
+def _tsmom(df: pd.DataFrame) -> Positions:
+    # Rebalance on the last trading day of each month, as in the time-series momentum literature.
+    months = pd.Series(df.index.tz_localize(None).to_period("M"), index=df.index)
+    month_end = months != months.shift(-1)
+    month_end.iloc[-1] = False  # the current month is not over yet
+    signal = (df["ret252"] > 0).where(month_end & df["ret252"].notna())
+    held = signal.ffill().fillna(False).astype(bool)
+    nan = pd.Series(np.nan, index=df.index)
+    return Positions(held, nan, nan)
+
+
+def _donchian(df: pd.DataFrame) -> Positions:
+    held = np.zeros(len(df), dtype=bool)
+    exit_level = np.full(len(df), np.nan)
+    stop = np.nan
+    close, hi55, lo20, a = df["close"].to_numpy(), df["high55"].to_numpy(), df["low20"].to_numpy(), df["atr20"].to_numpy()
+    for i in range(len(df)):
+        was = held[i - 1] if i else False
+        if not was:
+            if not np.isnan(hi55[i]) and close[i] > hi55[i] and not np.isnan(a[i]):
+                held[i], stop = True, close[i] - 2 * a[i]  # Turtle 2N stop
+        else:
+            held[i] = not (close[i] < lo20[i] or close[i] < stop)
+        if held[i]:
+            exit_level[i] = max(lo20[i], stop) if not np.isnan(lo20[i]) else stop
+    held_s = pd.Series(held, index=df.index)
+    return Positions(held_s, pd.Series(exit_level, index=df.index), df["high55"].where(~held_s))
+
+
+def _rsi2(df: pd.DataFrame) -> Positions:
+    held = np.zeros(len(df), dtype=bool)
+    close, sma5, sma200, r2 = (df[c].to_numpy() for c in ("close", "sma5", "sma200", "rsi2"))
+    for i in range(len(df)):
+        was = held[i - 1] if i else False
+        if not was:
+            held[i] = bool(close[i] > sma200[i] and r2[i] <= 5)
+        else:
+            held[i] = not close[i] > sma5[i]
+    held_s = pd.Series(held, index=df.index)
+    nan = pd.Series(np.nan, index=df.index)
+    return Positions(held_s, nan, nan)
+
+
+STRATEGIES: list[Strategy] = [
+    Strategy(
+        "trend_sma200",
+        "Trend filter (200-day SMA)",
+        "Trend following",
+        "Long while the daily close is above the 200-day simple moving average, flat below it.",
+        "Faber (2007, updated 2018): on US stocks 2006-2016 out of sample, similar return to buy-and-hold with about half "
+        "the volatility and a 16.7% instead of 51% max drawdown. Lags in sideways markets (whipsaws).",
+        "https://www.etf.com/sections/index-investor-corner/swedroe-why-financial-trends-persist",
+        _trend_sma200,
+    ),
+    Strategy(
+        "tsmom_12m",
+        "Time-series momentum (12 months)",
+        "Trend following",
+        "On the last trading day of each month: long if the 12-month return is positive, otherwise flat until next month.",
+        "Hurst, Ooi & Pedersen (2017): positive in every decade since 1880 across 67 futures markets, and positive in 8 "
+        "of the 10 worst 60/40 drawdowns. Single-asset results are much noisier than the diversified portfolio.",
+        "https://www.etf.com/sections/index-investor-corner/swedroe-why-financial-trends-persist",
+        _tsmom,
+    ),
+    Strategy(
+        "donchian_55_20",
+        "Donchian breakout (55/20, Turtle)",
+        "Breakout",
+        "Buy when the close breaks above the prior 55-day high. Exit on a close below the prior 20-day low or 2x ATR(20) "
+        "under the entry, whichever is higher.",
+        "Classic Turtle rules. Channel breakouts were among the 2,040 breakout rules that showed no significant edge on "
+        "stock indices after costs since the 2000s (Zarrabi et al. 2023). Works better on trending assets like crypto.",
+        "https://link.springer.com/10.1007/s11408-023-00433-2",
+        _donchian,
+    ),
+    Strategy(
+        "rsi2_meanrev",
+        "RSI(2) pullback (Connors)",
+        "Mean reversion",
+        "Only above the 200-day SMA: buy when the 2-day RSI closes at 5 or below. Sell on the first close above the 5-day "
+        "SMA. The original has no stop loss.",
+        "Larry Connors' short-term rule for liquid stock indices; documented by StockCharts. Many small wins and rare large "
+        "losses, so position size matters. Edge has weakened since publication.",
+        "https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/rsi-2",
+        _rsi2,
+    ),
+]
+BY_ID = {s.id: s for s in STRATEGIES}
+
+
+def _guidance(action: Action, close: float, p: Positions, entry_px: float | None) -> str:
+    exit_lvl, entry_lvl = p.exit_level.iloc[-1], p.entry_level.iloc[-1]
+    if action == "BUY":
+        text = f"Buy signal at the close ({close:.2f})."
+        return text + (f" Exit on a daily close below {exit_lvl:.2f}." if exit_lvl == exit_lvl else "")
+    if action == "HOLD":
+        gain = f" Open trade {((close / entry_px) - 1) * 100:+.1f}% since entry at {entry_px:.2f}." if entry_px else ""
+        level = f" Exit on a daily close below {exit_lvl:.2f} ({(exit_lvl / close - 1) * 100:+.1f}% away)." if exit_lvl == exit_lvl else ""
+        return "Stay long." + level + gain
+    if action == "SELL":
+        return f"Exit signal at the close ({close:.2f}). Close the position or tighten the stop."
+    trigger = f" A daily close above {entry_lvl:.2f} ({(entry_lvl / close - 1) * 100:+.1f}%) would trigger a buy." if entry_lvl == entry_lvl else ""
+    return "Stay out." + trigger
+
+
+def current_states(daily: pd.DataFrame) -> list[dict]:
+    """Latest state of every strategy on closed daily bars (from add_features or raw OHLCV)."""
+    df = prepare(daily)
+    close = float(df["close"].iloc[-1])
+    out = []
+    for s in STRATEGIES:
+        p = s.positions(df)
+        now, before = bool(p.held.iloc[-1]), bool(p.held.iloc[-2]) if len(p.held) > 1 else False
+        action: Action = "BUY" if now and not before else "SELL" if before and not now else "HOLD" if now else "WAIT"
+        entry_ts = entry_px = None
+        if now:
+            starts = p.held & ~p.held.shift(1, fill_value=False)
+            entry_ts = starts[starts].index[-1]
+            entry_px = float(df.loc[entry_ts, "close"])
+        out.append(
+            {
+                "id": s.id,
+                "name": s.name,
+                "kind": s.kind,
+                "action": action,
+                "in_position": now,
+                "guidance": _guidance(action, close, p, entry_px),
+                "exit_level": _num(p.exit_level.iloc[-1]),
+                "entry_level": _num(p.entry_level.iloc[-1]),
+                "entry_ts": entry_ts.isoformat() if entry_ts is not None else None,
+                "entry_price": entry_px,
+                "rules": s.rules,
+                "evidence": s.evidence,
+                "source": s.source,
+            }
+        )
+    return out
+
+
+def backtest(daily: pd.DataFrame, strategy_id: str) -> dict:
+    """Trade at the signal bar's close, pay fee + slippage per side, compare with buy-and-hold over the same bars."""
+    full = prepare(daily)
+    start = full.index.get_loc(full["sma200"].first_valid_index())  # skip the indicator warm-up
+    held = BY_ID[strategy_id].positions(full).held.iloc[start:].astype(float)
+    df = full.iloc[start:]
+    ret = df["close"].pct_change().fillna(0.0)
+    cost = (settings.fee_bps + settings.slippage_bps) / 10_000
+    trades = held.diff().abs().fillna(held.iloc[0])
+    strat = held.shift(1, fill_value=0.0) * ret - trades * cost
+    equity, bh = (1 + strat).cumprod(), (1 + ret).cumprod()
+
+    entries = held.diff().fillna(held.iloc[0]) > 0
+    exits = held.diff().fillna(0) < 0
+    pnl: list[float] = []
+    entry = None
+    for ts in df.index:
+        if entries[ts]:
+            entry = equity[ts]
+        if exits[ts] and entry:
+            pnl.append(equity[ts] / entry - 1)
+            entry = None
+    years = max((df.index[-1] - df.index[0]).days / 365.25, 1e-9)
+    return {
+        "id": strategy_id,
+        "name": BY_ID[strategy_id].name,
+        "period": [df.index[0].date().isoformat(), df.index[-1].date().isoformat()],
+        "return_pct": _pct(equity.iloc[-1] - 1),
+        "cagr_pct": _pct(equity.iloc[-1] ** (1 / years) - 1),
+        "max_drawdown_pct": _pct((equity / equity.cummax() - 1).min()),
+        "trades": len(pnl),
+        "win_rate": round(sum(x > 0 for x in pnl) / len(pnl), 3) if pnl else None,
+        "exposure_pct": _pct(held.mean()),
+        "buy_hold_return_pct": _pct(bh.iloc[-1] - 1),
+        "buy_hold_max_drawdown_pct": _pct((bh / bh.cummax() - 1).min()),
+    }
+
+
+def _num(x: float) -> float | None:
+    return None if x != x else round(float(x), 6)
+
+
+def _pct(x: float) -> float:
+    return round(float(x) * 100, 2)

@@ -52,3 +52,27 @@ class LlmUsage(Base):
     output_tokens: Mapped[int] = mapped_column(Integer)
     cost_usd: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class StrategyAlert(Base):
+    """A technical-analysis strategy changed state (BUY or SELL) on a closed daily bar."""
+
+    __tablename__ = "strategy_alerts"
+    __table_args__ = (UniqueConstraint("strategy", "symbol", "bar_ts"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    strategy: Mapped[str] = mapped_column(String(32))
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    asset_class: Mapped[str] = mapped_column(String(8))
+    bar_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    action: Mapped[str] = mapped_column(String(4))  # BUY | SELL
+    price: Mapped[float] = mapped_column(Float)
+    guidance: Mapped[str] = mapped_column(String(400))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+    def to_dict(self) -> dict:
+        out = {c.name: getattr(self, c.name) for c in self.__table__.columns}
+        for k in ("bar_ts", "created_at"):
+            if out[k] is not None and out[k].tzinfo is None:
+                out[k] = out[k].replace(tzinfo=timezone.utc)
+        return out

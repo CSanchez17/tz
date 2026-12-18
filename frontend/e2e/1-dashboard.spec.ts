@@ -12,12 +12,14 @@ test.describe("dashboard", () => {
     await request.post("/api/scan", { data: {} });
     await expect(demo).toContainText("LONG SIGNAL");
     await expect(page.getByRole("list", { name: "Signal feed" })).toContainText("DEMO");
+    // The same scan evaluates the daily strategies: BREAKOUT broke its 55-day high.
+    await expect(page.getByRole("list", { name: "Strategy alerts" })).toContainText("BREAKOUT");
   });
 
   test("shows watchlist with all asset classes", async ({ page }) => {
     await page.goto("/");
     const list = page.getByRole("list", { name: "Watchlist" });
-    await expect(list.getByRole("listitem")).toHaveCount(3);
+    await expect(list.getByRole("listitem")).toHaveCount(4);
     await expect(list).toContainText("STOCK");
     await expect(list).toContainText("ETF");
     await expect(list).toContainText("CRYPTO");
@@ -113,6 +115,40 @@ test.describe("dashboard", () => {
     const chart = await page.getByTestId("chart").boundingBox();
     const panel = await page.getByTestId("signal-panel").boundingBox();
     expect(panel!.y).toBeGreaterThan(chart!.y); // decision panel below the chart
+  });
+
+  test("shows daily strategies with what to do now", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-BREAKOUT").click();
+    const ta = page.getByRole("region", { name: "Technical analysis" });
+    await expect(ta.locator("li")).toHaveCount(4);
+    const donchian = ta.getByTestId("strategy-donchian_55_20");
+    await expect(donchian).toContainText("BUY");
+    await expect(donchian).toContainText(/Buy signal at the close \([\d.]+\)\. Exit on a daily close below [\d.]+/);
+    await donchian.getByText("Rules and evidence").click();
+    await expect(donchian).toContainText("55-day high");
+  });
+
+  test("backtests every strategy against buy and hold", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Performance" }).click();
+    const bt = page.getByLabel("Strategy backtest");
+    await bt.getByLabel("Backtest symbol").selectOption("DEMO");
+    const rows = bt.locator("tbody tr");
+    await expect(rows).toHaveCount(5);
+    await expect(rows.last()).toContainText("Buy and hold");
+    await expect(rows.first()).toContainText(/Trend filter.*-?\d+\.\d%/);
+  });
+
+  test("guide explains the app and starts the tour", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Guide" }).click();
+    const guide = page.getByRole("main", { name: "Guide" });
+    for (const text of ["What Traderz does", "Playbook checks", "Technical analysis (daily)", "NO TRADE", "Settings"]) {
+      await expect(guide).toContainText(text);
+    }
+    await guide.getByRole("button", { name: "Start the tour" }).click();
+    await expect(page.getByRole("dialog", { name: "Tour" })).toContainText("Welcome to Traderz");
   });
 
   test("shows performance metrics", async ({ page }) => {

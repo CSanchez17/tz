@@ -120,6 +120,22 @@ Traderz/
 
 Every threshold lives in `config.py`, so the backtest can vary it.
 
+### 5.1 Daily technical-analysis strategies (`core/strategies.py`)
+
+Independent of the hourly playbook, four long/flat strategies run on closed daily bars. Each is a deterministic state
+machine; the same code gives the live state (BUY / SELL / HOLD / WAIT with the price that changes it), the stored alerts
+(`strategy_alerts`, one per strategy, symbol and bar) and the backtest (`/api/strategies/backtest`, `--strategies`).
+
+| Strategy | Entry | Exit | Evidence |
+| :--- | :--- | :--- | :--- |
+| Trend filter | close > SMA200 | close < SMA200 | Faber 2007/2018: similar return, much lower drawdown |
+| Time-series momentum | month end, 12-month return > 0 | month end, return < 0 | Hurst, Ooi & Pedersen 2017 (diversified futures) |
+| Donchian 55/20 | close > prior 55-day high | close < prior 20-day low or 2x ATR stop | Turtle rules; weak on stock indices after costs |
+| RSI(2) pullback | above SMA200 and RSI(2) <= 5 | close > SMA5 | Connors; edge has weakened |
+
+Data-snooping-corrected studies (Zarrabi et al. 2023, 6,406 rules, 41 indices) find no persistent edge for simple
+rules on stock indices after costs, so the UI shows each strategy's backtest per symbol and how many agree.
+
 ---
 
 ## 6. Contracts
@@ -139,7 +155,9 @@ See `backend/app/schemas/`. Changes vs v2.0:
 Left watchlist with last price, day change and status badges (`NO TRADE`, `LONG`, `SHORT`, `VETOED: NARRATIVE`,
 `BLOCKED: EVENT`). Centre chart (1h/1d) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines. Right
 panel with ticket, risk numbers, 3 failure reasons, **playbook checks** (each gate pass/fail with its value, from
-`/api/checks`, so a NO_TRADE explains what is missing) and the narrative audit. A **performance tab** (win rate, profit
+`/api/checks`, so a NO_TRADE explains what is missing), the **daily technical-analysis strategies** (§5.1) and the
+narrative audit. Left column also has the **strategy alert** feed. A **Guide** tab documents every feature and a
+first-run **tour** walks through the screen (restartable from the header). A **performance tab** (strategy backtests vs. buy and hold per symbol; win rate, profit
 factor, expectancy in R, max drawdown, veto hit rate) because that is what proves the system works. Times follow the
 viewer's time zone.
 

@@ -139,3 +139,44 @@ summary { cursor: pointer; }
 .checks li.ok .mark { color: var(--green); }
 .checks li.fail .mark { color: var(--red); }
 .small { font-size: 12px; }
+
+/* technical analysis + alerts */
+.strategies { list-style: none; padding: 0; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.strategies li { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; }
+.strategies p { font-size: 13px; margin: 4px 0; }
+.strategies details { font-size: 12px; }
+.strategies summary { cursor: pointer; color: var(--muted); }
+.strategy-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.badge.action-buy { background: #0f2e1c; color: #4ade80; }
+.badge.action-sell { background: #3a1212; color: #f87171; }
+.badge.action-hold { background: #10233f; color: #60a5fa; }
+.badge.action-wait { background: #263246; color: #94a3b8; }
+.wide-card { grid-column: 1 / -1; }
+.table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table th, .table td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.table th:first-child, .table td:first-child { text-align: left; }
+.table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+
+/* guide */
+.guide { flex: 1; padding: 12px; display: flex; justify-content: center; }
+.guide article { max-width: 920px; width: 100%; line-height: 1.55; }
+.guide h1 { font-size: 22px; margin: 6px 0 8px; }
+.guide article > h2 { font-size: 16px; margin: 22px 0 8px; }
+.guide p, .guide li { font-size: 14px; }
+.guide ol { padding-left: 20px; }
+.guide li { margin: 6px 0; }
+.guide .notice { background: #241c0a; border: 1px solid #4a3810; color: #fcd34d; padding: 8px 12px; border-radius: 8px; }
+.glossary { display: grid; grid-template-columns: 200px 1fr; gap: 8px 16px; font-size: 14px; }
+.glossary dt { font-weight: 600; }
+.glossary dd { margin: 0; color: #cbd5e1; }
+@media (max-width: 820px) { .glossary { grid-template-columns: 1fr; } .glossary dd { margin-bottom: 8px; } }
+
+/* tour */
+.tour { position: fixed; inset: 0; z-index: 100; }
+.tour-backdrop { position: fixed; inset: 0; background: rgba(3, 7, 15, 0.7); }
+.tour-hole { position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(3, 7, 15, 0.7); outline: 2px solid #3b82f6; transition: all 0.2s ease; pointer-events: none; }
+.tour-pop { position: fixed; width: 320px; background: var(--panel); border: 1px solid #2b3a55; border-radius: 12px; padding: 14px 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); }
+.tour-pop h3 { font-size: 16px; margin: 4px 0 6px; }
+.tour-pop p { font-size: 14px; line-height: 1.5; margin: 0 0 12px; }
+.tour-actions { display: flex; gap: 8px; align-items: center; }

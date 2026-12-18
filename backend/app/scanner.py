@@ -4,7 +4,7 @@ import logging
 
 from app.config import settings
 from app.db.session import SessionLocal
-from app.pipeline import ACTIONABLE, scan_symbol, update_outcomes
+from app.pipeline import ACTIONABLE, alert_text, scan_strategies, scan_symbol, update_outcomes
 from app.realtime import broadcaster
 from app.services import telegram_notifier
 from app.services.market_hours import stock_scan_due
@@ -25,6 +25,12 @@ def scan(symbols: list[str] | None = None, respect_market_hours: bool = False) -
             except Exception:
                 log.exception("scan failed for %s", symbol)
                 continue
+            try:
+                for alert in scan_strategies(db, symbol, asset_class):
+                    broadcaster.publish({"type": "alert", "data": alert.to_dict()})
+                    telegram_notifier.send(f"{alert_text(alert)}\n\n{telegram_notifier.DISCLAIMER}")
+            except Exception:
+                log.exception("strategy scan failed for %s", symbol)
             data = rec.to_dict()
             results.append(data)
             if created:

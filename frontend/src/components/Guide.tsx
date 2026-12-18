@@ -1,0 +1,167 @@
+interface Props {
+  onStartTour: () => void;
+}
+
+export default function Guide({ onStartTour }: Props) {
+  return (
+    <main className="guide" aria-label="Guide">
+      <article className="card">
+        <div className="card-title">
+          <h2>Guide</h2>
+          <button className="primary" onClick={onStartTour}>
+            Start the tour
+          </button>
+        </div>
+
+        <h1>What Traderz does</h1>
+        <p>
+          Traderz watches a list of US stocks, ETFs and crypto pairs. On every closed bar it checks fixed, written rules
+          and tells you one of three things: there is a trade setup (with entry, stop and targets), there is nothing to
+          do, or a setup was blocked. The rules are code, not opinions: the same data always gives the same answer, and
+          every rule can be backtested. An AI model is used only to audit news around a setup; it never decides a
+          trade.
+        </p>
+        <p className="notice">
+          Research tool, not investment advice. Signals are not personalised to you. Check every trade yourself and
+          never risk money you cannot afford to lose.
+        </p>
+
+        <h2>How a decision is made</h2>
+        <ol>
+          <li>
+            <b>Data.</b> Closed bars only: hourly bars for entries, daily bars for the trend. Stocks and ETFs come from
+            Alpaca (if keys are set) or Yahoo Finance (development only, can lag); crypto from Kraken.
+          </li>
+          <li>
+            <b>Playbook (hourly).</b> Trade only with the daily trend, buy pullbacks to a value area on quiet volume,
+            enter on a high-volume trigger bar. The <i>Playbook checks</i> list shows each gate with its value.
+          </li>
+          <li>
+            <b>Event filter.</b> No new trades into earnings or big macro releases (CPI, FOMC, payrolls).
+          </li>
+          <li>
+            <b>Narrative audit.</b> For unusual setups (filings, earnings, volume spikes, price vs. news divergence) the
+            news is checked for hype or manipulation. A high risk score vetoes the trade. Without an API key this runs
+            as a simulated rule-based audit.
+          </li>
+          <li>
+            <b>Risk engine.</b> Rejects setups with too little reward for the risk, and sizes the position so one stop
+            loss costs a fixed share of the account (default 1% of 10,000 USD, set in the settings).
+          </li>
+          <li>
+            <b>Output.</b> The result is stored, pushed to this page live and, if configured, sent to Telegram.
+          </li>
+        </ol>
+
+        <h2>The screen</h2>
+        <dl className="glossary">
+          <dt>Watchlist</dt>
+          <dd>Every symbol with its last price, change since the previous daily close and its latest status.</dd>
+          <dt>Chart</dt>
+          <dd>
+            Candles with volume, EMA 20 (orange) and EMA 200 (purple). Switch 1h/1d at the top. When there is a setup,
+            the entry band, stop loss and both take-profit levels are drawn as lines. Times follow your computer's
+            time zone.
+          </dd>
+          <dt>Decision</dt>
+          <dd>
+            The status of the selected symbol, the reasons, and for a setup the trade ticket: what to do, where to
+            enter, stop, targets, reward-to-risk, confidence, size and the three ways the trade could fail.
+          </dd>
+          <dt>Playbook checks</dt>
+          <dd>Each entry gate of the hourly playbook, passed or failed, with the measured value and threshold.</dd>
+          <dt>Technical analysis (daily)</dt>
+          <dd>
+            Four classic strategies with what to do now: BUY (just turned on), SELL (just turned off), HOLD (stay in)
+            or WAIT (stay out), with the exact price that would change the state.
+          </dd>
+          <dt>Signal feed</dt>
+          <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: TP1, stop loss or not filled.</dd>
+          <dt>Strategy alerts</dt>
+          <dd>Every BUY or SELL from the daily strategies, newest first. Also sent to Telegram if configured.</dd>
+          <dt>Scan now</dt>
+          <dd>
+            Runs the whole pipeline immediately. Otherwise it runs every 15 minutes (stocks and ETFs only while the US
+            market is open, crypto around the clock).
+          </dd>
+          <dt>Performance</dt>
+          <dd>
+            Backtest of each daily strategy per symbol against buy and hold, plus the live track record of the
+            playbook signals in R (multiples of the risk taken).
+          </dd>
+        </dl>
+
+        <h2>Statuses</h2>
+        <dl className="glossary">
+          <dt>LONG / SHORT SIGNAL</dt>
+          <dd>All rules passed. Follow the ticket: enter inside the band, place the stop, take profit at TP1/TP2.</dd>
+          <dt>NO TRADE</dt>
+          <dd>At least one rule failed. The reasons say which one. Doing nothing is the normal state.</dd>
+          <dt>BLOCKED: EVENT</dt>
+          <dd>A setup existed, but earnings or a macro release are too close.</dd>
+          <dt>VETOED: NARRATIVE</dt>
+          <dd>The news audit found a high manipulation or hype risk. Tracked as if taken to measure the veto.</dd>
+          <dt>REJECTED: RISK</dt>
+          <dd>Reward-to-risk too low or position size not allowed.</dd>
+          <dt>NOT SCANNED</dt>
+          <dd>The symbol has not been evaluated since the app started. Press Scan now.</dd>
+        </dl>
+
+        <h2>The daily strategies</h2>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Strategy</th>
+              <th>Buy when</th>
+              <th>Sell when</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Trend filter (200-day SMA)</td>
+              <td>Daily close above the 200-day average</td>
+              <td>Daily close below it</td>
+            </tr>
+            <tr>
+              <td>Time-series momentum</td>
+              <td>Month end: 12-month return positive</td>
+              <td>Month end: 12-month return negative</td>
+            </tr>
+            <tr>
+              <td>Donchian breakout (55/20)</td>
+              <td>Close above the prior 55-day high</td>
+              <td>Close below the prior 20-day low or 2x ATR stop</td>
+            </tr>
+            <tr>
+              <td>RSI(2) pullback</td>
+              <td>Above the 200-day average and 2-day RSI at 5 or lower</td>
+              <td>First close above the 5-day average</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          What the research says: studies that correct for testing thousands of rules find that simple indicator rules
+          lost most of their edge on stock indices after trading costs. Trend filters mainly reduce deep drawdowns
+          rather than beat the market. That is why each strategy shows its own backtest per symbol and why several
+          strategies agreeing (e.g. 3/4 long) is more useful than any single one.
+        </p>
+
+        <h2>How to use it</h2>
+        <ol>
+          <li>Open the dashboard, check the watchlist badges and the alert feed.</li>
+          <li>Click a symbol. Read the decision, then the playbook checks and the daily strategies.</li>
+          <li>Only act on a LONG/SHORT ticket or a strategy BUY you have checked in the backtest.</li>
+          <li>Put the stop in immediately. Risk a small, fixed share of the account per trade.</li>
+          <li>Review Performance weekly. Stop using a rule that does not hold up.</li>
+        </ol>
+
+        <h2>Settings</h2>
+        <p>
+          Configured in <code>backend/.env</code> (copy <code>.env.example</code>), then run <code>redeploy.bat</code>:
+          watchlist, account size and risk per trade, Alpaca keys (better data and paper trading), Finnhub (news, earnings), Telegram bot, audit provider
+          and monthly AI budget.
+        </p>
+      </article>
+    </main>
+  );
+}

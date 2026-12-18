@@ -16,6 +16,11 @@ export default defineConfig({
     // Non-UTC zone so tests catch times rendered in UTC instead of the viewer's local time.
     timezoneId: "Europe/Berlin",
     locale: "en-US",
+    // Skip the first-run tour; the tour spec clears this to test it.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: `http://127.0.0.1:${PORT}`, localStorage: [{ name: "traderz.tourDone", value: "1" }] }],
+    },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

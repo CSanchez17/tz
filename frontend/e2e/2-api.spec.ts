@@ -69,6 +69,40 @@ test.describe("api", () => {
     expect(res.headers()["cache-control"]).toBe("no-cache");
   });
 
+  test("strategies report state and guidance on closed daily bars", async ({ request }) => {
+    const res = await (await request.get("/api/strategies?symbol=BREAKOUT")).json();
+    expect(res.strategies.map((s: { id: string }) => s.id)).toEqual([
+      "trend_sma200",
+      "tsmom_12m",
+      "donchian_55_20",
+      "rsi2_meanrev",
+    ]);
+    const donchian = res.strategies.find((s: { id: string }) => s.id === "donchian_55_20");
+    expect(donchian.action).toBe("BUY");
+    expect(donchian.exit_level).toBeLessThan(res.close);
+    expect(new Date(res.bar_ts).getTime() + 86_400_000).toBeLessThanOrEqual(Date.parse("2026-12-15T15:30:00Z"));
+  });
+
+  test("strategy alerts are stored once per bar", async ({ request }) => {
+    await request.post("/api/scan", { data: {} });
+    const first = await (await request.get("/api/alerts")).json();
+    const keys = first.map((a: { strategy: string; symbol: string }) => `${a.symbol}:${a.strategy}`);
+    expect(keys).toContain("BREAKOUT:donchian_55_20");
+    expect(new Set(keys).size).toBe(keys.length);
+    await request.post("/api/scan", { data: {} });
+    expect(await (await request.get("/api/alerts")).json()).toHaveLength(first.length);
+  });
+
+  test("strategy backtest covers every strategy with costs", async ({ request }) => {
+    const res = await (await request.get("/api/strategies/backtest?symbol=DEMO")).json();
+    expect(res.results).toHaveLength(4);
+    expect(res.cost_bps_per_side).toBeGreaterThan(0);
+    for (const r of res.results) {
+      expect(r.max_drawdown_pct).toBeLessThanOrEqual(0);
+      expect(r.exposure_pct).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   test("paper order fails cleanly without broker keys", async ({ request }) => {
     const [long] = await (await request.get("/api/signals", { params: { status: "LONG" } })).json();
     const res = await request.post(`/api/signals/${long.id}/paper-order`);

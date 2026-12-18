@@ -28,7 +28,7 @@ export default function PlaybookChecks({ symbol, refreshKey }: Props) {
 
   const passed = checks?.filter((c) => c.ok).length ?? 0;
   return (
-    <section className="section" aria-label="Playbook checks">
+    <section className="section" aria-label="Playbook checks" data-tour="checks">
       <h3>
         Playbook checks {checks && <span className="num">({passed}/{checks.length} passed)</span>}
       </h3>

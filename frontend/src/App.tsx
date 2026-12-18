@@ -1,17 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, subscribe, type PublicConfig, type SignalRecord, type WatchlistItem } from "./api";
+import { api, subscribe, type Alert, type PublicConfig, type SignalRecord, type WatchlistItem } from "./api";
+import AlertFeed from "./components/AlertFeed";
+import Guide from "./components/Guide";
 import Performance from "./components/Performance";
 import SignalFeed from "./components/SignalFeed";
 import SignalPanel from "./components/SignalPanel";
 import TradingChart from "./components/TradingChart";
+import Tour, { TOUR_DONE_KEY } from "./components/Tour";
 import Watchlist from "./components/Watchlist";
 
-type Tab = "dashboard" | "performance";
+type Tab = "dashboard" | "performance" | "guide";
+
+const TABS: [Tab, string][] = [
+  ["dashboard", "Dashboard"],
+  ["performance", "Performance"],
+  ["guide", "Guide"],
+];
 
 export default function App() {
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [signals, setSignals] = useState<SignalRecord[]>([]);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [tourOpen, setTourOpen] = useState(() => !localStorage.getItem(TOUR_DONE_KEY));
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
   const [scanning, setScanning] = useState(false);
@@ -21,9 +32,10 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const [w, s] = await Promise.all([api.watchlist(), api.signals()]);
+      const [w, s, a] = await Promise.all([api.watchlist(), api.signals(), api.alerts()]);
       setWatchlist(w);
       setSignals(s);
+      setAlerts(a);
       setSelected((cur) => cur ?? w[0]?.symbol ?? null);
       setUpdatedAt(new Date());
       setError(null);
@@ -50,6 +62,11 @@ export default function App() {
     }
   };
 
+  const startTour = () => {
+    setTab("dashboard");
+    setTourOpen(true);
+  };
+
   const item = watchlist.find((w) => w.symbol === selected) ?? null;
 
   return (
@@ -58,13 +75,12 @@ export default function App() {
         <div className="brand">
           Trader<span>z</span>
         </div>
-        <nav className="tabs">
-          <button className={tab === "dashboard" ? "active" : ""} onClick={() => setTab("dashboard")}>
-            Dashboard
-          </button>
-          <button className={tab === "performance" ? "active" : ""} onClick={() => setTab("performance")}>
-            Performance
-          </button>
+        <nav className="tabs" data-tour="tabs">
+          {TABS.map(([id, label]) => (
+            <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
         </nav>
         <div className="spacer" />
         {config?.data_mode === "demo" && <span className="badge demo">DEMO DATA</span>}
@@ -72,7 +88,10 @@ export default function App() {
           <span className={`dot ${connected ? "on" : ""}`} />
           <span>{updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : "Loading…"}</span>
         </div>
-        <button className="primary" onClick={runScan} disabled={scanning}>
+        <button onClick={startTour} title="Show the guided tour">
+          Tour
+        </button>
+        <button className="primary" onClick={runScan} disabled={scanning} data-tour="scan">
           {scanning ? "Scanning…" : "Scan now"}
         </button>
       </header>
@@ -85,6 +104,7 @@ export default function App() {
         <main className="grid">
           <aside className="col left">
             <Watchlist items={watchlist} selected={selected} onSelect={setSelected} />
+            <AlertFeed alerts={alerts} onSelect={setSelected} />
             <SignalFeed signals={signals} onSelect={setSelected} />
           </aside>
           <section className="col center">
@@ -99,9 +119,12 @@ export default function App() {
             />
           </aside>
         </main>
+      ) : tab === "performance" ? (
+        <Performance symbols={watchlist.map((w) => w.symbol)} />
       ) : (
-        <Performance />
+        <Guide onStartTour={startTour} />
       )}
+      <Tour open={tourOpen && tab === "dashboard" && watchlist.length > 0} onClose={() => setTourOpen(false)} />
       <footer>Automated research signals. Not investment advice.</footer>
     </div>
   );

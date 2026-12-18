@@ -1,0 +1,35 @@
+import numpy as np
+import pandas as pd
+
+from app.core.strategies import STRATEGIES, backtest, current_states
+
+
+def daily(closes):
+    idx = pd.date_range("2022-01-01", periods=len(closes), freq="D", tz="UTC")
+    c = pd.Series(closes, index=idx, dtype=float)
+    return pd.DataFrame({"open": c, "high": c * 1.01, "low": c * 0.99, "close": c, "volume": 1e6})
+
+
+def test_uptrend_is_long_for_trend_rules():
+    states = {s["id"]: s for s in current_states(daily(np.linspace(100, 200, 400)))}
+    assert states["trend_sma200"]["in_position"]
+    assert states["tsmom_12m"]["in_position"]
+    assert states["trend_sma200"]["exit_level"] < 200
+
+
+def test_trend_filter_sells_on_cross_below_sma200():
+    closes = list(np.linspace(100, 200, 400)) + [150.0]  # collapse through the 200-day SMA (~150.1)
+    s = {x["id"]: x for x in current_states(daily(closes))}["trend_sma200"]
+    assert s["action"] == "SELL" and not s["in_position"]
+
+
+def test_backtest_flat_strategy_has_no_trades_and_costs_nothing():
+    res = backtest(daily(np.linspace(200, 100, 400)), "trend_sma200")  # downtrend: never above SMA200
+    assert res["trades"] == 0 and res["return_pct"] == 0.0 and res["exposure_pct"] == 0.0
+
+
+def test_backtest_reports_every_strategy():
+    data = daily(100 + 10 * np.sin(np.arange(800) / 15) + np.arange(800) * 0.05)
+    for s in STRATEGIES:
+        r = backtest(data, s.id)
+        assert r["max_drawdown_pct"] <= 0 and 0 <= r["exposure_pct"] <= 100

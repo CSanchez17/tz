@@ -85,6 +85,7 @@ def _yfinance_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFram
 #   DEMO         daily uptrend below an older high, 1h pullback to EMA20 on low volume + high-volume trigger -> LONG
 #   CHOP         sideways around EMA200 -> no daily bias
 #   DEMOCOIN/USD crypto downtrend -> short bias, but crypto spot is LONG-only -> no trade
+#   BREAKOUT     sideways daily range, last day breaks the 55-day high -> Donchian strategy BUY alert
 # ---------------------------------------------------------------------------------------------------------
 
 
@@ -126,6 +127,14 @@ def _demo_path(symbol: str, timeframe: Timeframe, n: int, rng: np.random.Generat
         path[-1] = path[-2] + 0.9  # trigger candle
         volume[-1] = 3_000.0  # volume expansion
         return path, volume
+    if symbol == "BREAKOUT" and timeframe == "1d":
+        # range-bound, then the last closed day breaks out above the 55-day high -> Donchian BUY alert
+        path = 50 + np.sin(t / 4) * 1.5
+        path[-1] = path[-60:-1].max() + 3
+        volume[-1] = 2_500.0
+        return path, volume
+    if symbol == "BREAKOUT":
+        return 54 + np.sin(t / 6) * 0.4 + rng.normal(0, 0.05, n), volume
     if symbol == "DEMOCOIN/USD":
         return np.interp(t, [0, n - 1], [60_000, 40_000]) + np.sin(t / 5) * 300, volume
     return 100 + np.sin(t / 6) * 3 + rng.normal(0, 0.3, n), volume

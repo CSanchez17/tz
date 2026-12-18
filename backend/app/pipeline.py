@@ -14,8 +14,9 @@ from app.config import AssetClass, settings
 from app.core.indicators import add_features
 from app.core.outcome import simulate
 from app.core.playbook import EventContext, build_signal
+from app.core.strategies import BY_ID, current_states
 from app.core.risk_engine import evaluate
-from app.db.models import SignalRecord
+from app.db.models import SignalRecord, StrategyAlert
 from app.schemas.trade_signal import TradeSignal
 from app.services import news_provider, sec_collector
 from app.services.market_provider import get_bars
@@ -23,6 +24,45 @@ from app.services.market_provider import get_bars
 log = logging.getLogger(__name__)
 ACTIONABLE = {"LONG", "SHORT"}
 TRACKED = ACTIONABLE | {"VETOED"}  # vetoed signals are tracked too, to measure whether the veto helps
+
+
+def scan_strategies(db: Session, symbol: str, asset_class: AssetClass) -> list[StrategyAlert]:
+    """Store a BUY/SELL alert when a strategy changes state on the last closed daily bar. Returns the new alerts."""
+    daily = get_bars(symbol, asset_class, "1d", 600)
+    bar_ts = daily.index[-1].to_pydatetime()
+    close = float(daily["close"].iloc[-1])
+    new = []
+    for st in current_states(daily):
+        if st["action"] not in ("BUY", "SELL"):
+            continue
+        exists = db.scalar(
+            select(StrategyAlert).where(
+                StrategyAlert.strategy == st["id"], StrategyAlert.symbol == symbol, StrategyAlert.bar_ts == bar_ts
+            )
+        )
+        if exists:
+            continue
+        alert = StrategyAlert(
+            strategy=st["id"],
+            symbol=symbol,
+            asset_class=asset_class,
+            bar_ts=bar_ts,
+            action=st["action"],
+            price=close,
+            guidance=st["guidance"][:400],
+        )
+        db.add(alert)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            continue
+        new.append(alert)
+    return new
+
+
+def alert_text(a: StrategyAlert) -> str:
+    return f"{a.action} {a.symbol} · {BY_ID[a.strategy].name}\n{a.guidance}"
 
 
 def scan_symbol(db: Session, symbol: str, asset_class: AssetClass) -> tuple[SignalRecord, bool]:

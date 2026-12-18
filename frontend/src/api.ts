@@ -75,6 +75,55 @@ export interface WatchlistItem {
 
 export type Timeframe = "1h" | "1d";
 
+export type StrategyAction = "BUY" | "SELL" | "HOLD" | "WAIT";
+
+export interface StrategyState {
+  id: string;
+  name: string;
+  kind: string;
+  action: StrategyAction;
+  in_position: boolean;
+  guidance: string;
+  exit_level: number | null;
+  entry_level: number | null;
+  entry_ts: string | null;
+  entry_price: number | null;
+  rules: string;
+  evidence: string;
+  source: string;
+}
+
+export interface Strategies {
+  bar_ts: string;
+  close: number;
+  long_count: number;
+  strategies: StrategyState[];
+}
+
+export interface StrategyBacktest {
+  id: string;
+  name: string;
+  period: [string, string];
+  return_pct: number;
+  cagr_pct: number;
+  max_drawdown_pct: number;
+  trades: number;
+  win_rate: number | null;
+  exposure_pct: number;
+  buy_hold_return_pct: number;
+  buy_hold_max_drawdown_pct: number;
+}
+
+export interface Alert {
+  id: number;
+  strategy: string;
+  symbol: string;
+  bar_ts: string;
+  action: "BUY" | "SELL";
+  price: number;
+  guidance: string;
+}
+
 export interface Check {
   rule: string;
   ok: boolean;
@@ -131,6 +180,12 @@ export const api = {
     request<Candle[]>(`/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}`),
   checks: (symbol: string) =>
     request<{ bar_ts: string; checks: Check[] }>(`/api/checks?symbol=${encodeURIComponent(symbol)}`),
+  strategies: (symbol: string) => request<Strategies>(`/api/strategies?symbol=${encodeURIComponent(symbol)}`),
+  strategyBacktest: (symbol: string) =>
+    request<{ symbol: string; cost_bps_per_side: number; results: StrategyBacktest[] }>(
+      `/api/strategies/backtest?symbol=${encodeURIComponent(symbol)}`,
+    ),
+  alerts: () => request<Alert[]>("/api/alerts?limit=50"),
   scan: () => request<SignalRecord[]>("/api/scan", { method: "POST", body: "{}" }),
   paperOrder: (id: number) => request<{ order_id: string }>(`/api/signals/${id}/paper-order`, { method: "POST" }),
   performance: () => request<Performance>("/api/performance"),

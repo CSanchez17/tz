@@ -3,6 +3,7 @@ import { api, type SignalRecord } from "../api";
 import { money, price, time } from "../format";
 import PlaybookChecks from "./PlaybookChecks";
 import StatusBadge from "./StatusBadge";
+import TechnicalAnalysis from "./TechnicalAnalysis";
 
 interface Props {
   symbol: string | null;
@@ -21,12 +22,13 @@ export default function SignalPanel({ symbol, record, paperTrading, onOrdered }:
   const [orderMsg, setOrderMsg] = useState<string | null>(null);
   if (!record) {
     return (
-      <div className="card grow">
+      <div className="card scroll grow" data-tour="decision">
         <div className="card-title">
           <h2>Decision</h2>
         </div>
         <p className="empty">{symbol ?? "This symbol"} has not been scanned yet. Press "Scan now".</p>
         {symbol && <PlaybookChecks symbol={symbol} refreshKey={undefined} />}
+        {symbol && <TechnicalAnalysis symbol={symbol} refreshKey={undefined} />}
       </div>
     );
   }
@@ -44,7 +46,7 @@ export default function SignalPanel({ symbol, record, paperTrading, onOrdered }:
   };
 
   return (
-    <div className="card scroll grow" data-testid="signal-panel">
+    <div className="card scroll grow" data-testid="signal-panel" data-tour="decision">
       <div className="card-title">
         <h2>Decision</h2>
         <StatusBadge status={record.status} />
@@ -126,6 +128,7 @@ export default function SignalPanel({ symbol, record, paperTrading, onOrdered }:
       )}
 
       <PlaybookChecks symbol={record.symbol} refreshKey={record.id} />
+      <TechnicalAnalysis symbol={record.symbol} refreshKey={record.id} />
 
       {triage && (
         <section className="section" aria-label="News triage">
