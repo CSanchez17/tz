@@ -56,7 +56,7 @@ footer { height: var(--footer); display: flex; align-items: center; padding: 0 1
 .row:hover { background: var(--panel-2); }
 .row.selected { background: var(--panel-2); border-color: #2b3a55; }
 .row .symbol { font-weight: 650; }
-.row .sub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .sub { grid-column: 1; grid-row: 2; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .empty { color: var(--muted); font-size: 13px; padding: 8px 2px; }
 
 /* Badges */
@@ -124,3 +124,18 @@ summary { cursor: pointer; }
   .levels, .kpis, .tiles { grid-template-columns: 1fr 1fr; }
   .live span:last-child { display: none; }
 }
+
+.title-group { display: flex; align-items: center; gap: 10px; }
+.tabs.small { padding: 2px; border-radius: 7px; }
+.tabs.small button { padding: 2px 9px; font-size: 12px; }
+.row .quote { grid-column: 2; grid-row: 2; font-size: 12px; text-align: right; white-space: nowrap; }
+.up { color: var(--green); }
+.down { color: var(--red); }
+.checks { list-style: none; padding: 0; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.checks li { display: flex; gap: 10px; align-items: flex-start; background: var(--panel-2); border-radius: 8px; padding: 7px 10px; }
+.checks li strong { display: block; font-size: 13px; font-weight: 600; }
+.checks li small { color: var(--muted); font-size: 12px; }
+.checks .mark { font-weight: 700; width: 14px; }
+.checks li.ok .mark { color: var(--green); }
+.checks li.fail .mark { color: var(--red); }
+.small { font-size: 12px; }

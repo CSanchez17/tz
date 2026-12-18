@@ -68,6 +68,36 @@ def event_block(asset_class: AssetClass, now: datetime, events: EventContext) ->
     return None
 
 
+def checklist(asset_class: AssetClass, daily: pd.DataFrame, intraday: pd.DataFrame, events: EventContext) -> list[dict]:
+    """Status of each playbook gate on the latest closed bars, for display. build_signal stays the decision."""
+    d, t = daily.iloc[-1], intraday.iloc[-1]
+    highs, lows = daily["high"].rolling(10).max(), daily["low"].rolling(10).min()
+    hh, hl = highs.iloc[-1] > highs.iloc[-11], lows.iloc[-1] > lows.iloc[-11]
+    lh, ll = highs.iloc[-1] < highs.iloc[-11], lows.iloc[-1] < lows.iloc[-11]
+    bias = daily_bias(daily)
+    above = d["close"] > d["ema200"]
+    ext = abs(t["close"] - t["ema20"]) / t["atr14"]
+    pull_max = float(intraday["rvol"].iloc[-settings.pullback_bars - 1 : -1].max())
+    blocked = event_block(asset_class, intraday.index[-1].to_pydatetime(), events)
+    structure = "HH/HL" if hh and hl else "LH/LL" if lh and ll else "mixed"
+
+    trend = f"close {d['close']:.2f} {'above' if above else 'below'} EMA200 {d['ema200']:.2f}, 10-day structure {structure}"
+    items = [("Daily trend", bias != "NONE", trend)]
+    if asset_class == "CRYPTO":
+        items.append(("Long-only (crypto spot)", bias != "SHORT", f"daily bias {bias}"))
+    items += [
+        ("No earnings/macro event", blocked is None, blocked or "none ahead"),
+        ("Not extended from EMA20", ext <= settings.max_extension_atr, f"{ext:.1f} ATR (max {settings.max_extension_atr})"),
+        ("Trigger volume", t["rvol"] >= settings.trigger_rvol, f"RVOL {t['rvol']:.2f} (min {settings.trigger_rvol})"),
+        (
+            "Pullback volume contracting",
+            pull_max < settings.pullback_rvol,
+            f"max RVOL {pull_max:.2f} in last {settings.pullback_bars} bars (below {settings.pullback_rvol})",
+        ),
+    ]
+    return [{"rule": r, "ok": bool(ok), "detail": detail} for r, ok, detail in items]
+
+
 def build_signal(
     symbol: str,
     asset_class: AssetClass,

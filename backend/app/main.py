@@ -14,10 +14,13 @@ from app import scanner
 from app.agents.forensic_auditor import spent_this_month
 from app.config import settings
 from app.core.outcome import metrics
+from app.core.playbook import EventContext, checklist
 from app.db.models import SignalRecord
 from app.db.session import get_db, init_db
 from app.realtime import broadcaster
-from app.services import broker
+from app.core.indicators import add_features
+from app.services import broker, news_provider
+from app.services.quotes import quotes
 from app.services.market_provider import get_bars
 
 logging.basicConfig(level=logging.INFO)
@@ -34,6 +37,15 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Traderz", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def no_cache_html(request, call_next):
+    """index.html must be revalidated so a redeploy is picked up on a normal reload; hashed assets stay cacheable."""
+    response = await call_next(request)
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 class ScanRequest(BaseModel):
@@ -68,9 +80,11 @@ def public_config() -> dict:
 @app.get("/api/watchlist")
 def watchlist(db: Session = Depends(get_db)) -> list[dict]:
     out = []
-    for symbol, asset_class in settings.watchlist().items():
+    wl = settings.watchlist()
+    prices = quotes(wl)
+    for symbol, asset_class in wl.items():
         last = db.scalar(select(SignalRecord).where(SignalRecord.symbol == symbol).order_by(desc(SignalRecord.bar_ts)).limit(1))
-        out.append({"symbol": symbol, "asset_class": asset_class, "last": last.to_dict() if last else None})
+        out.append({"symbol": symbol, "asset_class": asset_class, "quote": prices[symbol], "last": last.to_dict() if last else None})
     return out
 
 
@@ -98,11 +112,38 @@ def get_signal(signal_id: int, db: Session = Depends(get_db)) -> dict:
 def candles(symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000)) -> list[dict]:
     if timeframe not in ("1h", "1d"):
         raise HTTPException(400, "timeframe must be 1h or 1d")
-    df = get_bars(_known(symbol), settings.watchlist()[symbol], timeframe, limit)  # type: ignore[arg-type]
+    # Extra history so the EMAs are warmed up on the first returned bar.
+    df = add_features(get_bars(_known(symbol), settings.watchlist()[symbol], timeframe, limit + 200)).tail(limit)  # type: ignore[arg-type]
+
+    def num(x: float) -> float | None:
+        return None if x != x else round(float(x), 6)  # NaN -> None
+
     return [
-        {"time": int(ts.timestamp()), "open": r.open, "high": r.high, "low": r.low, "close": r.close, "volume": r.volume}
+        {
+            "time": int(ts.timestamp()),
+            "open": r.open,
+            "high": r.high,
+            "low": r.low,
+            "close": r.close,
+            "volume": r.volume,
+            "ema20": num(r.ema20),
+            "ema200": num(r.ema200),
+        }
         for ts, r in df.iterrows()
     ]
+
+
+@app.get("/api/checks")
+def checks(symbol: str) -> dict:
+    """Playbook gates on the latest closed bars: shows what is missing before a setup can trigger."""
+    asset_class = settings.watchlist()[_known(symbol)]
+    daily = add_features(get_bars(symbol, asset_class, "1d", 300))
+    intraday = add_features(get_bars(symbol, asset_class, "1h", 300))
+    events = EventContext(
+        earnings_dates=news_provider.earnings_dates(symbol) if asset_class == "STOCK" else [],
+        macro_events=news_provider.macro_events(),
+    )
+    return {"bar_ts": intraday.index[-1].isoformat(), "checks": checklist(asset_class, daily, intraday, events)}
 
 
 @app.post("/api/scan")

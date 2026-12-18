@@ -50,6 +50,25 @@ test.describe("api", () => {
     expect(last.time + 3600).toBeLessThanOrEqual(Date.now() / 1000);
   });
 
+  test("candles carry warmed-up EMAs for the chart overlay", async ({ request }) => {
+    const candles = await (await request.get("/api/candles?symbol=DEMO&timeframe=1d")).json();
+    expect(candles.length).toBeGreaterThan(0);
+    expect(candles.every((c: { ema20: number | null; ema200: number | null }) => c.ema20 !== null && c.ema200 !== null)).toBe(true);
+  });
+
+  test("playbook checks list each gate with its value", async ({ request }) => {
+    const res = await (await request.get("/api/checks?symbol=DEMOCOIN/USD")).json();
+    const rules = res.checks.map((c: { rule: string }) => c.rule);
+    expect(rules).toContain("Daily trend");
+    expect(res.checks.find((c: { rule: string }) => c.rule === "Long-only (crypto spot)").ok).toBe(false);
+    expect((await request.get("/api/checks?symbol=NOPE")).status()).toBe(404);
+  });
+
+  test("index.html is revalidated so redeploys show up without a hard refresh", async ({ request }) => {
+    const res = await request.get("/");
+    expect(res.headers()["cache-control"]).toBe("no-cache");
+  });
+
   test("paper order fails cleanly without broker keys", async ({ request }) => {
     const [long] = await (await request.get("/api/signals", { params: { status: "LONG" } })).json();
     const res = await request.post(`/api/signals/${long.id}/paper-order`);

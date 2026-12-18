@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, type SignalRecord } from "../api";
 import { money, price, time } from "../format";
+import PlaybookChecks from "./PlaybookChecks";
 import StatusBadge from "./StatusBadge";
 
 interface Props {
@@ -25,6 +26,7 @@ export default function SignalPanel({ symbol, record, paperTrading, onOrdered }:
           <h2>Decision</h2>
         </div>
         <p className="empty">{symbol ?? "This symbol"} has not been scanned yet. Press "Scan now".</p>
+        {symbol && <PlaybookChecks symbol={symbol} refreshKey={undefined} />}
       </div>
     );
   }
@@ -122,6 +124,8 @@ export default function SignalPanel({ symbol, record, paperTrading, onOrdered }:
           </section>
         </>
       )}
+
+      <PlaybookChecks symbol={record.symbol} refreshKey={record.id} />
 
       {triage && (
         <section className="section" aria-label="News triage">

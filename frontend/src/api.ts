@@ -59,10 +59,26 @@ export interface SignalRecord {
   broker_order_id: string | null;
 }
 
+export interface Quote {
+  last: number;
+  prev_close: number;
+  change_pct: number;
+  as_of: string;
+}
+
 export interface WatchlistItem {
   symbol: string;
   asset_class: string;
+  quote: Quote | null;
   last: SignalRecord | null;
+}
+
+export type Timeframe = "1h" | "1d";
+
+export interface Check {
+  rule: string;
+  ok: boolean;
+  detail: string;
 }
 
 export interface Candle {
@@ -72,6 +88,8 @@ export interface Candle {
   low: number;
   close: number;
   volume: number;
+  ema20: number | null;
+  ema200: number | null;
 }
 
 export interface Metrics {
@@ -109,7 +127,10 @@ export const api = {
   config: () => request<PublicConfig>("/api/config"),
   watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
   signals: () => request<SignalRecord[]>("/api/signals?status=LONG&status=SHORT&status=VETOED&limit=50"),
-  candles: (symbol: string) => request<Candle[]>(`/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=1h`),
+  candles: (symbol: string, timeframe: Timeframe) =>
+    request<Candle[]>(`/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}`),
+  checks: (symbol: string) =>
+    request<{ bar_ts: string; checks: Check[] }>(`/api/checks?symbol=${encodeURIComponent(symbol)}`),
   scan: () => request<SignalRecord[]>("/api/scan", { method: "POST", body: "{}" }),
   paperOrder: (id: number) => request<{ order_id: string }>(`/api/signals/${id}/paper-order`, { method: "POST" }),
   performance: () => request<Performance>("/api/performance"),

@@ -3,8 +3,8 @@ import type { Status } from "../api";
 const LABELS: Record<Status | "WAITING", string> = {
   LONG: "LONG SIGNAL",
   SHORT: "SHORT SIGNAL",
-  NO_TRADE: "WAITING",
-  WAITING: "WAITING",
+  NO_TRADE: "NO TRADE",
+  WAITING: "NOT SCANNED",
   BLOCKED: "BLOCKED: EVENT",
   VETOED: "VETOED: NARRATIVE",
   REJECTED: "REJECTED: RISK",

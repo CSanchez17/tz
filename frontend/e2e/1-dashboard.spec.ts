@@ -6,7 +6,7 @@ test.describe("dashboard", () => {
     await expect(page.getByText("DEMO DATA")).toBeVisible();
     await expect(page.locator(".dot.on")).toBeVisible(); // websocket connected
     const demo = page.getByTestId("watch-DEMO");
-    await expect(demo).toContainText("WAITING");
+    await expect(demo).toContainText("NOT SCANNED");
 
     // Scan through the API, not the UI: only the websocket can update the page.
     await request.post("/api/scan", { data: {} });
@@ -27,7 +27,7 @@ test.describe("dashboard", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Scan now" }).click();
     await expect(page.getByRole("button", { name: "Scan now" })).toBeEnabled();
-    await expect(page.getByTestId("watch-CHOP")).toContainText("WAITING");
+    await expect(page.getByTestId("watch-CHOP")).toContainText("NO TRADE");
   });
 
   test("renders the trade ticket and chart levels for a LONG signal", async ({ page }) => {
@@ -49,18 +49,38 @@ test.describe("dashboard", () => {
     await expect(chart.locator("canvas").first()).toBeVisible();
     await expect(chart).not.toHaveAttribute("data-candles", "0");
     const legend = page.getByRole("list", { name: "Chart levels" });
-    for (const level of ["Entry high", "Entry low", "Stop loss", "TP1", "TP2"]) {
+    for (const level of ["EMA 20", "EMA 200", "Entry high", "Entry low", "Stop loss", "TP1", "TP2"]) {
       await expect(legend).toContainText(level);
     }
+    await expect(panel.getByRole("region", { name: "Playbook checks" })).toContainText(/\((\d+)\/\1 passed\)/);
+  });
+
+  test("shows last price and day change in the watchlist", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("quote-DEMO")).toHaveText(/^[\d.,]+ [+-]\d+\.\d{2}%$/);
+  });
+
+  test("switches the chart between hourly and daily bars", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-DEMO").click();
+    const chart = page.getByTestId("chart");
+    const timeframe = page.getByRole("group", { name: "Timeframe" });
+    await expect(timeframe.getByRole("button", { name: "1h" })).toHaveAttribute("aria-pressed", "true");
+    await expect(chart).not.toHaveAttribute("data-candles", "0");
+    await timeframe.getByRole("button", { name: "1d" }).click();
+    await expect(timeframe.getByRole("button", { name: "1d" })).toHaveAttribute("aria-pressed", "true");
+    await expect(chart).not.toHaveAttribute("data-candles", "0");
   });
 
   test("explains why crypto short bias produces no trade", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("watch-DEMOCOIN/USD").click();
     const panel = page.getByTestId("signal-panel");
-    await expect(panel).toContainText("WAITING");
+    await expect(panel).toContainText("NO TRADE");
     await expect(panel.getByRole("list", { name: "Reasons" })).toContainText("crypto spot is LONG-only");
-    await expect(page.getByRole("list", { name: "Chart levels" })).toHaveCount(0);
+    const checks = panel.getByRole("region", { name: "Playbook checks" });
+    await expect(checks.locator("li.fail").filter({ hasText: "Long-only (crypto spot)" })).toHaveCount(1);
+    await expect(page.getByRole("list", { name: "Chart levels" })).not.toContainText("Stop loss");
   });
 
   test("disables paper trading without broker keys", async ({ page }) => {

@@ -1,4 +1,5 @@
 import type { WatchlistItem } from "../api";
+import { price } from "../format";
 import StatusBadge from "./StatusBadge";
 
 interface Props {
@@ -35,6 +36,15 @@ export default function Watchlist({ items, selected, onSelect }: Props) {
                 <span className="symbol">{w.symbol}</span> <span className="chip">{w.asset_class}</span>
               </span>
               <StatusBadge status={w.last?.status ?? null} />
+              {w.quote && (
+                <span className="quote num" data-testid={`quote-${w.symbol}`}>
+                  {price(w.quote.last)}{" "}
+                  <span className={w.quote.change_pct >= 0 ? "up" : "down"}>
+                    {w.quote.change_pct >= 0 ? "+" : ""}
+                    {w.quote.change_pct.toFixed(2)}%
+                  </span>
+                </span>
+              )}
               <span className="sub">{subline(w)}</span>
             </button>
           </li>

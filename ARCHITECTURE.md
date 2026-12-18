@@ -136,10 +136,12 @@ See `backend/app/schemas/`. Changes vs v2.0:
 
 ## 7. Dashboard (Phase 4)
 
-Unchanged in spirit from v2.0: left watchlist with status badges (`WAITING`, `LONG`, `SHORT`, `VETOED: NARRATIVE`,
-`BLOCKED: EVENT`), centre chart with entry band / SL / TP1 / TP2 price lines, right panel with ticket, risk numbers,
-narrative audit and 3 failure reasons. Add a **performance tab** (win rate, profit factor, expectancy in R, max drawdown,
-veto hit rate) because that is what proves the system works.
+Left watchlist with last price, day change and status badges (`NO TRADE`, `LONG`, `SHORT`, `VETOED: NARRATIVE`,
+`BLOCKED: EVENT`). Centre chart (1h/1d) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines. Right
+panel with ticket, risk numbers, 3 failure reasons, **playbook checks** (each gate pass/fail with its value, from
+`/api/checks`, so a NO_TRADE explains what is missing) and the narrative audit. A **performance tab** (win rate, profit
+factor, expectancy in R, max drawdown, veto hit rate) because that is what proves the system works. Times follow the
+viewer's time zone.
 
 ---
 

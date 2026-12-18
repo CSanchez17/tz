@@ -3,6 +3,7 @@ import {
   ColorType,
   createChart,
   HistogramSeries,
+  LineSeries,
   LineStyle,
   type AutoscaleInfo,
   type IChartApi,
@@ -11,13 +12,18 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
-import { api, type SignalRecord } from "../api";
+import { api, type SignalRecord, type Timeframe } from "../api";
 import { price, toLocalChartTime } from "../format";
 
 interface Props {
   symbol: string;
   record: SignalRecord | null;
 }
+
+const EMAS = [
+  { key: "ema20", name: "EMA 20", color: "#f59e0b" },
+  { key: "ema200", name: "EMA 200", color: "#a78bfa" },
+] as const;
 
 interface Level {
   name: string;
@@ -42,6 +48,8 @@ export default function TradingChart({ symbol, record }: Props) {
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const emaSeries = useRef<ISeriesApi<"Line">[]>([]);
+  const [timeframe, setTimeframe] = useState<Timeframe>("1h");
   const lines = useRef<IPriceLine[]>([]);
   const [loaded, setLoaded] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +78,15 @@ export default function TradingChart({ symbol, record }: Props) {
       lastValueVisible: false,
       priceLineVisible: false,
     });
+    emaSeries.current = EMAS.map((e) =>
+      c.addSeries(LineSeries, {
+        color: e.color,
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      }),
+    );
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     chart.current = c;
     return () => c.remove();
@@ -79,12 +96,17 @@ export default function TradingChart({ symbol, record }: Props) {
     let cancelled = false;
     setLoaded(0);
     api
-      .candles(symbol)
+      .candles(symbol, timeframe)
       .then((data) => {
         if (cancelled || !candles.current || !volume.current) return;
         const local = (t: number) => toLocalChartTime(t) as UTCTimestamp;
         candles.current.setData(data.map((d) => ({ ...d, time: local(d.time) })));
         volume.current.setData(data.map((d) => ({ time: local(d.time), value: d.volume })));
+        EMAS.forEach((e, i) =>
+          emaSeries.current[i]?.setData(
+            data.flatMap((d) => (d[e.key] == null ? [] : [{ time: local(d.time), value: d[e.key] as number }])),
+          ),
+        );
         // Show the most recent ~120 bars; older ones stay reachable by scrolling.
         chart.current?.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.length - 120), to: data.length + 8 });
         setLoaded(data.length);
@@ -94,7 +116,7 @@ export default function TradingChart({ symbol, record }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [symbol, record?.id]);
+  }, [symbol, record?.id, timeframe]);
 
   const levels = levelsOf(record);
   useEffect(() => {
@@ -132,23 +154,39 @@ export default function TradingChart({ symbol, record }: Props) {
   return (
     <div className="card chart-card grow">
       <div className="card-title">
-        <h2>
-          {symbol} <span className="chip">1h</span>
-        </h2>
+        <div className="title-group">
+          <h2>{symbol}</h2>
+          <div className="tabs small" role="group" aria-label="Timeframe">
+            {(["1h", "1d"] as const).map((tf) => (
+              <button
+                key={tf}
+                className={tf === timeframe ? "active" : ""}
+                aria-pressed={tf === timeframe}
+                onClick={() => setTimeframe(tf)}
+              >
+                {tf}
+              </button>
+            ))}
+          </div>
+        </div>
         {last && <span className="muted num">{last.action} setup · R:R {record?.risk?.reward_risk ?? "–"}</span>}
       </div>
       {error && <p className="error">{error}</p>}
       <div ref={container} className="chart" data-testid="chart" data-candles={loaded} />
-      {levels.length > 0 && (
-        <ul className="legend num" aria-label="Chart levels">
-          {levels.map((l) => (
-            <li key={l.name}>
-              <i style={{ background: l.color }} />
-              {l.name}: <strong>{price(l.price)}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="legend num" aria-label="Chart levels">
+        {EMAS.map((e) => (
+          <li key={e.key}>
+            <i style={{ background: e.color }} />
+            {e.name}
+          </li>
+        ))}
+        {levels.map((l) => (
+          <li key={l.name}>
+            <i style={{ background: l.color }} />
+            {l.name}: <strong>{price(l.price)}</strong>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
