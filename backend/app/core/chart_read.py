@@ -19,12 +19,14 @@ from app.core.indicators import atr, rsi
 BARS = 250
 LOOKBACK = 60
 DISTANCE = 5  # bars between swing points; a swing is confirmed DISTANCE bars after it
+SHORT_DISTANCE = 3  # for a short history (new listing), so its few turning points still count
+MIN_BARS = 15
 MAX_LEVELS = 3
 
 
-def _swings(df: pd.DataFrame, a: float) -> tuple[np.ndarray, np.ndarray]:
-    highs, _ = find_peaks(df["high"].to_numpy(), distance=DISTANCE, prominence=a)
-    lows, _ = find_peaks(-df["low"].to_numpy(), distance=DISTANCE, prominence=a)
+def _swings(df: pd.DataFrame, a: float, d: int = DISTANCE) -> tuple[np.ndarray, np.ndarray]:
+    highs, _ = find_peaks(df["high"].to_numpy(), distance=d, prominence=a)
+    lows, _ = find_peaks(-df["low"].to_numpy(), distance=d, prominence=a)
     return highs, lows
 
 
@@ -42,8 +44,10 @@ def _cluster(prices: list[tuple[float, pd.Timestamp]], tol: float) -> list[dict]
     return [{"price": c["_sum"] / c["touches"], "touches": c["touches"], "last_touch": c["last"]} for c in out]
 
 
-def _levels(df: pd.DataFrame, highs: np.ndarray, lows: np.ndarray, a: float) -> list[dict]:
+def _levels(df: pd.DataFrame, highs: np.ndarray, lows: np.ndarray, a: float, first_day: bool = False) -> list[dict]:
     pts = [(float(df["high"].iloc[i]), df.index[i]) for i in highs] + [(float(df["low"].iloc[i]), df.index[i]) for i in lows]
+    if first_day:
+        pts += [(float(df["high"].iloc[0]), df.index[0]), (float(df["low"].iloc[0]), df.index[0])]
     return _cluster(pts, 0.5 * a)
 
 
@@ -59,23 +63,23 @@ def _structure(df: pd.DataFrame, highs: np.ndarray, lows: np.ndarray) -> str:
     return "range"
 
 
-def _events(df: pd.DataFrame, a_series: pd.Series) -> list[dict]:
+def _events(df: pd.DataFrame, a_series: pd.Series, d: int = DISTANCE) -> list[dict]:
     out: list[dict] = []
     last_seen: dict[tuple[str, float], int] = {}  # (side, level) -> bar of the last event on that level
-    start = max(DISTANCE * 4, len(df) - LOOKBACK)
+    start = max(d * 4, len(df) - LOOKBACK)
     for i in range(start, len(df)):
-        known = df.iloc[: i - DISTANCE]  # swing points confirmed before bar i
+        known = df.iloc[: i - d]  # swing points confirmed before bar i
         a = float(a_series.iloc[i - 1])
-        highs, lows = _swings(known, a)
+        highs, lows = _swings(known, a, d)
         if len(highs) == 0 and len(lows) == 0:
             continue
         bar, prev = df.iloc[i], df.iloc[i - 1]
         res = float(known["high"].iloc[highs[-1]]) if len(highs) else None  # last swing high
         sup = float(known["low"].iloc[lows[-1]]) if len(lows) else None  # last swing low
         t = df.index[i]
-        if res is not None and i - last_seen.get(("high", res), -99) <= DISTANCE:
+        if res is not None and i - last_seen.get(("high", res), -99) <= d:
             res = None  # same level tested again within a few days: one event, not one per day
-        if sup is not None and i - last_seen.get(("low", sup), -99) <= DISTANCE:
+        if sup is not None and i - last_seen.get(("low", sup), -99) <= d:
             sup = None
         n = len(out)
         if res is not None and prev["close"] <= res:
@@ -118,17 +122,21 @@ def _divergences(df: pd.DataFrame, r: pd.Series, highs: np.ndarray, lows: np.nda
 
 def read(daily: pd.DataFrame) -> dict | None:
     df = daily.tail(BARS)
-    if len(df) < 80:
+    if len(df) < MIN_BARS:
         return None
-    a_series = atr(df, 20)
+    d = DISTANCE if len(df) >= 80 else SHORT_DISTANCE
+    a_series = atr(df, min(20, len(df) // 2))
     a = float(a_series.iloc[-1])
     close = float(df["close"].iloc[-1])
-    highs, lows = _swings(df, a)
-    levels = _levels(df, highs, lows, a)
+    short = len(df) < 80
+    # A new listing has few turning points: count smaller swings (0.5 ATR) and its first day's high and low,
+    # the levels IPO traders watch.
+    highs, lows = _swings(df, 0.5 * a if short else a, d)
+    levels = _levels(df, highs, lows, a, first_day=short and len(daily) == len(df))
     resist = sorted([l for l in levels if l["price"] > close], key=lambda l: l["price"])[:MAX_LEVELS]
     support = sorted([l for l in levels if l["price"] < close], key=lambda l: -l["price"])[:MAX_LEVELS]
     r = rsi(df["close"], 14)
-    events = _events(df, a_series) + _divergences(df, r, highs, lows)
+    events = _events(df, a_series, d) + _divergences(df, r, highs, lows)
     events.sort(key=lambda e: e["time"])
 
     def lvl(l: dict) -> dict:
@@ -141,6 +149,8 @@ def read(daily: pd.DataFrame) -> dict | None:
         rng = {"low": round(lo, 6), "high": round(hi, 6), "position_pct": round((close - lo) / (hi - lo) * 100, 1)}
     return {
         "bar_ts": df.index[-1].isoformat(),
+        "sessions": len(df),
+        "short_history": short,
         "close": close,
         "atr": round(a, 6),
         "rsi14": round(float(r.iloc[-1]), 1),

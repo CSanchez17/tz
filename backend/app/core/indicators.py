@@ -6,7 +6,8 @@ from scipy.signal import find_peaks
 
 
 def ema(s: pd.Series, n: int) -> pd.Series:
-    return s.ewm(span=n, adjust=False).mean()
+    """EMA, left empty until n values exist: an EMA 200 on 21 bars of a new listing would mean nothing."""
+    return s.ewm(span=n, adjust=False).mean().where(s.notna().cumsum() >= n)
 
 
 def rsi(close: pd.Series, n: int = 14) -> pd.Series:

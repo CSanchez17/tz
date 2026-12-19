@@ -46,16 +46,19 @@ def _level(l: dict) -> str:
 
 def commentary(symbol: str, r: dict) -> list[str]:
     out = [f"{symbol} cierra en {_p(r['close'])}. {STRUCTURE[r['structure']]}"]
+    if r.get("short_history"):
+        out.append(f"Historial corto ({r['sessions']} sesiones, p. ej. una salida a bolsa reciente): los niveles "
+                   f"incluyen el máximo y el mínimo del primer día y valen menos que en un valor con años de datos.")
 
     res, sup = r["resistances"], r["supports"]
     if res:
         out.append("Resistencias encima: " + "; ".join(_level(l) for l in res) + ".")
     else:
-        out.append("No hay resistencias encima en las últimas 250 sesiones: el precio está en máximos.")
+        out.append(f"No hay resistencias encima en las últimas {r.get('sessions', 250)} sesiones: el precio está en máximos.")
     if sup:
         out.append("Soportes debajo: " + "; ".join(_level(l) for l in sup) + ".")
     else:
-        out.append("No hay soportes debajo en las últimas 250 sesiones: el precio está en mínimos.")
+        out.append(f"No hay soportes debajo en las últimas {r.get('sessions', 250)} sesiones: el precio está en mínimos.")
     if r["range"]:
         pos = r["range"]["position_pct"]
         where = "en la parte alta" if pos >= 66 else "en la parte baja" if pos <= 33 else "en mitad"

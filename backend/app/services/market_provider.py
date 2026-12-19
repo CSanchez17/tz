@@ -125,6 +125,8 @@ def _yfinance_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFram
 #   CHOP         sideways around EMA200 -> no daily bias
 #   DEMOCOIN/USD crypto downtrend -> short bias, but crypto spot is LONG-only -> no trade
 #   BREAKOUT     sideways daily range, last day breaks the 55-day high -> Donchian strategy BUY alert
+#   NEWIPO       not in the demo watchlist (tests add it): listed 21 sessions ago, sell-off after the first day,
+#                then a run-up to a new high -> new-listing reading instead of the daily rules
 # ---------------------------------------------------------------------------------------------------------
 
 
@@ -147,7 +149,15 @@ def demo_bars(symbol: str, timeframe: Timeframe, limit: int = 300, now: datetime
          "close": close, "volume": volume},
         index=index,
     )
+    if symbol == "NEWIPO":  # a recent listing: only the last 21 days (or their hours) exist
+        df = df[df.index > index[-1] - pd.Timedelta(days=NEWIPO_SESSIONS)]
     return df.tail(limit)
+
+
+NEWIPO_SESSIONS = 21
+# closes shaped like a real 2026 listing: first-day drop, a low in week two, then a steady run to a new high
+_NEWIPO = [97.2, 88.9, 87.6, 81.9, 82.8, 91.9, 106.5, 110.8, 111.8, 121.0, 126.0, 115.7, 116.8, 118.5, 116.2,
+           121.6, 123.2, 129.2, 131.4, 137.5, 155.1]
 
 
 def _demo_path(symbol: str, timeframe: Timeframe, n: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
@@ -174,6 +184,13 @@ def _demo_path(symbol: str, timeframe: Timeframe, n: int, rng: np.random.Generat
         return path, volume
     if symbol == "BREAKOUT":
         return 54 + np.sin(t / 6) * 0.4 + rng.normal(0, 0.05, n), volume
+    if symbol == "NEWIPO" and timeframe == "1d":
+        path = np.full(n, _NEWIPO[0])
+        path[-NEWIPO_SESSIONS:] = _NEWIPO
+        volume[-NEWIPO_SESSIONS:] *= 3
+        return path, volume
+    if symbol == "NEWIPO":
+        return np.interp(t, [0, n - 1], [130, 155]) + np.sin(t / 4) * 1.5, volume
     if symbol == "^VIX":
         return 17 + np.sin(t / 9) * 3 + rng.normal(0, 0.3, n), volume
     if symbol == "DEMOCOIN/USD":

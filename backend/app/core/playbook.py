@@ -31,8 +31,8 @@ def daily_bias(daily: pd.DataFrame, allow_short: bool = True) -> Bias:
     """1D close vs EMA200 plus rising/falling 10-day highs and lows (HH/HL or LH/LL)."""
     highs = daily["high"].rolling(10).max().dropna()
     lows = daily["low"].rolling(10).min().dropna()
-    if len(highs) < 20 or "ema200" not in daily:
-        return "NONE"
+    if len(highs) < 20 or "ema200" not in daily or pd.isna(daily["ema200"].iloc[-1]):
+        return "NONE"  # e.g. a new listing: the EMA 200 needs 200 daily bars
     last = daily.iloc[-1]
     hh, hl = highs.iloc[-1] > highs.iloc[-11], lows.iloc[-1] > lows.iloc[-11]
     lh, ll = highs.iloc[-1] < highs.iloc[-11], lows.iloc[-1] < lows.iloc[-11]
@@ -72,8 +72,11 @@ def checklist(asset_class: AssetClass, daily: pd.DataFrame, intraday: pd.DataFra
     """Status of each playbook gate on the latest closed bars, for display. build_signal stays the decision."""
     d, t = daily.iloc[-1], intraday.iloc[-1]
     highs, lows = daily["high"].rolling(10).max(), daily["low"].rolling(10).min()
-    hh, hl = highs.iloc[-1] > highs.iloc[-11], lows.iloc[-1] > lows.iloc[-11]
-    lh, ll = highs.iloc[-1] < highs.iloc[-11], lows.iloc[-1] < lows.iloc[-11]
+    if len(daily) >= 20:
+        hh, hl = highs.iloc[-1] > highs.iloc[-11], lows.iloc[-1] > lows.iloc[-11]
+        lh, ll = highs.iloc[-1] < highs.iloc[-11], lows.iloc[-1] < lows.iloc[-11]
+    else:  # fewer than two 10-day windows: no structure yet
+        hh = hl = lh = ll = False
     bias = daily_bias(daily)
     above = d["close"] > d["ema200"]
     ext = abs(t["close"] - t["ema20"]) / t["atr14"]
@@ -82,7 +85,12 @@ def checklist(asset_class: AssetClass, daily: pd.DataFrame, intraday: pd.DataFra
     structure = "HH/HL" if hh and hl else "LH/LL" if lh and ll else "mixed"
 
     label = {"LONG": "bullish", "SHORT": "bearish"}.get(bias, "no clear")
-    trend = f"{label} bias: close {d['close']:.2f} {'above' if above else 'below'} EMA200 {d['ema200']:.2f}, 10-day structure {structure}"
+    if pd.isna(d["ema200"]):
+        trend = (f"not enough history: {len(daily)} daily bars, the EMA200 needs 200 (see the new-listing reading "
+                 f"under the chart)")
+    else:
+        trend = (f"{label} bias: close {d['close']:.2f} {'above' if above else 'below'} EMA200 {d['ema200']:.2f}, "
+                 f"10-day structure {structure}")
     items = [("Daily trend", bias != "NONE", trend)]
     if asset_class == "CRYPTO":
         items.append(("Long-only (crypto spot)", bias != "SHORT", f"daily bias {bias}"))

@@ -79,7 +79,7 @@ export default function Guide({ onStartTour }: Props) {
           <dd>
             Below the chart: four classic strategies with what to do now for the selected symbol: BUY (just turned on),
             SELL (just turned off), HOLD (stay in) or WAIT (stay out), with the exact price that would change the state.
-            N/A means the symbol does not have enough history yet (for example a recent IPO).
+            A rule shows WAIT with "not enough history" until the symbol has the bars it needs.
           </dd>
           <dt>What to do now</dt>
           <dd>
@@ -112,6 +112,16 @@ export default function Guide({ onStartTour }: Props) {
             52-week low). Add on a daily close above the 55-day high. The idea is wrong on a weekly close below the 52-week
             low minus 2 ATR. The size line says how much of your capital fits in the position if you risk 1% of it, and for
             USD assets bought in EUR how the exchange rate adds risk. All levels are recalculated from prices every day.
+          </dd>
+          <dt>New listings (recent IPOs)</dt>
+          <dd>
+            The daily rules need 56 to 253 sessions. Before that, a stock such as ANT or SPCX gets a new-listing reading:
+            the first day's range, the range since the listing, the 10 and 20-day averages once they exist, and whether
+            the close is at a new high since listing, stretched (more than 2 ATR above the 20-day average) or below the
+            first day's low. The buy plan uses two halves (on a close above the high since listing, and at the 20-day
+            average or the first day's high) with a stop below the low since listing. The card lists the date each rule
+            gets enough history. Averages longer than the history (for example the EMA 200) are not drawn. These checks
+            have no backtest behind them: keep positions small.
           </dd>
           <dt>Chart reading</dt>
           <dd>

@@ -40,7 +40,7 @@ export default function BuyPlan({ symbol, refreshKey }: Props) {
       </div>
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Loading the buy plan…</p>}
-      {data && !p && <p className="muted">Needs at least one year of daily prices.</p>}
+      {data && !p && <p className="muted">Needs at least 20 daily prices (a month of trading).</p>}
       {data?.index_only && p && (
         <p className="muted small">An index can't be bought directly: use a fund that tracks it (e.g. SPY or SXR8.DE).</p>
       )}
@@ -62,7 +62,7 @@ export default function BuyPlan({ symbol, refreshKey }: Props) {
               {p.tranches.map((t) => (
                 <tr key={t.n} data-testid={`tranche-${t.n}`}>
                   <td>
-                    {t.n}. {t.label} <span className="muted small">(1/3)</span>
+                    {t.n}. {t.label} <span className="muted small">({p.young ? "1/2" : "1/3"})</span>
                   </td>
                   <td className="num">
                     {price(t.low)} – {price(t.high)}

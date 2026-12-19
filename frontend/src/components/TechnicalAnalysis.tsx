@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type PositionRow, type Strategies } from "../api";
+import { api, type PositionRow, type Strategies, type YoungListing } from "../api";
 import { day, price } from "../format";
 import VerdictBox from "./VerdictBox";
 
@@ -8,6 +8,34 @@ interface Props {
   refreshKey: number | undefined;
   currency?: string;
   holdings?: PositionRow[];
+}
+
+/** A recent IPO: what its short history shows, and when each daily rule gets enough data. */
+function NewListing({ y }: { y: YoungListing }) {
+  const pct = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}%`;
+  return (
+    <div className="new-listing num" aria-label="New listing" data-testid="new-listing">
+      <p>
+        <b>New listing</b> since {day(y.listed)} · {y.sessions} sessions. First day: open {price(y.first_day.open)}, close{" "}
+        {price(y.first_day.close)} (range {price(y.first_day.low)} – {price(y.first_day.high)}). Since the first close:{" "}
+        <span className={y.change_from_first_close_pct >= 0 ? "up" : "down"}>{pct(y.change_from_first_close_pct)}</span>.
+      </p>
+      <p>
+        Range since listing {price(y.low)} ({day(y.low_date)}) – {price(y.high)} ({day(y.high_date)})
+        {y.position_pct !== null && `, now at ${Math.round(y.position_pct)}% of it`}.
+        {y.ema10 !== null && ` EMA 10 ${price(y.ema10)}`}
+        {y.ema20 !== null && `, EMA 20 ${price(y.ema20)}`}
+        {y.extension_atr !== null && ` (close ${y.extension_atr.toFixed(1)} ATR above it)`}. Daily range (ATR){" "}
+        {y.atr_pct.toFixed(1)}% of the price.
+      </p>
+      <p className="muted small" data-testid="rules-ready">
+        Daily rules get enough history on:{" "}
+        {y.rules_ready.map((r) => `${r.name.split(" (")[0]} ${r.date ? day(r.date) : `after ${r.bars} sessions`}`).join(" · ")}.
+        Until then the verdict above uses the new-listing checks (first-day range, high since listing, EMA 10/20),
+        which have no backtest behind them.
+      </p>
+    </div>
+  );
 }
 
 export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdings = [] }: Props) {
@@ -46,6 +74,7 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Loading…</p>}
       {data && <VerdictBox verdict={data.verdict} currency={currency} asOf={`${day(data.bar_ts)} close`} />}
+      {data?.young && <NewListing y={data.young} />}
       {holdings.map((h) => (
         <p key={h.id} className="holding num" data-testid="holding">
           You own <b>{h.quantity}</b> at {price(h.entry_price)}

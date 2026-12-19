@@ -45,7 +45,7 @@ def test_weekly_close_below_structure_is_broken():
 
 
 def test_short_history_has_no_plan():
-    assert plan(daily(np.full(100, 100.0))) is None
+    assert plan(daily(np.full(15, 100.0))) is None
 
 
 def test_allocation_flags_drift_outside_band(monkeypatch):
@@ -57,3 +57,11 @@ def test_allocation_flags_drift_outside_band(monkeypatch):
     assert "sell about 1,000" in by["A"]["text"]
     assert by["B"]["status"] == "under"
     assert by["C"]["status"] == "ok" and by["C"]["weight_pct"] == 0
+
+
+def test_new_listing_gets_a_two_half_plan_from_the_listing_range():
+    c = np.concatenate([np.linspace(100, 80, 6), np.linspace(80, 130, 25)])
+    p = plan(daily(c))
+    assert p["young"] and p["sma200"] is None and len(p["tranches"]) == 2
+    assert p["structural_stop"] < min(c) * 0.99  # below the low since listing
+    assert p["tranches"][1]["price"] < p["close"]

@@ -130,10 +130,29 @@ export interface SignalEvent {
   price: number;
 }
 
+export interface YoungListing {
+  sessions: number;
+  listed: string;
+  first_day: { open: number; high: number; low: number; close: number };
+  high: number;
+  high_date: string;
+  low: number;
+  low_date: string;
+  position_pct: number | null;
+  change_from_first_close_pct: number;
+  ema10: number | null;
+  ema20: number | null;
+  atr: number;
+  atr_pct: number;
+  extension_atr: number | null;
+  rules_ready: { id: string; name: string; bars: number; date: string | null }[];
+}
+
 export interface Strategies {
   bar_ts: string;
   close: number;
   verdict: Verdict;
+  young: YoungListing | null; // fewer sessions than the slowest rule needs (e.g. a recent IPO)
   history_bars: number;
   long_count: number;
   ready_count: number;
@@ -271,11 +290,12 @@ export interface BuyPlan {
   currency: string;
   index_only: boolean;
   plan: {
+    young: boolean; // new listing: two halves from the listing range instead of three thirds
     close: number;
     atr: number;
     atr_pct: number;
     volatility: "low" | "normal" | "high";
-    sma200: number;
+    sma200: number | null;
     high_52w: number;
     drawdown_pct: number;
     tranches: Tranche[];

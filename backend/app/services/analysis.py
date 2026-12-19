@@ -6,7 +6,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from app.config import AssetClass, symbol_info
-from app.core.strategies import current_states, events, verdict
+from app.core import young_listing
+from app.core.strategies import STRATEGIES, current_states, events, verdict
+from app.services.market_hours import session_after
 from app.services.market_provider import get_bars
 
 log = logging.getLogger(__name__)
@@ -19,10 +21,21 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
     daily = get_bars(symbol, asset_class, "1d", DAILY_BARS)
     states = current_states(daily)
     close = float(daily["close"].iloc[-1])
+    young = young_listing.analyze(daily)
+    if young:  # when each rule gets enough history, on the exchange's calendar
+        last = daily.index[-1]
+        young["rules_ready"] = [
+            {"id": s.id, "name": s.name, "bars": s.min_bars,
+             "date": session_after(symbol, asset_class, last, s.min_bars - len(daily))}
+            for s in sorted(STRATEGIES, key=lambda s: s.min_bars) if s.min_bars > len(daily)
+        ]
+    # Until the trend rules (200 sessions) are ready, the new-listing reading gives the verdict.
+    v = young["verdict"] if young and len(daily) < 200 else verdict(states, close)
     return {
         "bar_ts": daily.index[-1].isoformat(),
         "close": close,
-        "verdict": verdict(states, close),
+        "verdict": v,
+        "young": young,
         "spark": [round(float(x), 6) for x in daily["close"].tail(120)],  # ~6 months of daily closes
         "history_bars": len(daily),
         "long_count": sum(s["in_position"] for s in states),

@@ -43,8 +43,16 @@ def test_sweep_high_detected():
     assert "sweep_high" in [e["kind"] for e in r["events"]]
 
 
-def test_short_history_returns_none():
-    assert chart_read.read(frame(wave(50))) is None
+def test_too_short_history_returns_none():
+    assert chart_read.read(frame(wave(10))) is None
+
+
+def test_new_listing_uses_first_day_levels():
+    c = np.concatenate([np.linspace(100, 80, 6), np.linspace(80, 130, 15)])  # IPO sell-off, then a run-up
+    r = chart_read.read(frame(c))
+    assert r["short_history"] and r["sessions"] == 21
+    assert any(abs(l["price"] - 100) < 1 for l in r["supports"])  # first day high and low, clustered
+    assert "Historial corto" in " ".join(chart_commentary.commentary("NEW", r))
 
 
 def test_commentary_is_spanish_and_uses_levels():

@@ -345,3 +345,7 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .badge.structure-uptrend { background: rgba(38, 166, 91, 0.18); color: var(--green); }
 .badge.structure-downtrend { background: rgba(239, 68, 68, 0.18); color: var(--red); }
 .badge.structure-range, .badge.structure-unclear { background: rgba(240, 180, 41, 0.18); color: var(--amber); }
+
+/* New listing (recent IPO) */
+.new-listing { background: var(--panel-2); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
+.new-listing p { margin: 3px 0; }

@@ -36,3 +36,17 @@ def stock_scan_due(symbol: str = "", now: datetime | None = None) -> bool:
     now = now or datetime.now(timezone.utc)
     cal = _calendar(calendar_code(symbol))
     return cal.is_open_on_minute(now) or cal.is_open_on_minute(now - timedelta(minutes=70))
+
+
+def session_after(symbol: str, asset_class: str, last: pd.Timestamp, sessions: int) -> str | None:
+    """Date of the trading day `sessions` days after `last` (crypto trades every day). None past the calendar's end."""
+    if sessions <= 0:
+        return last.date().isoformat()
+    if asset_class == "CRYPTO":
+        return (last + pd.Timedelta(days=sessions)).date().isoformat()
+    try:
+        cal = _calendar(calendar_code(symbol))
+        day = cal.date_to_session(pd.Timestamp(last.date()), direction="previous")
+        return cal.session_offset(day, sessions).date().isoformat()
+    except Exception:  # beyond the calendar's last session
+        return None
