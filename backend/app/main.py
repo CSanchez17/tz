@@ -204,8 +204,10 @@ def candles(
 def checks(symbol: str) -> dict:
     """Playbook gates on the latest closed bars: shows what is missing before a setup can trigger."""
     asset_class = wl_service.current()[_known(symbol)]
-    daily = add_features(get_bars(symbol, asset_class, "1d", 300))
-    intraday = add_features(get_bars(symbol, asset_class, "1h", 300))
+    daily, intraday = get_bars(symbol, asset_class, "1d", 300), get_bars(symbol, asset_class, "1h", 300)
+    if daily.empty or intraday.empty:  # the data source returned nothing (e.g. Yahoo refusing requests for a while)
+        raise HTTPException(503, "No price data right now. Try again in a few minutes.")
+    daily, intraday = add_features(daily), add_features(intraday)
     events = EventContext(
         earnings_dates=news_provider.earnings_dates(symbol) if asset_class == "STOCK" else [],
         macro_events=news_provider.macro_events(),
