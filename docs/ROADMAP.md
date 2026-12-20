@@ -96,7 +96,6 @@ flowchart TD
     C["Telegram bot token + chat id"] --> D["Shadow mode with alerts on the phone"]
     E["Audit API key"] --> F["Real narrative audit"]
     F --> G["Measure the veto (phase 4 criterion)"]
-    H["Node + Playwright on the PC"] --> I["Run e2e tests locally"]
     J["Hide personal keep/sell advice<br/>in a sold edition"] --> K["Paid tool (phase 6)"]
 ```
 
@@ -105,7 +104,7 @@ flowchart TD
 | 1 | Docker on the second PC | Install Docker Engine in WSL there, clone the repo, run the redeploy script | Needs the PC |
 | 2 | Telegram alerts | Create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`, redeploy. The sender already exists | Needs the token |
 | 3 | Real narrative audit | `AUDIT_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (or `openai` + `OPENAI_API_KEY`), keep `MONTHLY_CLOUD_BUDGET_USD` low | Needs a key |
-| 4 | Local tests on the PC | Node 22 + `npx playwright install chromium` in WSL, so `npm run test:e2e` runs there too; today the e2e tests run only off the PC | Needs the PC |
+| 4 | Local tests on the PC | Done: `test.bat` / `./test.sh` run pytest + Playwright in a container (`tests.Dockerfile`), so the PC needs only Docker | Done |
 | 5 | Keep/sell advice in a sold edition | Personal advice per position is fine for private use but counts as investment advice if sold ([MONETIZATION §2](MONETIZATION.md#2-regulatory-map-eu--germany)). Add a setting that hides it | Code |
 
 ## Later

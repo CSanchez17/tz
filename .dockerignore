@@ -17,3 +17,5 @@ backend/tests
 CLAUDE.md
 redeploy.*
 open-vscode-wsl.cmd
+test.*
+tests.Dockerfile*

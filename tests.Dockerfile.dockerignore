@@ -1,0 +1,14 @@
+**
+!backend/requirements.txt
+!backend/app
+!backend/tests
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/playwright.config.ts
+!frontend/src
+!frontend/e2e
+!frontend/public
+**/__pycache__

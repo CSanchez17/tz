@@ -118,6 +118,14 @@ expectancy and max drawdown in R, plus buy-and-hold for comparison. Fees and sli
 
 ## Tests
 
+With only Docker installed (no Node or Python on the PC), run everything in a container:
+
+```powershell
+test.bat                                 # Windows; ./test.sh in WSL. Runs pytest + Playwright, the running app is not touched
+```
+
+Without Docker:
+
 ```powershell
 cd frontend
 npx playwright install chromium          # once
