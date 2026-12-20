@@ -16,6 +16,7 @@ LLMs only read text (news, filings, transcripts) and return structured, logged, 
   - [System overview](#system-overview)
 - [3. Pipeline](#3-pipeline)
   - [Daily strategies and alerts](#daily-strategies-and-alerts)
+  - [Price cache](#price-cache)
 - [4. Repository structure](#4-repository-structure)
   - [Database tables](#database-tables)
 - [5. Playbook (implemented in core/playbook.py)](#5-playbook-implemented-in-coreplaybookpy)
@@ -152,6 +153,35 @@ sequenceDiagram
     A-->>U: smart_alert / strategy alert
     A-->>T: same alert as a message
 ```
+
+### Price cache
+
+Closed bars are kept in `price_bars` (key: symbol, timeframe, bar open time in UTC), so the data source is only asked
+for bars it closed since the last stored one (`services/market_provider.py` `get_bars`, `services/bar_store.py`).
+A per-process memory cache (60 s for 1h, 5 min for 1d) sits in front, so most reads touch neither the database
+nor the source. Demo mode bypasses both.
+
+```mermaid
+flowchart TD
+    R["get_bars(symbol, timeframe, limit)"] --> MEM{"In memory and<br/>younger than TTL?"}
+    MEM -- yes --> OUT["Last `limit` closed bars"]
+    MEM -- no --> DB["Stored bars<br/>(memory copy, else price_bars)"]
+    DB --> ANY{"Any stored?"}
+    ANY -- no --> FULL["Fetch full history<br/>(yfinance 5y / 730d, Kraken, Alpaca)"]
+    ANY -- yes --> INC["Fetch from the last stored bar on"]
+    INC --> CHK{"Last stored bar came back<br/>and its close moved ≤ 1 %?"}
+    CHK -- yes --> APP["Replace that bar, append the new ones"]
+    CHK -- "no (gap or split)" --> FULL
+    FULL --> REP["Replace all stored bars"]
+    APP --> OUT
+    REP --> OUT
+    INC -. source error .-> KEEP["Serve stored bars, log a warning"]
+    KEEP --> OUT
+```
+
+- The last stored bar is always fetched again, so a late correction of it replaces the stored copy.
+- Only closed bars are stored; the still-open bar is dropped before saving.
+- Kraken returns at most 720 bars per request; the stored history keeps growing past that.
 
 ---
 
@@ -355,4 +385,5 @@ Moved to [ROADMAP.md](ROADMAP.md) (phases, exit criteria, done / in progress / n
 | Honest backtests (`core/strategies.py` `backtest`) | Done. Published parameters, never tuned; fees + slippage per side; Sharpe and max drawdown for strategy and buy-and-hold; last 30% of bars reported as out of sample. Taxes not modelled. Guide has corrected indicator definitions and an "Evidence and limits" section with sources. |
 | New listings (`core/young_listing.py`) | Done. Below 253 sessions `/api/strategies` adds `young` (first-day range, range since listing, EMA 10/20, extension, `rules_ready` dates from the exchange calendar); below 200 sessions it gives the verdict. Buy plan from 20 sessions (two halves, stop = low since listing − 1 ATR); chart reading from 15 sessions (first-day high/low as levels). EMAs stay empty until their span is filled. Demo symbol NEWIPO (not in the demo watchlist; the e2e adds it). |
 | Paper record (`core/paper.py`, `/api/paper`, Performance tab) | Done. Every live strategy BUY alert opens a pretend trade at that close, the next SELL of the same strategy and symbol closes it; fees + slippage per side; open trades marked at the latest close. Built from `strategy_alerts`, so it only holds live alerts (forward test, not a backtest). |
+| Price cache (`price_bars`, `services/bar_store.py`) | Done. Stored bars plus an incremental fetch from the last stored bar; full refetch on a gap or a split; stored bars served when the source fails. Migration `0002`. |
 | Database migrations | Done. Alembic (`app/db/migrations`) runs `upgrade head` on every start; data is kept. Databases created before migrations are stamped at baseline `0001`. New migration: change the models, then `python -m app.db.revision "what changed"` and review the generated file. |
