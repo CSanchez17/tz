@@ -105,10 +105,17 @@ def drop_open_bar(df: pd.DataFrame, timeframe: Timeframe, now: datetime | None =
     return df[df.index + TF_DELTA[timeframe] <= now]
 
 
-def _ccxt_bars(symbol: str, timeframe: Timeframe, limit: int, since: pd.Timestamp | None = None) -> pd.DataFrame:
+@lru_cache(maxsize=4)
+def _exchange(name: str):
+    """One client per exchange for the whole process: a new one downloads the market list again (~1.5 s on
+    Kraken) and starts its rate limiter from zero."""
     import ccxt
 
-    exchange = getattr(ccxt, settings.crypto_exchange)({"enableRateLimit": True})
+    return getattr(ccxt, name)({"enableRateLimit": True})
+
+
+def _ccxt_bars(symbol: str, timeframe: Timeframe, limit: int, since: pd.Timestamp | None = None) -> pd.DataFrame:
+    exchange = _exchange(settings.crypto_exchange)
     # Kraken's `since` is exclusive: start one bar earlier so the `since` bar itself comes back
     since_ms = int((since - TF_DELTA[timeframe]).timestamp() * 1000) if since is not None else None
     rows = exchange.fetch_ohlcv(symbol, timeframe=timeframe, since=since_ms, limit=limit + 1)

@@ -2,7 +2,9 @@
 cached for a few minutes and symbols are fetched in parallel."""
 
 import logging
+import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from app.config import AssetClass, symbol_info
@@ -15,6 +17,7 @@ log = logging.getLogger(__name__)
 TTL_SECONDS = 600
 DAILY_BARS = 1500
 _cache: dict[str, tuple[float, dict]] = {}
+_lock = threading.Lock()  # requests arriving together share one calculation
 
 
 def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
@@ -59,11 +62,24 @@ def _row(symbol: str, asset_class: AssetClass) -> dict:
 
 
 def overview(watchlist: dict[str, AssetClass]) -> list[dict]:
-    now = time.monotonic()
-    stale = [s for s in watchlist if s not in _cache or now - _cache[s][0] > TTL_SECONDS]
-    if stale:
-        with ThreadPoolExecutor(max_workers=min(8, len(stale))) as pool:
-            for symbol, row in zip(stale, pool.map(lambda s: _row(s, watchlist[s]), stale)):
-                # failures are retried after a minute instead of the full TTL
-                _cache[symbol] = (now if row["error"] is None else now - TTL_SECONDS + 60, row)
-    return [_cache[s][1] for s in watchlist]
+    with _lock:
+        now = time.monotonic()
+        stale = [s for s in watchlist if s not in _cache or now - _cache[s][0] > TTL_SECONDS]
+        if stale:
+            with ThreadPoolExecutor(max_workers=min(8, len(stale))) as pool:
+                for symbol, row in zip(stale, pool.map(lambda s: _row(s, watchlist[s]), stale)):
+                    # failures are retried after a minute instead of the full TTL
+                    _cache[symbol] = (now if row["error"] is None else now - TTL_SECONDS + 60, row)
+        return [_cache[s][1] for s in watchlist]
+
+
+def warm_up(load_watchlist: Callable[[], dict[str, AssetClass]]) -> None:
+    """Fill the overview right after startup, so the first page load does not wait for the data sources."""
+    t = time.monotonic()
+    try:
+        watchlist = load_watchlist()
+        overview(watchlist)
+    except Exception:
+        log.warning("analysis warm-up failed", exc_info=True)
+    else:
+        log.info("analysis warm-up: %d symbols in %.1f s", len(watchlist), time.monotonic() - t)

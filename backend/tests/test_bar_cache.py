@@ -76,3 +76,14 @@ def test_stored_bars_are_served_when_the_source_fails(source, monkeypatch):
     assert len(mp.get_bars("NVDA", "STOCK", "1d", 1000)) == 600
     with pytest.raises(ConnectionError):  # nothing stored for this one
         mp.get_bars("AAPL", "STOCK", "1d")
+
+
+def test_one_crypto_client_serves_every_call(monkeypatch):
+    import ccxt
+
+    made = []
+    monkeypatch.setattr(ccxt, "kraken", lambda cfg: made.append(cfg) or object())
+    mp._exchange.cache_clear()
+    assert mp._exchange("kraken") is mp._exchange("kraken")
+    assert len(made) == 1  # the market list is loaded once per process, not per call
+    mp._exchange.cache_clear()

@@ -1,6 +1,7 @@
 import asyncio
 import hmac
 import logging
+import threading
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -36,6 +37,8 @@ async def lifespan(_: FastAPI):
     init_db()
     broadcaster.loop = asyncio.get_running_loop()
     sched = scanner.start_scheduler() if settings.scheduler_enabled else None
+    if settings.data_mode == "live":
+        threading.Thread(target=analysis.warm_up, args=(wl_service.current,), daemon=True).start()
     yield
     if sched:
         sched.shutdown(wait=False)
