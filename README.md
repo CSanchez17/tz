@@ -40,6 +40,7 @@ docker compose logs -f app
   Playwright test server 8503. Override with `APP_PORT` / `DB_PORT`.
 - `redeploy.bat` rebuilds the image, recreates changed containers, waits until they are healthy and prunes old images.
   Data in the `pgdata` volume is kept.
+- On start the app upgrades the database schema to the latest version (Alembic migrations in `backend/app/db/migrations`).
 - A local LLM on the host is reachable as `LOCAL_LLM_BASE_URL=http://host.docker.internal:<port>/v1`.
 - Demo data in Docker: set `DATA_MODE=demo` in `backend/.env`.
 
