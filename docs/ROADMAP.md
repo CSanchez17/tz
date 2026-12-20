@@ -62,6 +62,7 @@ timeline
                : Alembic migrations
                : Paper record of live alerts
                : Price-bar cache in the database
+               : WSL deploy scripts
 ```
 
 | Area | What it does | Docs |
@@ -75,7 +76,7 @@ timeline
 | Alerts | Strategy, stop, target, verdict change, earnings, gap, market events; browser notifications | [ARCHITECTURE §3](ARCHITECTURE.md#daily-strategies-and-alerts) |
 | Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; stored bars are served if the source fails | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
-| Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy | [README](../README.md#docker) |
+| Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
 | Tests | Playwright UI and API tests (63), pytest (61) | [README](../README.md#tests) |
 
 ## In progress
@@ -91,7 +92,7 @@ Ordered by what unblocks the most.
 
 ```mermaid
 flowchart TD
-    A["Commit WSL deploy scripts<br/>(waiting for OK)"] --> B["Docker on the second PC"]
+    B["Docker on the second PC"]
     C["Telegram bot token + chat id"] --> D["Shadow mode with alerts on the phone"]
     E["Audit API key"] --> F["Real narrative audit"]
     F --> G["Measure the veto (phase 4 criterion)"]
@@ -102,11 +103,10 @@ flowchart TD
 | # | Item | What is needed | Owner |
 | :--- | :--- | :--- | :--- |
 | 1 | Docker on the second PC | Install Docker Engine in WSL there, clone the repo, run the redeploy script | Needs the PC |
-| 2 | Commit the WSL deploy scripts | `redeploy.bat` WSL fallback, `redeploy.sh`, `open-vscode-wsl.cmd` exist locally on the PC, not in the repo | Waiting for OK |
-| 3 | Telegram alerts | Create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`, redeploy. The sender already exists | Needs the token |
-| 4 | Real narrative audit | `AUDIT_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (or `openai` + `OPENAI_API_KEY`), keep `MONTHLY_CLOUD_BUDGET_USD` low | Needs a key |
-| 5 | Local tests on the PC | Node 22 + `npx playwright install chromium` in WSL, so `npm run test:e2e` runs there too; today the e2e tests run only off the PC | Needs the PC |
-| 6 | Keep/sell advice in a sold edition | Personal advice per position is fine for private use but counts as investment advice if sold ([MONETIZATION §2](MONETIZATION.md#2-regulatory-map-eu--germany)). Add a setting that hides it | Code |
+| 2 | Telegram alerts | Create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`, redeploy. The sender already exists | Needs the token |
+| 3 | Real narrative audit | `AUDIT_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (or `openai` + `OPENAI_API_KEY`), keep `MONTHLY_CLOUD_BUDGET_USD` low | Needs a key |
+| 4 | Local tests on the PC | Node 22 + `npx playwright install chromium` in WSL, so `npm run test:e2e` runs there too; today the e2e tests run only off the PC | Needs the PC |
+| 5 | Keep/sell advice in a sold edition | Personal advice per position is fine for private use but counts as investment advice if sold ([MONETIZATION §2](MONETIZATION.md#2-regulatory-map-eu--germany)). Add a setting that hides it | Code |
 
 ## Later
 

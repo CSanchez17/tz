@@ -15,3 +15,5 @@ frontend/test-results
 backend/tests
 .claude
 CLAUDE.md
+redeploy.*
+open-vscode-wsl.cmd
