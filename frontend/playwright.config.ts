@@ -1,10 +1,15 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 8503;
 const python =
   process.env.PYTHON ?? (process.platform === "win32" ? ".venv\\Scripts\\python.exe" : ".venv/bin/python");
 
-// One backend in demo mode with a fresh in-memory database per run. Specs share it, so they run in file order.
+// One backend in demo mode with a fresh SQLite file per run. Specs share it, so they run in file order.
+// A file, not an in-memory DB: in-memory SQLite shares one connection between requests, and concurrent
+// requests then commit or roll back each other's transactions.
+const db = join(tmpdir(), `traderz-e2e-${process.pid}-${Date.now()}.db`).replace(/\\/g, "/");
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: false,
@@ -34,7 +39,7 @@ export default defineConfig({
     env: {
       DATA_MODE: "demo",
       DEMO_NOW: "2026-12-15T15:30:00Z",
-      DATABASE_URL: "sqlite://",
+      DATABASE_URL: `sqlite:///${db}`,
       FRONTEND_DIST: "../frontend/dist",
       SCHEDULER_ENABLED: "false",
       WEBHOOK_SECRET: "e2e-secret",

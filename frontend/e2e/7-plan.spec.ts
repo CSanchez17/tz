@@ -41,7 +41,7 @@ test.describe("market regime, buy plan and rebalancing", () => {
       await table.getByLabel("Target % for DEMO").fill("50");
       await table.getByLabel("Target % for DEMO").press("Enter");
       await expect(table.getByTestId("alloc-DEMO")).toContainText(/Over target by [\d.]+ pp: sell about [\d,]+ EUR/);
-      // close the page first: the e2e server shares one in-memory SQLite connection between requests
+      // close the page first so no dashboard refresh runs while the scan writes
       await page.goto("about:blank");
       await request.post("/api/scan", { data: {} });
       const alerts = await (await request.get("/api/smart-alerts")).json();

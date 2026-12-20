@@ -80,7 +80,7 @@ npm run test:e2e                         # builds the UI, starts the backend in 
 cd ..\backend; pytest -q                 # core math (indicators, risk engine)
 ```
 
-Playwright starts the backend with `backend/.venv` (override with `PYTHON=...`), an in-memory database and a pinned
+Playwright starts the backend with `backend/.venv` (override with `PYTHON=...`), a fresh SQLite file in the temp folder and a pinned
 demo clock, so runs are deterministic and need no keys. Report: `frontend/playwright-report/`.
 
 ## Layout

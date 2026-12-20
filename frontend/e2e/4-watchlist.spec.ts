@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Runs after the other specs (shared in-memory DB). Every test leaves the demo watchlist as it found it.
+// Runs after the other specs (shared database). Every test leaves the demo watchlist as it found it.
 const DEMO_SYMBOLS = ["DEMO", "CHOP", "BREAKOUT", "DEMOCOIN/USD"];
 
 test.describe("editable watchlist", () => {
