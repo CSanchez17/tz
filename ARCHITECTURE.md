@@ -163,6 +163,10 @@ levels; the verdict carries `scenarios`, a preview of what the next daily close 
 (A to B change, bars, days), selectable indicators (`/api/candles` returns EMA 20/50/200, SMA 50/200, Bollinger 20/2,
 RSI 14, MACD 12/26/9, warmed up) and a USD/EUR switch (`currency=` converts OHLC with each day's EUR/USD rate from
 `services/fx.py`; `fx` per bar is the factor applied).
+Drawings: horizontal line, horizontal ray, trend line and vertical line, drawn with mouse or touch, selectable, draggable,
+recolorable and deletable (`frontend/src/chart/`, a Lightweight Charts series primitive). Stored in the `drawings` table
+via `/api/drawings` (GET by symbol + timeframe, POST, PUT, DELETE): points are UTC seconds and prices in the symbol's own
+currency; horizontal lines have no timeframe and show on 1h and 1d, the others belong to the chart they were drawn on.
 Events and alerts: `services/events.py` builds a key-free market calendar (`/api/events`: monthly opex and quarterly
 quad witching + index rebalance from the NYSE calendar, NYSE/Xetra holidays and early closes from exchange_calendars,
 FOMC decisions from the Fed's 2026-27 schedule, earnings via yfinance or Finnhub). `/api/news` gives headlines

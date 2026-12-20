@@ -152,3 +152,24 @@ class TargetWeight(Base):
 
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
     weight_pct: Mapped[float] = mapped_column(Float)
+
+
+class Drawing(Base):
+    """A line the user drew on a chart. Points are UTC epoch seconds and prices in the symbol's own currency.
+
+    `timeframe` is None for horizontal lines (a price level shows on every timeframe), else the chart it was drawn on.
+    """
+
+    __tablename__ = "drawings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    timeframe: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    kind: Mapped[str] = mapped_column(String(8))  # hline | ray | vline | trend
+    points: Mapped[list] = mapped_column(JSON)
+    color: Mapped[str] = mapped_column(String(9))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "symbol": self.symbol, "timeframe": self.timeframe, "kind": self.kind,
+                "points": self.points, "color": self.color}

@@ -18,9 +18,10 @@ from app.core import buy_plan, chart_commentary, chart_read, strategies
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
-from app.db.models import Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
+from app.db.models import Drawing, Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
 from app.db.session import get_db, init_db
 from app.realtime import broadcaster
+from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
 from app.services import analysis, regime, broker, events, fx, news_provider, positions
 from app.services import watchlist as wl_service
 from app.services.market_provider import get_bars
@@ -307,6 +308,55 @@ def delete_position(position_id: int, db: Session = Depends(get_db)) -> None:
     row = db.get(Position, position_id)
     if row is None:
         raise HTTPException(404, "position not found")
+    db.delete(row)
+    db.commit()
+
+
+@app.get("/api/drawings")
+def list_drawings(symbol: str, timeframe: str, db: Session = Depends(get_db)) -> list[dict]:
+    """Lines drawn on this chart, plus horizontal lines, which show on every timeframe."""
+    rows = db.scalars(
+        select(Drawing)
+        .where(Drawing.symbol == symbol, (Drawing.timeframe == timeframe) | Drawing.timeframe.is_(None))
+        .order_by(Drawing.id)
+    )
+    return [r.to_dict() for r in rows]
+
+
+@app.post("/api/drawings", status_code=201)
+def add_drawing(body: DrawingIn, db: Session = Depends(get_db)) -> dict:
+    row = Drawing(
+        symbol=_known(body.symbol.strip().upper()),
+        timeframe=None if body.kind == "hline" else body.timeframe,
+        kind=body.kind,
+        points=[p.model_dump() for p in body.points],
+        color=body.color,
+    )
+    db.add(row)
+    db.commit()
+    return row.to_dict()
+
+
+@app.put("/api/drawings/{drawing_id}")
+def update_drawing(drawing_id: int, body: DrawingUpdate, db: Session = Depends(get_db)) -> dict:
+    row = db.get(Drawing, drawing_id)
+    if row is None:
+        raise HTTPException(404, "drawing not found")
+    if body.points is not None:
+        if len(body.points) != POINTS[row.kind]:
+            raise HTTPException(422, f"{row.kind} needs {POINTS[row.kind]} point(s)")
+        row.points = [p.model_dump() for p in body.points]
+    if body.color is not None:
+        row.color = body.color
+    db.commit()
+    return row.to_dict()
+
+
+@app.delete("/api/drawings/{drawing_id}", status_code=204)
+def delete_drawing(drawing_id: int, db: Session = Depends(get_db)) -> None:
+    row = db.get(Drawing, drawing_id)
+    if row is None:
+        raise HTTPException(404, "drawing not found")
     db.delete(row)
     db.commit()
 

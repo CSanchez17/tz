@@ -355,3 +355,12 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .chart-card.full .chart-wrap, .chart-card.full .chart { min-height: 0; }
 body.chart-full-open { overflow: hidden; }
 button.tool.expand { flex: none; }
+
+/* Drawing tools */
+.chart-wrap.drawing .chart { cursor: crosshair; touch-action: none; }
+.draw-toolbar { position: absolute; top: 8px; left: 8px; z-index: 6; display: flex; align-items: center; gap: 6px; background: rgba(15,22,35,.94); border: 1px solid #2b3a55; border-radius: 8px; padding: 4px 8px; font-size: 12px; }
+.draw-toolbar .swatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.draw-toolbar .swatch.active { border-color: #fff; }
+.draw-toolbar .danger { color: #fca5a5; border-color: #7f1d1d; }
+.draw-error { position: absolute; bottom: 36px; left: 8px; z-index: 6; background: #3f1216; color: #fecaca; border-radius: 8px; padding: 4px 10px; font-size: 12px; }
+@media (pointer: coarse) { .draw-toolbar .swatch { width: 28px; height: 28px; } .draw-tools button { min-height: 32px; } }

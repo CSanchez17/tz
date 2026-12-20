@@ -154,6 +154,9 @@ export default function Guide({ onStartTour }: Props) {
             the number of bars and days between them (Esc to stop). <b>Indicators</b>: switch EMA 20/50/200, SMA 50/200,
             Bollinger Bands, volume, and RSI or MACD in their own panels; the choice is remembered. <b>USD / EUR</b>:
             shows the chart in the other currency, converted with each day's EUR/USD rate.
+            <b>H-line, Ray, Trend, V-line</b>: pick a tool, then click or tap the chart (a trend line takes two clicks, or
+            press and drag). Click or tap a line to select it: drag it or its end points to move it, pick a color, or
+            press Delete. Lines are saved for each symbol; horizontal lines show on both 1h and 1d.
           </dd>
           <dt>What the next daily close can change</dt>
           <dd>

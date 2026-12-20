@@ -455,6 +455,20 @@ export interface PublicConfig {
   today?: string;
 }
 
+export type DrawingKind = "hline" | "ray" | "vline" | "trend";
+export interface DrawPoint {
+  time: number; // UTC epoch seconds
+  price: number; // in the symbol's own currency
+}
+export interface Drawing {
+  id: number;
+  symbol: string;
+  timeframe: Timeframe | null; // null: horizontal line, shown on every timeframe
+  kind: DrawingKind;
+  points: DrawPoint[];
+  color: string;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
   if (!res.ok) {
@@ -489,6 +503,16 @@ export const api = {
   deletePosition: async (id: number) => {
     const res = await fetch(`/api/positions/${id}`, { method: "DELETE" });
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  },
+  drawings: (symbol: string, timeframe: Timeframe) =>
+    request<Drawing[]>(`/api/drawings?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}`),
+  addDrawing: (d: Omit<Drawing, "id" | "timeframe"> & { timeframe: Timeframe }) =>
+    request<Drawing>("/api/drawings", { method: "POST", body: JSON.stringify(d) }),
+  updateDrawing: (id: number, d: Partial<Pick<Drawing, "points" | "color">>) =>
+    request<Drawing>(`/api/drawings/${id}`, { method: "PUT", body: JSON.stringify(d) }),
+  deleteDrawing: async (id: number) => {
+    const res = await fetch(`/api/drawings/${id}`, { method: "DELETE" });
+    if (!res.ok && res.status !== 404) throw new Error(`${res.status} ${res.statusText}`);
   },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
   regime: () => request<MarketRegime>("/api/regime"),

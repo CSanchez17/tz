@@ -16,8 +16,10 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type Candle, type ChartEvent, type ChartRead, type SignalRecord, type Strategies, type Timeframe } from "../api";
+import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type SignalRecord, type Strategies, type Timeframe } from "../api";
 import { price, toLocalChartTime } from "../format";
+import { DRAW_COLORS } from "../chart/drawings";
+import { useDrawings } from "../chart/useDrawings";
 
 interface Props {
   symbol: string;
@@ -101,6 +103,14 @@ const READ_MARK: Record<ChartEvent["kind"], { text: string; up: boolean; shape: 
   bullish_divergence: { text: "Bull div", up: true, shape: "arrowUp" },
 };
 
+// Drawing tools, in toolbar order.
+const TOOLS: { kind: DrawingKind; label: string; name: string; hint: string }[] = [
+  { kind: "hline", label: "H-line", name: "Horizontal line", hint: "Click or tap where the line goes" },
+  { kind: "ray", label: "Ray", name: "Horizontal ray", hint: "Click or tap where the ray starts" },
+  { kind: "trend", label: "Trend", name: "Trend line", hint: "Click the start, then the end (or drag)" },
+  { kind: "vline", label: "V-line", name: "Vertical line", hint: "Click or tap the bar" },
+];
+
 interface Level {
   name: string;
   price: number;
@@ -150,6 +160,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const [choice, setChoice] = useState<string>(() => stored("traderz.currency", ""));
   const [measuring, setMeasuring] = useState(false);
   const [full, setFull] = useState(false);
+  const [tool, setTool] = useState<DrawingKind | null>(null);
   const [a, setA] = useState<Point | null>(null);
   const [b, setB] = useState<Point | null>(null);
   const [preview, setPreview] = useState<Point | null>(null);
@@ -202,6 +213,8 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     chart.current = c;
     return () => c.remove();
   }, []);
+
+  const draw = useDrawings({ chart, series: candles, container, symbol, timeframe, data, fx, tool, setTool });
 
   useEffect(() => {
     let cancelled = false;
@@ -400,6 +413,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
 
   const toggleMeasure = () => {
     setMeasuring((m) => !m);
+    setTool(null);
     setA(null);
     setB(null);
     setPreview(null);
@@ -491,6 +505,26 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           >
             Measure
           </button>
+          <div className="tabs small draw-tools" role="group" aria-label="Draw">
+            {TOOLS.map((t) => (
+              <button
+                key={t.kind}
+                className={tool === t.kind ? "active" : ""}
+                aria-pressed={tool === t.kind}
+                aria-label={t.name}
+                title={`${t.name}: ${t.hint}. Lines are saved for this symbol.`}
+                onClick={() => {
+                  setTool(tool === t.kind ? null : t.kind);
+                  setMeasuring(false);
+                  setA(null);
+                  setB(null);
+                  setPreview(null);
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           <details className="indicator-menu">
             <summary>Indicators</summary>
             <fieldset aria-label="Indicators">
@@ -513,8 +547,43 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           {full ? "✕ Close" : "⛶ Full size"}
         </button>
       </div>
-      <div className={`chart-wrap ${measuring ? "measuring" : ""}`}>
-        <div ref={container} className="chart" data-testid="chart" data-candles={loaded} data-currency={shown} />
+      <div className={`chart-wrap ${measuring ? "measuring" : ""} ${tool ? "drawing" : ""}`}>
+        <div
+          ref={container}
+          className="chart"
+          data-testid="chart"
+          data-candles={loaded}
+          data-currency={shown}
+          data-drawings={draw.drawings.length}
+        />
+        {tool && (
+          <div className="measure-box" data-testid="draw-hint" aria-live="polite">
+            {draw.placing?.kind === "trend" ? "Now the end point" : TOOLS.find((t) => t.kind === tool)!.hint} · Esc to cancel
+          </div>
+        )}
+        {!tool && draw.selected && (
+          <div className="draw-toolbar" role="toolbar" aria-label="Selected drawing">
+            <span className="muted">{TOOLS.find((t) => t.kind === draw.selected!.kind)!.name}</span>
+            {DRAW_COLORS.map((c) => (
+              <button
+                key={c}
+                className={`swatch ${draw.selected!.color === c ? "active" : ""}`}
+                style={{ background: c }}
+                aria-label={`Color ${c}`}
+                aria-pressed={draw.selected!.color === c}
+                onClick={() => draw.recolor(draw.selected!.id, c)}
+              />
+            ))}
+            <button className="tool danger" onClick={() => draw.remove(draw.selected!.id)}>
+              Delete
+            </button>
+          </div>
+        )}
+        {draw.error && (
+          <div className="draw-error" role="alert">
+            {draw.error}
+          </div>
+        )}
         {loaded === 0 && (
           <div className={`chart-overlay ${error ? "error" : ""}`} role="status">
             {error ? `Could not load ${symbol}: ${error}` : `Loading ${symbol} ${timeframe} chart…`}
