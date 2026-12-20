@@ -1,6 +1,6 @@
 # Playbook
 
-Human-readable version of `app/core/playbook.py`. Thresholds live in `app/config.py`.
+Human-readable version of `backend/app/core/playbook.py`. Thresholds live in `backend/app/config.py`.
 
 1. **Daily bias:** LONG if 1D close > EMA200 with rising 10-day highs and lows (HH/HL); SHORT inverse.
    Crypto spot is LONG-only. Daily data is used up to the previous close only.

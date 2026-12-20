@@ -1,4 +1,4 @@
-"""Deterministic playbook (docs/playbook.md). Same inputs always give the same output, so it is backtestable."""
+"""Deterministic playbook (docs/PLAYBOOK.md). Same inputs always give the same output, so it is backtestable."""
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta

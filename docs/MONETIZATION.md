@@ -6,6 +6,18 @@
 
 ---
 
+## Contents
+
+1. [Recommendation](#1-recommendation)
+2. [Regulatory map (EU / Germany)](#2-regulatory-map-eu--germany)
+3. [Revenue streams](#3-revenue-streams-ranked-by-riskeffort)
+4. [Pricing](#4-pricing-assumptions-validate-with-beta-users)
+5. [Go-to-market](#5-go-to-market)
+6. [MAR disclosure template](#6-mar-disclosure-template-per-published-signal)
+7. [Sources](#sources)
+
+---
+
 ## 1. Recommendation
 
 Sell **software**, not **recommendations**. Start as a self-directed analysis tool (screener + playbook engine +
@@ -13,6 +25,11 @@ narrative audit) where the user chooses watchlist, rules and risk settings. Add 
 a verified track record and a legal opinion. Never run copy trading or execute trades for customers.
 
 Order: build and use privately (3–6 months) → public track record → legal check → paid tool → optional signal feed.
+
+```mermaid
+flowchart LR
+    A["Private use<br/>3–6 months"] --> B["Public track record"] --> C["Legal check"] --> D["Paid tool"] --> E["Signal feed<br/>(optional)"]
+```
 
 ---
 
@@ -25,6 +42,17 @@ Order: build and use privately (3–6 months) → public track record → legal 
 | Signal tailored to the user's situation or presented as suitable for them (e.g. "buy 37 shares" computed from their account and risk profile) | **Investment advice** (Anlageberatung) | Needs a BaFin licence (§ 32 KWG / WpIG). Unlicensed advice is a criminal offence (§ 54 KWG, § 82 WpIG). |
 | Auto-execution or copy trading on customer accounts | Portfolio management / investment brokerage | Licence required. BaFin attributes the signal provider's decisions to the platform. **Out of scope.** |
 | Crypto signals | MiCA: "advice on crypto-assets" is a CASP service needing authorisation. Germany's transition ended 31 Dec 2025 (KMAG § 50). ESMA says MiCA advice is interpreted like MiFID II advice. | Public, non-personal crypto signals are probably not "advice", but this is **unverified** → part of the lawyer check. |
+
+```mermaid
+flowchart TD
+    Q1{"Does the user set the rules<br/>and get computed results?"} -- yes --> T1["Software tool<br/>disclaimers, consumer law, data licences"]
+    Q1 -- no --> Q2{"Same named-symbol signal<br/>for every subscriber?"}
+    Q2 -- yes --> T2["Investment recommendation (MAR Art. 20)<br/>disclosures + BaFin notice § 86 WpHG"]
+    Q2 -- no --> Q3{"Tailored to the user's account<br/>or presented as suitable?"}
+    Q3 -- yes --> T3["Investment advice<br/>BaFin licence required"]
+    Q3 -- no --> Q4{"Orders on customer accounts<br/>or copy trading?"}
+    Q4 -- yes --> T4["Portfolio management / brokerage<br/>out of scope"]
+```
 
 ### Design rules that follow from this
 

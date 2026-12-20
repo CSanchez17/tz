@@ -1,4 +1,4 @@
-"""Alpaca paper trading. Only for your own account; never route orders for other people (see MONETIZATION.md)."""
+"""Alpaca paper trading. Only for your own account; never route orders for other people (see docs/MONETIZATION.md)."""
 
 import httpx
 

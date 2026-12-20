@@ -18,7 +18,6 @@ COPY backend/requirements.txt ./
 RUN pip install -r requirements.txt
 
 COPY backend/app ./app
-COPY backend/docs ./docs
 COPY --from=web /app/frontend/dist /app/frontend/dist
 
 RUN useradd --create-home --uid 10001 traderz

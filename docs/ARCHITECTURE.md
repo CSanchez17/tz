@@ -5,6 +5,28 @@ LLMs only read text (news, filings, transcripts) and return structured, logged, 
 
 > v3 is a review of the v2.0 plan. All versions, prices and model specs were checked on 2026-12-17.
 > Section 9 lists what changed from v2.0 and why. Section 10 lists the implementation status.
+> What is planned next is in [ROADMAP.md](ROADMAP.md).
+
+---
+
+## Contents
+
+- [1. Core principles](#1-core-principles)
+- [2. Technology stack](#2-technology-stack)
+  - [System overview](#system-overview)
+- [3. Pipeline](#3-pipeline)
+  - [Daily strategies and alerts](#daily-strategies-and-alerts)
+- [4. Repository structure](#4-repository-structure)
+  - [Database tables](#database-tables)
+- [5. Playbook (implemented in core/playbook.py)](#5-playbook-implemented-in-coreplaybookpy)
+  - [5.1 Daily technical-analysis strategies (core/strategies.py)](#51-daily-technical-analysis-strategies-corestrategiespy)
+- [6. Contracts](#6-contracts)
+- [7. Dashboard (Phase 4)](#7-dashboard-phase-4)
+- [8. Roadmap](#8-roadmap)
+- [9. What changed from v2.0 and why](#9-what-changed-from-v20-and-why)
+  - [Cloud cost estimate (assumptions marked)](#cloud-cost-estimate-assumptions-marked)
+  - [Open points](#open-points)
+- [10. Implementation status](#10-implementation-status)
 
 ---
 
@@ -39,30 +61,97 @@ LLMs only read text (news, filings, transcripts) and return structured, logged, 
 | Frontend | Vite + React + TypeScript + Lightweight Charts v5.4 | FastAPI is already the backend, so Next.js SSR is not needed. Keep the TradingView attribution logo (`attributionLogo`, on by default). |
 | Alerts / execution | Telegram Bot API; Alpaca **paper** trading | Live execution only for your own account. |
 
+### System overview
+
+```mermaid
+flowchart TD
+    subgraph Sources["External data"]
+        MD["Prices<br/>Alpaca · Massive · yfinance · ccxt"]
+        TXT["Text<br/>Finnhub · yfinance news · SEC EDGAR"]
+        TV["TradingView webhook"]
+    end
+    subgraph Backend["FastAPI backend (Python)"]
+        PROV["Providers + price cache"]
+        SCAN["Scanner + scheduler"]
+        CORE["core/: playbook, strategies, verdict,<br/>buy and exit plans, chart reading, risk"]
+        LLM["agents/: triage + narrative audit<br/>(optional, gated, budgeted)"]
+        ALR["Smart alerts"]
+        API["REST + WebSocket API"]
+    end
+    DB[("PostgreSQL<br/>(SQLite in tests)")]
+    UI["React dashboard"]
+    OUT["Telegram · Alpaca paper orders"]
+
+    MD --> PROV --> CORE
+    TXT --> LLM
+    TV --> API
+    SCAN --> CORE
+    CORE <--> LLM
+    CORE --> DB
+    PROV <--> DB
+    DB --> ALR --> OUT
+    ALR --> API
+    API <--> DB
+    UI <--> API
+```
+
 ---
 
 ## 3. Pipeline
 
-```text
-[APScheduler: stocks on bar close in NYSE hours | crypto 24/7]   [TradingView webhook]
-                         └──────────────┬──────────────┘
-                                        ▼
- 1. Ingest           OHLCV (Alpaca/Massive | ccxt) + news (Finnhub) + EDGAR (stocks only)
- 2. Dedup            INSERT ... ON CONFLICT (symbol, timeframe, bar_ts) DO NOTHING -> stop if exists
- 3. Features         EMA20/50/200, RSI14, ATR14, VWAP, RVOL, swing S/R          (Python, 0 VRAM)
- 4. Playbook         Deterministic rules from section 5 -> candidate LONG/SHORT or NO_TRADE
-                     NO_TRADE -> log and stop (most bars end here)
- 5. Text triage      Local Qwen3.8-27B: dedupe/summarise news, tag catalysts, hype flag (JSON)
- 6. Forensic audit   Cloud model (Opus 5.5 default), ONLY if: earnings/8-K/10-K in last 48h, RVOL >= 2.0,
-   (optional)        or price-vs-news divergence -> NarrativeAudit (structured output)
-                     Respects MONTHLY_CLOUD_BUDGET_USD; non-urgent filings go via Batch API
- 7. Risk engine      Veto, stop distance, R:R, position size                    (Python)
- 8. Output           Postgres + WebSocket to dashboard | Telegram ticket | optional Alpaca paper order
- 9. Outcome tracker  Marks each signal TP1/TP2/SL/expired from later bars -> metrics
+```mermaid
+flowchart TD
+    T1["Scheduler: stocks on bar close in NYSE hours, crypto 24/7"] --> ING
+    T2["TradingView webhook"] --> ING
+    ING["1. Ingest<br/>OHLCV + news + EDGAR (stocks only)"] --> DED{"2. Dedup<br/>(symbol, timeframe, bar_ts) exists?"}
+    DED -- yes --> STOP1(["stop"])
+    DED -- no --> FEAT["3. Features<br/>EMA20/50/200, RSI14, ATR14, VWAP, RVOL, swing S/R"]
+    FEAT --> PB{"4. Playbook<br/>(section 5)"}
+    PB -- NO_TRADE --> LOG(["log and stop<br/>(most bars)"])
+    PB -- LONG / SHORT --> TRI["5. Text triage<br/>local model, optional"]
+    TRI --> GATE{"6. Audit trigger?<br/>filing in 48h, RVOL ≥ 2,<br/>price-vs-news divergence"}
+    GATE -- yes, within budget --> AUD["Narrative audit<br/>structured output"]
+    GATE -- no --> RISK
+    AUD --> RISK["7. Risk engine<br/>veto, stop distance, R:R, size"]
+    RISK --> OUT["8. Output<br/>Postgres · WebSocket · Telegram · paper order"]
+    OUT --> TRK["9. Outcome tracker<br/>TP1 / TP2 / SL / expired"]
 ```
+
+| Step | What happens | Where |
+| :--- | :--- | :--- |
+| 1. Ingest | OHLCV (Alpaca/Massive or ccxt), news (Finnhub), EDGAR filings for stocks | `services/market_provider.py`, `news_provider.py`, `sec_collector.py` |
+| 2. Dedup | `INSERT ... ON CONFLICT (symbol, timeframe, bar_ts) DO NOTHING`; stop if the bar exists | `pipeline.py`, `db/models.py` |
+| 3. Features | Indicators in Python, no VRAM | `core/indicators.py` |
+| 4. Playbook | Deterministic rules → candidate LONG/SHORT or NO_TRADE | `core/playbook.py` |
+| 5. Text triage | Local model dedupes and summarises news, tags catalysts, hype flag (JSON) | `agents/triage.py` |
+| 6. Forensic audit | Only on high-signal events, capped by `MONTHLY_CLOUD_BUDGET_USD` | `agents/forensic_auditor.py` |
+| 7. Risk engine | Veto, stop distance, R:R, position size | `core/risk_engine.py` |
+| 8. Output | Store, push to the dashboard, Telegram ticket, optional Alpaca paper order | `scanner.py`, `services/telegram_notifier.py`, `services/broker.py` |
+| 9. Outcome tracker | Grades each signal from later bars | `core/outcome.py` |
 
 Key change vs v2.0: the playbook runs **before** any LLM, so LLMs are only called on the few bars that already
 qualify. That cuts local and cloud calls by an order of magnitude.
+
+### Daily strategies and alerts
+
+```mermaid
+sequenceDiagram
+    participant S as Scheduler / POST /api/scan
+    participant M as Market data
+    participant C as core (strategies, verdict, exit plan)
+    participant D as Database
+    participant A as smart_alerts
+    participant U as Dashboard (WebSocket)
+    participant T as Telegram
+    S->>M: daily + hourly bars per watchlist symbol
+    M-->>C: OHLCV
+    C->>D: strategy_alerts (one per strategy, symbol, bar)
+    S->>A: run after every scan
+    A->>D: read positions, verdict_state, events
+    A->>D: store new deduplicated alerts
+    A-->>U: smart_alert / strategy alert
+    A-->>T: same alert as a message
+```
 
 ---
 
@@ -70,37 +159,60 @@ qualify. That cuts local and cloud calls by an order of magnitude.
 
 ```text
 Traderz/
-├── ARCHITECTURE.md · MONETIZATION.md · README.md
-├── docker-compose.yml               # PostgreSQL only
-├── .env.example
-├── .env.example
+├── README.md                     # overview, quick start, table of contents
+├── docs/
+│   ├── ARCHITECTURE.md           # this file
+│   ├── ROADMAP.md                # done, in progress, next
+│   ├── PLAYBOOK.md               # human-readable version of core/playbook.py
+│   └── MONETIZATION.md           # business model and EU/Germany regulatory notes
+├── Dockerfile · docker-compose.yml · redeploy.bat
+├── .env.example                  # copy to backend/.env
 ├── backend/
 │   ├── requirements.txt
 │   ├── app/
-│   │   ├── main.py                  # FastAPI: /health, /signals, /webhook/tradingview, /ws
-│   │   ├── config.py                # Settings from .env: risk limits, watchlist, model endpoints, budget
-│   │   ├── core/
-│   │   │   ├── indicators.py        # EMA, RSI, ATR, VWAP, RVOL, swing S/R
-│   │   │   ├── playbook.py          # Deterministic rules (section 5)
-│   │   │   └── risk_engine.py       # Veto, ATR stop check, R:R, position size
-│   │   ├── services/
-│   │   │   ├── market_provider.py   # Alpaca/Massive (stocks), ccxt (crypto), yfinance (dev)
-│   │   │   ├── news_provider.py     # Finnhub news + earnings calendar
-│   │   │   ├── sec_collector.py     # EDGAR filings + Form 4
-│   │   │   └── telegram_notifier.py
-│   │   ├── agents/
-│   │   │   ├── llm_client.py        # One OpenAI-compatible client for local and cloud
-│   │   │   ├── triage.py            # Local model: news summary + catalyst tags
-│   │   │   ├── forensic_auditor.py  # Opus 5.5 / GPT-6.3 Astra, gated + budgeted
-│   │   │   └── prompts.py
-│   │   ├── schemas/
-│   │   │   ├── trade_signal.py
-│   │   │   └── narrative_audit.py
-│   │   └── db/models.py             # signals, audits, outcomes
-│   ├── docs/playbook.md             # Human-readable version of playbook.py
-│   └── tests/
-└── frontend/                        # Phase 4: Vite + React + Lightweight Charts
+│   │   ├── main.py               # FastAPI routes (/api/*) and the WebSocket
+│   │   ├── config.py             # settings from .env: risk limits, watchlist seed, model endpoints, budget
+│   │   ├── pipeline.py           # scan one symbol end to end
+│   │   ├── scanner.py            # watchlist scans, alerts, scheduler
+│   │   ├── backtest.py           # walk-forward backtest CLI
+│   │   ├── realtime.py           # WebSocket broadcast
+│   │   ├── core/                 # pure math: indicators, playbook, risk engine, strategies, verdict inputs,
+│   │   │                         # buy plan, exit plan, chart reading, new listings, paper record, outcomes
+│   │   ├── services/             # I/O: market data, quotes, FX, market hours, events, news, SEC, regime,
+│   │   │                         # positions, watchlist, smart alerts, Telegram, broker, analysis
+│   │   ├── agents/               # LLM client, news triage, forensic auditor, prompts
+│   │   ├── schemas/              # Pydantic contracts (TradeSignal, NarrativeAudit, NewsTriage, Drawing)
+│   │   └── db/                   # SQLAlchemy models, session, Alembic migrations
+│   └── tests/                    # pytest: core math and API checks
+└── frontend/
+    ├── src/
+    │   ├── App.tsx · api.ts · format.ts · notify.ts
+    │   ├── components/           # one file per card / tab
+    │   └── chart/                # drawing tools (series primitive + hook)
+    ├── e2e/                      # Playwright UI and API tests (demo mode)
+    └── playwright.config.ts
 ```
+
+### Database tables
+
+```mermaid
+erDiagram
+    watchlist_items ||--o{ signals : "symbol"
+    watchlist_items ||--o{ strategy_alerts : "symbol"
+    watchlist_items ||--o{ drawings : "symbol"
+    watchlist_items ||--o| verdict_state : "symbol"
+    watchlist_items ||--o| target_weights : "symbol"
+    watchlist_items ||--o{ positions : "symbol"
+    watchlist_items ||--o{ smart_alerts : "symbol (nullable)"
+    watchlist_items ||--o{ price_bars : "symbol + timeframe"
+    llm_usage {
+        string model
+        float cost_usd "summed per month for the budget cap"
+    }
+```
+
+Tables are linked by `symbol`, not by foreign keys, so removing a watchlist entry keeps its history. The paper record
+(`core/paper.py`) is computed from `strategy_alerts` and has no table of its own.
 
 ---
 
@@ -189,13 +301,7 @@ viewer's time zone.
 
 ## 8. Roadmap
 
-| Phase | Scope | Exit criterion |
-| :--- | :--- | :--- |
-| 1. Data & math | Providers, indicators, playbook, risk engine, tests | Indicators match a reference (e.g. TradingView) on 3 symbols; tests green. |
-| 2. Backtest | Run playbook over 2–5 years of history, walk-forward, fees + slippage | Positive expectancy out-of-sample vs buy-and-hold. If not, fix rules before adding any LLM. |
-| 3. Shadow mode + local LLM | Live scheduler, Postgres logging, Qwen3.8 triage, Telegram alerts | 4+ weeks running without manual fixes. |
-| 4. Forensic auditor | Cloud audit (Opus 5.5 default) behind triggers and budget cap | Show that vetoed trades performed worse than non-vetoed ones. Otherwise drop the veto. |
-| 5. Dashboard + paper trading | React UI, Alpaca paper orders | **≥ 200 paper trades** or 3+ months before any live money. 50 signals are too few to tell skill from luck. |
+Moved to [ROADMAP.md](ROADMAP.md) (phases, exit criteria, done / in progress / next).
 
 ---
 
