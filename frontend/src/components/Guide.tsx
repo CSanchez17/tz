@@ -132,7 +132,7 @@ export default function Guide({ onStartTour }: Props) {
             <b>breakdown</b> (a close beyond a level), a <b>false breakout</b> (back inside within three days), a{" "}
             <b>sweep</b> (the high or low pierces a level but the close comes back; a trader-community hypothesis, not
             a validated signal) and RSI <b>divergences</b>. The
-            commentary is written in Spanish from those numbers only. Pick <b>Chart reading</b> under the chart to draw
+            commentary is written from those numbers only. Pick <b>Chart reading</b> under the chart to draw
             the levels and marks.
           </dd>
           <dt>Exit plan</dt>

@@ -52,12 +52,12 @@ def test_new_listing_uses_first_day_levels():
     r = chart_read.read(frame(c))
     assert r["short_history"] and r["sessions"] == 21
     assert any(abs(l["price"] - 100) < 1 for l in r["supports"])  # first day high and low, clustered
-    assert "Historial corto" in " ".join(chart_commentary.commentary("NEW", r))
+    assert "Short history" in " ".join(chart_commentary.commentary("NEW", r))
 
 
-def test_commentary_is_spanish_and_uses_levels():
+def test_commentary_is_english_and_uses_levels():
     r = chart_read.read(frame(wave()))
     text = " ".join(chart_commentary.commentary("TEST", r))
-    assert text.startswith("TEST cierra en")
-    assert "Resistencias encima" in text and "Soportes debajo" in text
-    assert "Qué vigilar" in text
+    assert text.startswith("TEST closed at")
+    assert "Resistance above" in text and "Support below" in text
+    assert "What to watch" in text

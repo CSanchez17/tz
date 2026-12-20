@@ -292,6 +292,8 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .today-banner { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
 .today-event { flex: 1 1 260px; }
 .col.center { overflow-y: auto; }
+/* Cards in the scrolling centre column keep their natural height; shrinking them made content spill over the next card. */
+.col.center > * { flex-shrink: 0; }
 .today-event[open] { max-height: 180px; overflow: auto; }
 .today-event { background: #1d1a0b; border: 1px solid #4a3810; border-radius: 8px; padding: 4px 10px; margin: 0; font-size: 13px; }
 .today-event.now { background: #2a1d07; border-color: #b45309; }

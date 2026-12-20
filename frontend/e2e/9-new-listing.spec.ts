@@ -27,7 +27,7 @@ test.describe("new listing (recent IPO)", () => {
       await expect(ta.getByTestId("rules-ready")).toContainText("Donchian breakout");
       const bp = page.getByRole("region", { name: "Buy plan" });
       await expect(bp.getByTestId("tranche-1")).toContainText("(1/2)");
-      await expect(page.getByRole("region", { name: "Chart reading" }).getByTestId("read-commentary")).toContainText("Historial corto");
+      await expect(page.getByRole("region", { name: "Chart reading" }).getByTestId("read-commentary")).toContainText("Short history");
     } finally {
       await page.goto("about:blank");
       expect((await request.delete("/api/watchlist/NEWIPO")).ok()).toBeTruthy();

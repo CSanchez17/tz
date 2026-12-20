@@ -261,7 +261,7 @@ def get_chart_read(symbol: str) -> dict:
     """Chart reading from daily OHLCV: levels, range, breakouts, sweeps, divergences and a written commentary."""
     ac = wl_service.current()[_known(symbol)]
     r = chart_read.read(get_bars(symbol, ac, "1d", 1500))
-    return {"symbol": symbol, "reading": r, "lang": "es",
+    return {"symbol": symbol, "reading": r, "lang": "en",
             "commentary": chart_commentary.commentary(symbol, r) if r else []}
 
 
