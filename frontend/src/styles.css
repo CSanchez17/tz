@@ -349,3 +349,9 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 /* New listing (recent IPO) */
 .new-listing { background: var(--panel-2); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
 .new-listing p { margin: 3px 0; }
+
+/* Full-size chart */
+.chart-card.full { position: fixed; inset: 0; z-index: 1000; height: 100vh; height: 100dvh; min-height: 0; border-radius: 0; border: none; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+.chart-card.full .chart-wrap, .chart-card.full .chart { min-height: 0; }
+body.chart-full-open { overflow: hidden; }
+button.tool.expand { flex: none; }

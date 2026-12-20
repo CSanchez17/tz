@@ -149,6 +149,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const [active, setActive] = useState<string[]>(() => stored("traderz.indicators", DEFAULT_INDICATORS));
   const [choice, setChoice] = useState<string>(() => stored("traderz.currency", ""));
   const [measuring, setMeasuring] = useState(false);
+  const [full, setFull] = useState(false);
   const [a, setA] = useState<Point | null>(null);
   const [b, setB] = useState<Point | null>(null);
   const [preview, setPreview] = useState<Point | null>(null);
@@ -379,6 +380,24 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  // Full size: the card covers the viewport (autoSize resizes the chart). Native fullscreen is
+  // best-effort on top, so phones also hide the browser bar; leaving it (Esc, Android back) closes the view.
+  useEffect(() => {
+    if (!full) return;
+    document.body.classList.add("chart-full-open");
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
+    const onFs = () => !document.fullscreenElement && setFull(false);
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFs);
+    document.documentElement.requestFullscreen?.().catch(() => undefined);
+    return () => {
+      document.body.classList.remove("chart-full-open");
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFs);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+    };
+  }, [full]);
+
   const toggleMeasure = () => {
     setMeasuring((m) => !m);
     setA(null);
@@ -431,7 +450,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const cur = shown === "USD" ? "$" : `${shown} `;
   const last = record?.signal;
   return (
-    <div className="card chart-card grow" data-tour="chart">
+    <div className={`card chart-card grow ${full ? "full" : ""}`} data-tour="chart" data-testid="chart-card">
       <div className="card-title chart-title">
         <div className="title-group">
           <h2>
@@ -485,6 +504,14 @@ export default function TradingChart({ symbol, name, record, currency: native = 
         </div>
         {last && <span className="muted num">{last.action} setup · R:R {record?.risk?.reward_risk ?? "–"}</span>}
         {timeframe === "1h" && <span className="muted chart-hint">Buy/sell arrows show on the 1d chart</span>}
+        <button
+          className="tool expand"
+          aria-pressed={full}
+          onClick={() => setFull((f) => !f)}
+          title={full ? "Back to the normal view (Esc)" : "Show the chart in full size"}
+        >
+          {full ? "✕ Close" : "⛶ Full size"}
+        </button>
       </div>
       <div className={`chart-wrap ${measuring ? "measuring" : ""}`}>
         <div ref={container} className="chart" data-testid="chart" data-candles={loaded} data-currency={shown} />
