@@ -248,4 +248,23 @@ test.describe("dashboard", () => {
     await expect(perf).toContainText("LONG");
     await expect(perf).toContainText("Cloud spend (month)");
   });
+
+  test("paper record turns every BUY alert into a pretend trade", async ({ page, request }) => {
+    await request.post("/api/scan", { data: {} });
+    const paper = await (await request.get("/api/paper")).json();
+    const alerts = await (await request.get("/api/alerts")).json();
+    const buys = alerts.filter((a: { action: string }) => a.action === "BUY").length;
+    expect(paper.trades.length).toBe(buys);
+    const trade = paper.trades.find((t: { symbol: string; strategy: string }) => t.symbol === "BREAKOUT" && t.strategy === "donchian_55_20");
+    expect(trade.open).toBe(true);
+    expect(typeof trade.return_pct).toBe("number");
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Performance" }).click();
+    const card = page.getByRole("region", { name: "Paper record" });
+    await expect(card.getByRole("table", { name: "Paper record by strategy" })).toContainText("Donchian breakout");
+    const row = card.getByRole("table", { name: "Pretend trades" }).getByRole("row").filter({ hasText: "BREAKOUT" }).first();
+    await expect(row).toContainText("still holding");
+    await expect(row).toContainText(/[+-]?\d+\.\d{2}% so far/);
+  });
 });

@@ -449,6 +449,33 @@ export interface Performance {
   cloud_budget_usd: number;
 }
 
+export interface PaperTrade {
+  strategy: string;
+  strategy_name: string;
+  symbol: string;
+  entry_date: string;
+  entry_price: number;
+  exit_date: string | null;
+  exit_price: number | null;
+  open: boolean;
+  return_pct: number | null;
+}
+
+export interface PaperSummary {
+  strategy: string;
+  strategy_name: string;
+  closed: number;
+  open: number;
+  win_rate: number | null;
+  avg_return_pct: number | null;
+  total_return_pct: number;
+}
+
+export interface PaperRecord {
+  trades: PaperTrade[];
+  summary: PaperSummary[];
+}
+
 export interface PublicConfig {
   data_mode: string;
   paper_trading: boolean;
@@ -530,6 +557,7 @@ export const api = {
   scan: () => request<SignalRecord[]>("/api/scan", { method: "POST", body: "{}" }),
   paperOrder: (id: number) => request<{ order_id: string }>(`/api/signals/${id}/paper-order`, { method: "POST" }),
   performance: () => request<Performance>("/api/performance"),
+  paper: () => request<PaperRecord>("/api/paper"),
 };
 
 export type LiveEvent =

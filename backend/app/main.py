@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app import scanner
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
-from app.core import buy_plan, chart_commentary, chart_read, strategies
+from app.core import buy_plan, chart_commentary, chart_read, paper, strategies
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
@@ -455,6 +455,24 @@ def performance(db: Session = Depends(get_db)) -> dict:
         "cloud_spend_month_usd": round(spent_this_month(db), 2),
         "cloud_budget_usd": settings.monthly_cloud_budget_usd,
     }
+
+
+@app.get("/api/paper")
+def paper_record(db: Session = Depends(get_db)) -> dict:
+    """Every live strategy BUY/SELL alert replayed as a pretend trade, to see whether following them makes money."""
+    alerts = [a.to_dict() for a in db.scalars(select(StrategyAlert).order_by(StrategyAlert.bar_ts, StrategyAlert.id))]
+    for a in alerts:
+        a["bar_ts"] = a["bar_ts"].isoformat()
+    held = {a["symbol"]: a["asset_class"] for a in alerts}
+    last: dict[str, float | None] = {}
+    for symbol, asset_class in held.items():
+        try:
+            bars = get_bars(symbol, asset_class, "1d", 5)
+            last[symbol] = float(bars["close"].iloc[-1]) if not bars.empty else None
+        except Exception:
+            log.warning("no last price for %s", symbol, exc_info=True)
+            last[symbol] = None
+    return paper.record(alerts, last, {s.id: s.name for s in strategies.STRATEGIES})
 
 
 @app.websocket("/api/ws")

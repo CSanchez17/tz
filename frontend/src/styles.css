@@ -366,3 +366,6 @@ button.tool.expand { flex: none; }
 .draw-toolbar .danger { color: #fca5a5; border-color: #7f1d1d; }
 .draw-error { position: absolute; bottom: 36px; left: 8px; z-index: 6; background: #3f1216; color: #fecaca; border-radius: 8px; padding: 4px 10px; font-size: 12px; }
 @media (pointer: coarse) { .draw-toolbar .swatch { width: 28px; height: 28px; } .draw-tools button { min-height: 32px; } }
+
+/* Paper record */
+.paper-card { grid-column: 1 / -1; }
