@@ -173,3 +173,21 @@ class Drawing(Base):
     def to_dict(self) -> dict:
         return {"id": self.id, "symbol": self.symbol, "timeframe": self.timeframe, "kind": self.kind,
                 "points": self.points, "color": self.color}
+
+
+class PriceBar(Base):
+    """A closed OHLCV bar from the market data source, kept so later reads only fetch bars after the last one.
+
+    `ts` is the bar's open time in UTC.
+    """
+
+    __tablename__ = "price_bars"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    timeframe: Mapped[str] = mapped_column(String(8), primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    open: Mapped[float] = mapped_column(Float)
+    high: Mapped[float] = mapped_column(Float)
+    low: Mapped[float] = mapped_column(Float)
+    close: Mapped[float] = mapped_column(Float)
+    volume: Mapped[float] = mapped_column(Float)

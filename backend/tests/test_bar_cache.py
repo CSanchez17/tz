@@ -1,22 +1,78 @@
 import pandas as pd
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
+from app.db import session as db_session
+from app.services import bar_store
 from app.services import market_provider as mp
 
+NOW = pd.Timestamp("2026-12-18 12:00", tz="UTC")
 
-def test_live_bars_are_cached_across_limits(monkeypatch):
-    calls = []
-    idx = pd.date_range("2025-01-01", periods=600, freq="D", tz="UTC")
-    frame = pd.DataFrame({c: 1.0 for c in mp.COLUMNS}, index=idx)
 
-    def fake_fetch(symbol, asset_class, timeframe, limit):
-        calls.append((symbol, timeframe, limit))
-        return frame
+def bars(start: str, periods: int, close: float = 100.0) -> pd.DataFrame:
+    idx = pd.date_range(start, periods=periods, freq="D", tz="UTC")
+    return pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1e3}, index=idx)
 
+
+class Source:
+    """Stands in for yfinance/Kraken: knows a history and records what it was asked for."""
+
+    def __init__(self, history: pd.DataFrame):
+        self.history, self.calls = history, []
+
+    def __call__(self, symbol, asset_class, timeframe, limit, since=None):
+        self.calls.append(since)
+        df = self.history
+        return df[df.index >= since] if since is not None else df.tail(limit)
+
+
+@pytest.fixture
+def source(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path / 'bars.db'}")
+    db_session.migrate(engine)
+    monkeypatch.setattr(db_session, "SessionLocal", sessionmaker(engine))
     monkeypatch.setattr(mp.settings, "data_mode", "live")
-    monkeypatch.setattr(mp.settings, "alpaca_api_key", "")
-    monkeypatch.setattr(mp, "_fetch_bars", fake_fetch)
+    monkeypatch.setattr(mp, "drop_open_bar", lambda df, tf, now=None: df[df.index + mp.TF_DELTA[tf] <= NOW])
+    src = Source(bars("2025-01-01", 600))
+    monkeypatch.setattr(mp, "_fetch_bars", src)
     mp._cache.clear()
+    yield src
+    mp._cache.clear()
+
+
+def test_first_read_stores_history_then_only_new_bars_are_fetched(source):
     assert len(mp.get_bars("NVDA", "STOCK", "1d", 300)) == 300
     assert len(mp.get_bars("NVDA", "STOCK", "1d", 10)) == 10
-    assert len(calls) == 1  # yfinance-style source: one download serves every limit
+    assert source.calls == [None]  # one download serves every limit until the cache expires
+    assert len(bar_store.load("NVDA", "1d")) == 600
+
+    last = source.history.index[-1]
+    source.history = pd.concat([source.history, bars("2026-08-24", 2, close=105.0)])
+    mp._cache.clear()  # e.g. after a restart: the stored bars are read back from the database
+    df = mp.get_bars("NVDA", "STOCK", "1d", 1000)
+    assert source.calls == [None, last]  # asked only from the last stored bar on
+    assert len(df) == 602 and df["close"].iloc[-1] == 105.0
+    assert bar_store.load("NVDA", "1d").equals(df)
+
+
+def test_split_or_gap_fetches_the_whole_history_again(source):
+    mp.get_bars("NVDA", "STOCK", "1d")
+    source.history = bars("2025-01-01", 601, close=10.0)  # 10:1 split re-based every price
     mp._cache.clear()
+    df = mp.get_bars("NVDA", "STOCK", "1d", 1000)
+    assert source.calls[-2:] == [source.history.index[-2], None]
+    assert len(df) == 601 and (bar_store.load("NVDA", "1d")["close"] == 10.0).all()
+
+
+def test_stored_bars_are_served_when_the_source_fails(source, monkeypatch):
+    mp.get_bars("NVDA", "STOCK", "1d")
+    mp._cache.clear()
+
+    def down(*a, **k):
+        raise ConnectionError("401 Invalid Crumb")
+
+    monkeypatch.setattr(mp, "_fetch_bars", down)
+    assert len(mp.get_bars("NVDA", "STOCK", "1d", 1000)) == 600
+    with pytest.raises(ConnectionError):  # nothing stored for this one
+        mp.get_bars("AAPL", "STOCK", "1d")

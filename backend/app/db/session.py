@@ -20,6 +20,8 @@ engine = create_engine(settings.database_url, **_kwargs)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 BASELINE = "0001"
+BASELINE_TABLES = ("drawings", "llm_usage", "positions", "signals", "smart_alerts", "strategy_alerts",
+                   "target_weights", "verdict_state", "watchlist_items")  # what migration 0001 creates
 
 
 def alembic_config(connection) -> Config:
@@ -39,7 +41,8 @@ def migrate(bind=engine) -> None:
         cfg = alembic_config(conn)
         tables = set(inspect(conn).get_table_names())
         if "alembic_version" not in tables and tables & set(Base.metadata.tables):
-            Base.metadata.create_all(conn)  # tables added before the baseline but missing here
+            # tables of the baseline that this database is missing; later tables come from their migrations
+            Base.metadata.create_all(conn, tables=[Base.metadata.tables[t] for t in BASELINE_TABLES])
             command.stamp(cfg, BASELINE)
         command.upgrade(cfg, "head")
 

@@ -25,7 +25,7 @@ def eurusd() -> pd.Series:
     else:
         from app.services.market_provider import _yfinance_bars
 
-        rates = _yfinance_bars("EURUSD=X", "1d", 2000)["close"].dropna()
+        rates = _yfinance_bars("EURUSD=X", "1d")["close"].dropna()
     rates.index = rates.index.tz_convert("UTC") if rates.index.tz else rates.index.tz_localize("UTC")
     rates = rates.sort_index()
     _cache = (now, rates)

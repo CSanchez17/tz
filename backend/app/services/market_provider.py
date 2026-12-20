@@ -2,6 +2,8 @@
 containing only closed bars."""
 
 import hashlib
+import logging
+import threading
 import time
 from functools import lru_cache
 from datetime import datetime, timedelta, timezone
@@ -12,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from app.config import AssetClass, settings
+from app.services import bar_store
 from app.services.market_hours import regular_hours_only
 
 Timeframe = Literal["1h", "1d"]
@@ -20,37 +23,81 @@ COLUMNS = ["open", "high", "low", "close", "volume"]
 
 
 CACHE_TTL = {"1h": 60.0, "1d": 300.0}  # seconds; bars close hourly/daily, so a short cache loses nothing
+FULL_HISTORY = {"1h": 2000, "1d": 2000}  # bars asked for when nothing is stored yet (yfinance sends its whole period)
+ADJUSTED = 0.01  # the last stored close moved by more than 1 %: the source re-based its history (split)
 _cache: dict[tuple, tuple[float, pd.DataFrame]] = {}
+_locks: dict[tuple, threading.Lock] = {}
+_locks_guard = threading.Lock()
+log = logging.getLogger(__name__)
 
 
 def get_bars(symbol: str, asset_class: AssetClass, timeframe: Timeframe, limit: int = 300) -> pd.DataFrame:
     if settings.data_mode == "demo":
         return _fetch_bars(symbol, asset_class, timeframe, limit)
-    # yfinance always downloads the full period, so one cached frame serves every limit; other sources fetch `limit`.
-    full_period = not (asset_class == "CRYPTO" or (settings.alpaca_api_key and not any(c in symbol for c in ".^")))
-    key = (symbol, timeframe, None if full_period else limit)
-    now = time.monotonic()
-    hit = _cache.get(key)
-    if hit and now - hit[0] < CACHE_TTL[timeframe]:
-        df = hit[1]
-    else:
-        df = _fetch_bars(symbol, asset_class, timeframe, 100_000 if full_period else limit)
-        _cache[key] = (now, df)
+    key = (symbol, timeframe)
+    with _locks_guard:
+        lock = _locks.setdefault(key, threading.Lock())
+    with lock:  # parallel scans of one symbol share one fetch
+        hit = _cache.get(key)
+        now = time.monotonic()
+        if hit and now - hit[0] < CACHE_TTL[timeframe]:
+            df = hit[1]
+        else:
+            df = _update(symbol, asset_class, timeframe, hit[1] if hit else None)
+            _cache[key] = (now, df)
     return drop_open_bar(df, timeframe).tail(limit)
 
 
-def _fetch_bars(symbol: str, asset_class: AssetClass, timeframe: Timeframe, limit: int) -> pd.DataFrame:
+def _update(symbol: str, asset_class: AssetClass, timeframe: Timeframe, known: pd.DataFrame | None) -> pd.DataFrame:
+    """Stored bars plus the ones the source closed since the last stored bar.
+
+    The fetch starts at the last stored bar, so that bar is fetched again: it replaces the stored copy, and when
+    it is missing (a gap the source can no longer fill) or its close moved (a split re-based the history), the
+    whole history is fetched again instead. If the source fails, the stored bars are returned as they are.
+    """
+    stored = known if known is not None else bar_store.load(symbol, timeframe)
+    try:
+        if not stored.empty:
+            since = stored.index[-1]
+            new = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe], since=since))
+            if since in new.index and abs(new.at[since, "close"] / stored.at[since, "close"] - 1) <= ADJUSTED:
+                new = new[new.index >= since]
+                bar_store.save(symbol, timeframe, new)
+                return pd.concat([stored[stored.index < since], new])
+        full = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe]))
+    except Exception:
+        if stored.empty:
+            raise
+        log.warning("bar update failed for %s %s, serving %d stored bars", symbol, timeframe, len(stored), exc_info=True)
+        return stored
+    if full.empty:
+        return stored
+    bar_store.save(symbol, timeframe, full, replace_all=True)
+    return full
+
+
+def _clean(df: pd.DataFrame) -> pd.DataFrame:
+    df = df[COLUMNS].dropna(subset=["open", "high", "low", "close"]).astype(float)
+    df["volume"] = df["volume"].fillna(0.0)
+    return df[~df.index.duplicated(keep="last")].sort_index()
+
+
+def _fetch_bars(
+    symbol: str, asset_class: AssetClass, timeframe: Timeframe, limit: int, since: pd.Timestamp | None = None
+) -> pd.DataFrame:
+    """Closed bars from the source: the last `limit`, or with `since` the ones from that bar open time on."""
     if settings.data_mode == "demo":
         df = demo_bars(symbol, timeframe, limit, settings.demo_now)
     elif asset_class == "CRYPTO":
-        df = _ccxt_bars(symbol, timeframe, limit)
+        df = _ccxt_bars(symbol, timeframe, limit, since)
     else:
         us_listed = not any(c in symbol for c in ".^")  # Alpaca serves US-listed stocks and ETFs only
         use_alpaca = settings.alpaca_api_key and us_listed
-        df = _alpaca_bars(symbol, timeframe, limit) if use_alpaca else _yfinance_bars(symbol, timeframe, limit)
+        df = _alpaca_bars(symbol, timeframe, limit, since) if use_alpaca else _yfinance_bars(symbol, timeframe, since)
         if timeframe == "1h":
             df = regular_hours_only(df, symbol)
-    return drop_open_bar(df, timeframe).tail(limit)
+    df = drop_open_bar(df, timeframe)
+    return df[df.index >= since] if since is not None else df.tail(limit)
 
 
 def drop_open_bar(df: pd.DataFrame, timeframe: Timeframe, now: datetime | None = None) -> pd.DataFrame:
@@ -58,24 +105,26 @@ def drop_open_bar(df: pd.DataFrame, timeframe: Timeframe, now: datetime | None =
     return df[df.index + TF_DELTA[timeframe] <= now]
 
 
-def _ccxt_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFrame:
+def _ccxt_bars(symbol: str, timeframe: Timeframe, limit: int, since: pd.Timestamp | None = None) -> pd.DataFrame:
     import ccxt
 
     exchange = getattr(ccxt, settings.crypto_exchange)({"enableRateLimit": True})
-    rows = exchange.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit + 1)
+    # Kraken's `since` is exclusive: start one bar earlier so the `since` bar itself comes back
+    since_ms = int((since - TF_DELTA[timeframe]).timestamp() * 1000) if since is not None else None
+    rows = exchange.fetch_ohlcv(symbol, timeframe=timeframe, since=since_ms, limit=limit + 1)
     df = pd.DataFrame(rows, columns=["ts", *COLUMNS])
     df.index = pd.to_datetime(df.pop("ts"), unit="ms", utc=True)
     return df
 
 
-def _alpaca_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFrame:
+def _alpaca_bars(symbol: str, timeframe: Timeframe, limit: int, since: pd.Timestamp | None = None) -> pd.DataFrame:
     # Calendar days to cover `limit` bars: ~252 trading days/year; hourly bars include extended hours (>= 7/day).
     trading_days = limit if timeframe == "1d" else limit // 7 + 1  # 7 regular-session bars per day
     days_back = int(trading_days * 365 / 252) + 7
     params = {
         "symbols": symbol,
         "timeframe": "1Hour" if timeframe == "1h" else "1Day",
-        "start": (datetime.now(timezone.utc) - timedelta(days=days_back)).strftime("%Y-%m-%d"),
+        "start": (since or datetime.now(timezone.utc) - timedelta(days=days_back)).strftime("%Y-%m-%d"),
         "limit": 10_000,  # hourly bars include extended hours, filtered later
         "adjustment": "split",
         "feed": settings.alpaca_feed,
@@ -108,12 +157,14 @@ def _yf():
     return yf
 
 
-def _yfinance_bars(symbol: str, timeframe: Timeframe, limit: int) -> pd.DataFrame:
-    """Development fallback only: unofficial source, not licensed for commercial use."""
+def _yfinance_bars(symbol: str, timeframe: Timeframe, since: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Development fallback only: unofficial source, not licensed for commercial use. Hourly bars reach back 730 days."""
     yf = _yf()
 
-    period = "730d" if timeframe == "1h" else "5y"
-    df = yf.download(symbol, interval=timeframe, period=period, auto_adjust=False, progress=False, multi_level_index=False)
+    window = {"period": "730d" if timeframe == "1h" else "5y"}
+    if since is not None and (timeframe == "1d" or datetime.now(timezone.utc) - since < timedelta(days=720)):
+        window = {"start": since.strftime("%Y-%m-%d")}
+    df = yf.download(symbol, interval=timeframe, auto_adjust=False, progress=False, multi_level_index=False, **window)
     df = df.rename(columns=str.lower)[COLUMNS]
     df.index = df.index.tz_convert("UTC") if df.index.tz else df.index.tz_localize("UTC")
     return df
