@@ -135,8 +135,10 @@ def run(db: Session, watchlist: dict[str, AssetClass]) -> list[SmartAlert]:
     rows = analysis.overview(watchlist)
     by_symbol = {r["symbol"]: r for r in rows}
     out: list[SmartAlert] = []
-    for step in (lambda: verdict_changes(db, rows), lambda: position_alerts(db, watchlist, by_symbol),
-                 lambda: calendar_alerts(db), lambda: rebalance_alerts(db, watchlist)):
+    steps = [lambda: verdict_changes(db, rows), lambda: calendar_alerts(db), lambda: rebalance_alerts(db, watchlist)]
+    if settings.personal_advice:  # stop/target alerts per position are personal advice
+        steps.insert(1, lambda: position_alerts(db, watchlist, by_symbol))
+    for step in steps:
         try:
             out += step()
         except Exception:

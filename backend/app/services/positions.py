@@ -120,6 +120,8 @@ def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict
             row["stop"] = verdict["next_sell"]["price"] if verdict.get("next_sell") else None
         if asset_class is not None:
             row["plan"] = position_plan(p, asset_class, row["stop"])
+        if not settings.personal_advice:
+            row |= {"action": None, "advice": "", "stop": None, "plan": None}
         out.append(row)
     total_rows = [
         {"currency": c, "cost": round(t["cost"], 2), "value": round(t["value"], 2), "pnl": round(t["value"] - t["cost"], 2),
@@ -131,4 +133,4 @@ def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict
     except Exception:
         log.warning("allocation failed", exc_info=True)
         alloc = None
-    return {"positions": out, "totals": total_rows, "allocation": alloc}
+    return {"positions": out, "totals": total_rows, "allocation": alloc, "personal_advice": settings.personal_advice}

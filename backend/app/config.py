@@ -107,6 +107,10 @@ class Settings(BaseSettings):
     macro_block_hours: int = 4
     macro_events: list[str] = []  # ISO-8601 UTC times of CPI/FOMC/NFP releases, e.g. ["2027-01-13T13:30:00Z"]
 
+    # Keep/sell advice and exit plans per position. Personal advice: fine for private use, but turn it off in an
+    # edition used by other people (docs/MONETIZATION.md §2).
+    personal_advice: bool = True
+
     # Backtest costs
     fee_bps: float = 1.0
     slippage_bps: float = 2.0

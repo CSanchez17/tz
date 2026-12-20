@@ -8,3 +8,25 @@ def test_advice_follows_the_verdict():
     assert "Consider selling" in advice("STAY OUT", VERDICT, "EUR") and "110.00 EUR" in advice("STAY OUT", VERDICT, "EUR")
     assert advice("WAIT", VERDICT, "USD").startswith("Don't add")
     assert advice("N/A", {}, "USD").startswith("Not enough")
+
+
+def test_personal_advice_can_be_switched_off(monkeypatch):
+    from app.db.models import Position
+    from app.services import positions
+
+    verdict = {"action": "HOLD"} | VERDICT
+    monkeypatch.setattr(positions.analysis, "overview", lambda held: [{"symbol": "AAPL", "verdict": verdict, "close": 100.0}])
+    monkeypatch.setattr(positions, "quotes", lambda held: {"AAPL": {"last": 100.0}})
+    monkeypatch.setattr(positions, "position_plan", lambda *a: {"action": "HOLD"})
+    monkeypatch.setattr(positions, "allocation", lambda *a: None)
+    rows = [Position(id=1, symbol="AAPL", quantity=2, entry_price=90.0)]
+
+    on = positions.enrich(rows, {"AAPL": "STOCK"})
+    assert on["personal_advice"] and on["positions"][0]["advice"].startswith("Keep it")
+
+    monkeypatch.setattr(positions.settings, "personal_advice", False)
+    off = positions.enrich(rows, {"AAPL": "STOCK"})
+    row = off["positions"][0]
+    assert off["personal_advice"] is False
+    assert (row["action"], row["advice"], row["stop"], row["plan"]) == (None, "", None, None)
+    assert row["pnl"] == 20.0  # numbers the user typed in stay

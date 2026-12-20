@@ -105,7 +105,7 @@ flowchart TD
 | 2 | Telegram alerts | Create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`, redeploy. The sender already exists | Needs the token |
 | 3 | Real narrative audit | `AUDIT_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (or `openai` + `OPENAI_API_KEY`), keep `MONTHLY_CLOUD_BUDGET_USD` low | Needs a key |
 | 4 | Local tests on the PC | Done: `test.bat` / `./test.sh` run pytest + Playwright in a container (`tests.Dockerfile`), so the PC needs only Docker | Done |
-| 5 | Keep/sell advice in a sold edition | Personal advice per position is fine for private use but counts as investment advice if sold ([MONETIZATION §2](MONETIZATION.md#2-regulatory-map-eu--germany)). Add a setting that hides it | Code |
+| 5 | Keep/sell advice in a sold edition | Done: `PERSONAL_ADVICE=false` hides keep/sell advice, exit plans and stop/target alerts per position ([MONETIZATION §2](MONETIZATION.md#2-regulatory-map-eu--germany)). Default `true` for private use | Done |
 
 ## Later
 

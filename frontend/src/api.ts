@@ -244,6 +244,8 @@ export interface Portfolio {
   positions: PositionRow[];
   totals: { currency: string; cost: number; value: number; pnl: number; pnl_pct: number | null }[];
   allocation: { base_currency: string; band_pp: number; total: number; rows: AllocationRow[] } | null;
+  /** false: keep/sell advice and exit plans are switched off (PERSONAL_ADVICE=false). */
+  personal_advice: boolean;
 }
 
 export interface RegimeCheck {

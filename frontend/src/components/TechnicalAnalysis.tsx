@@ -85,7 +85,7 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
               {h.pnl_pct.toFixed(1)}%)
             </span>
           )}
-          : {h.advice}
+          {h.advice && `: ${h.advice}`}
           {h.plan && (
             <>
               {" "}

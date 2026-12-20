@@ -58,6 +58,7 @@ flowchart TD
 
 1. **No personalisation in the paid product** until licensed: same signal for everyone, no account-based share
    counts in signals. The position-size calculator stays a generic tool where the user enters their own numbers.
+   Set `PERSONAL_ADVICE=false` in such an edition: it hides keep/sell advice, exit plans and position alerts.
 2. **MAR disclosure block** auto-appended to every published signal (template in section 6).
 3. **Disclose own positions** in recommended symbols (conflict of interest).
 4. **No broker execution for users.** Alpaca paper trading stays a personal feature.

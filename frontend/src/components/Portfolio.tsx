@@ -36,6 +36,7 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
   }, [refreshKey, reload, onLoaded]);
 
   const symbol = form.symbol || symbols[0] || "";
+  const personal = data?.personal_advice !== false;
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -140,8 +141,8 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
                   <th>Last</th>
                   <th>Value</th>
                   <th>Profit / loss</th>
-                  <th>What to do</th>
-                  <th>Exit plan</th>
+                  {personal && <th>What to do</th>}
+                  {personal && <th>Exit plan</th>}
                   <th />
                 </tr>
               </thead>
@@ -164,23 +165,27 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
                     <td className={`num ${p.pnl !== null && p.pnl >= 0 ? "up" : "down"}`}>
                       {p.pnl !== null ? `${signed(p.pnl)} (${signed(p.pnl_pct ?? 0)}%)` : "–"}
                     </td>
-                    <td className="advice">
-                      {p.action && <VerdictBadge action={p.action} />} <span>{p.advice}</span>
-                    </td>
-                    <td className="exit-plan num" data-testid={`plan-${p.symbol}`}>
-                      {p.plan ? (
-                        <>
-                          <span className={`badge plan-${p.plan.action.toLowerCase().replace(" ", "")}`}>{p.plan.action}</span>
-                          <div>
-                            Stop <b>{price(p.plan.stop)}</b> · Target 1 <b>{price(p.plan.target_1)}</b> · Target 2{" "}
-                            <b>{price(p.plan.target_2)}</b>
-                          </div>
-                          <div className="small muted">{p.plan.text}</div>
-                        </>
-                      ) : (
-                        "–"
-                      )}
-                    </td>
+                    {personal && (
+                      <td className="advice">
+                        {p.action && <VerdictBadge action={p.action} />} <span>{p.advice}</span>
+                      </td>
+                    )}
+                    {personal && (
+                      <td className="exit-plan num" data-testid={`plan-${p.symbol}`}>
+                        {p.plan ? (
+                          <>
+                            <span className={`badge plan-${p.plan.action.toLowerCase().replace(" ", "")}`}>{p.plan.action}</span>
+                            <div>
+                              Stop <b>{price(p.plan.stop)}</b> · Target 1 <b>{price(p.plan.target_1)}</b> · Target 2{" "}
+                              <b>{price(p.plan.target_2)}</b>
+                            </div>
+                            <div className="small muted">{p.plan.text}</div>
+                          </>
+                        ) : (
+                          "–"
+                        )}
+                      </td>
+                    )}
                     <td>
                       <button className="link" aria-label={`Remove ${p.symbol} position`} onClick={() => remove(p.id)}>
                         Remove
@@ -198,7 +203,7 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
                     <td className={`num ${t.pnl >= 0 ? "up" : "down"}`}>
                       {signed(t.pnl)} ({signed(t.pnl_pct ?? 0)}%)
                     </td>
-                    <td colSpan={3} />
+                    <td colSpan={personal ? 3 : 1} />
                   </tr>
                 ))}
               </tbody>
