@@ -186,7 +186,7 @@ export default function Guide({ onStartTour }: Props) {
             Positions are stored only in your own database.
           </dd>
           <dt>Signal feed</dt>
-          <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: TP1, stop loss or not filled.</dd>
+          <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: stop loss, TP1 (half sold there, rest back at entry), TP2 or not filled.</dd>
           <dt>Strategy alerts</dt>
           <dd>
             Every BUY or SELL from the daily strategies, newest first. Also sent to Telegram if configured. Click{" "}
@@ -208,7 +208,7 @@ export default function Guide({ onStartTour }: Props) {
         <h2>Statuses</h2>
         <dl className="glossary">
           <dt>LONG / SHORT SIGNAL</dt>
-          <dd>All rules passed. Follow the ticket: enter inside the band, place the stop, take profit at TP1/TP2.</dd>
+          <dd>All rules passed. Follow the ticket: enter inside the band, place the stop, sell half at TP1, move the stop to the entry, sell the rest at TP2.</dd>
           <dt>NO TRADE</dt>
           <dd>At least one rule failed. The reasons say which one. Doing nothing is the normal state.</dd>
           <dt>BLOCKED: EVENT</dt>

@@ -96,7 +96,6 @@ flowchart TD
     C["Telegram bot token + chat id"] --> D["Shadow mode with alerts on the phone"]
     E["Audit API key"] --> F["Real narrative audit"]
     F --> G["Measure the veto (phase 4 criterion)"]
-    J["Hide personal keep/sell advice<br/>in a sold edition"] --> K["Paid tool (phase 6)"]
 ```
 
 | # | Item | What is needed | Owner |
@@ -113,7 +112,6 @@ flowchart TD
 - Local triage model once the GPUs are free (`LOCAL_LLM_ENABLED=true`).
 - Full-market volume feed (Alpaca Algo Trader Plus or Massive) so RVOL is correct.
 - Economic calendar from a data source instead of the manual `MACRO_EVENTS` list.
-- Backtest: simulate TP2, not only TP1 or stop.
 - Scans across several worker processes: move the scan lock and watchlist cache into the database.
 - Monetization steps in order: track record page, legal check, closed beta, Pro tier ([MONETIZATION §5](MONETIZATION.md#5-go-to-market)).
 

@@ -30,7 +30,7 @@ class SignalRecord(Base):
     risk: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     triage: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     audit: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    outcome: Mapped[str | None] = mapped_column(String(12), nullable=True)  # OPEN | NOT_FILLED | TP1 | SL
+    outcome: Mapped[str | None] = mapped_column(String(12), nullable=True)  # OPEN | NOT_FILLED | SL | TP1 (half at TP1, half at entry) | TP2
     outcome_r: Mapped[float | None] = mapped_column(Float, nullable=True)
     broker_order_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

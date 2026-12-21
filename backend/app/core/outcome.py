@@ -7,7 +7,7 @@ import pandas as pd
 
 from app.schemas.trade_signal import TradeSignal
 
-Outcome = Literal["OPEN", "NOT_FILLED", "TP1", "SL"]
+Outcome = Literal["OPEN", "NOT_FILLED", "TP1", "TP2", "SL"]
 
 
 @dataclass
@@ -18,12 +18,18 @@ class Result:
 
 
 def simulate(signal: TradeSignal, after: pd.DataFrame, expiry_bars: int, cost_bps: float = 0.0) -> Result:
-    """Limit fill at the middle of the entry zone, then first touch of SL or TP1 (same bar: SL, conservative)."""
+    """Limit fill at the middle of the entry zone. Half the position is sold at TP1 and the stop on the other half moves
+    to the entry; that half ends at TP2 or back at the entry.
+
+    Outcomes: SL (-1 R), TP1 (half at TP1, half at the entry), TP2 (half at each target). Conservative where one bar
+    could have hit both levels: the stop wins, and the second half is only judged from the bar after TP1.
+    """
     long = signal.action == "LONG"
-    entry, stop, tp = signal.entry, signal.stop_loss, signal.take_profit_1
+    entry, stop, tp1, tp2 = signal.entry, signal.stop_loss, signal.take_profit_1, signal.take_profit_2
     risk = abs(entry - stop)
     cost_r = entry * cost_bps / 10_000 * 2 / risk  # round trip
-    filled = False
+    half_r = abs(tp1 - entry) / risk / 2  # banked at TP1
+    filled, tp1_hit = False, False
     for i, (ts, bar) in enumerate(after.iterrows()):
         if not filled:
             if i >= expiry_bars:
@@ -34,12 +40,16 @@ def simulate(signal: TradeSignal, after: pd.DataFrame, expiry_bars: int, cost_bp
                 return Result("NOT_FILLED", None, ts)  # invalidated before fill
             else:
                 continue
-        hit_sl = bar["low"] <= stop if long else bar["high"] >= stop
-        hit_tp = bar["high"] >= tp if long else bar["low"] <= tp
-        if hit_sl:
+        if tp1_hit:
+            if bar["low"] <= entry if long else bar["high"] >= entry:
+                return Result("TP1", half_r - cost_r, ts)
+            if bar["high"] >= tp2 if long else bar["low"] <= tp2:
+                return Result("TP2", half_r + abs(tp2 - entry) / risk / 2 - cost_r, ts)
+            continue
+        if bar["low"] <= stop if long else bar["high"] >= stop:
             return Result("SL", -1.0 - cost_r, ts)
-        if hit_tp:
-            return Result("TP1", abs(tp - entry) / risk - cost_r, ts)
+        if bar["high"] >= tp1 if long else bar["low"] <= tp1:
+            tp1_hit = True
     return Result("OPEN" if filled else ("NOT_FILLED" if len(after) >= expiry_bars else "OPEN"))
 
 

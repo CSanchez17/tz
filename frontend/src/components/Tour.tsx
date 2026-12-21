@@ -47,7 +47,7 @@ const STEPS: Step[] = [
   {
     target: "signals",
     title: "Signal feed",
-    body: "Playbook setups and how they ended: TP1, stop loss or not filled.",
+    body: "Playbook setups and how they ended: stop loss, TP1, TP2 or not filled.",
   },
   {
     target: "scan",

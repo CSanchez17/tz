@@ -56,7 +56,7 @@ export default function Performance({ symbols }: { symbols: string[] }) {
       <StrategyBacktest symbols={symbols} />
       <MetricsCard
         title="Signals"
-        hint="No closed trades yet. Outcomes appear once a signal hits TP1 or its stop."
+        hint="No closed trades yet. Outcomes appear once a signal hits its stop, or TP1 and then the entry or TP2."
         m={p.signals}
       />
       <MetricsCard
