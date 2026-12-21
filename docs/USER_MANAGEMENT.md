@@ -1,0 +1,345 @@
+# Traderz — User Management Plan
+
+> Status: **plan, not implemented.** Research checked 2026-12-21. Payments and legal points are prepared for the
+> lawyer and tax-advisor check in [MONETIZATION.md](MONETIZATION.md); they are not legal advice.
+
+---
+
+## Contents
+
+1. [Recommendation](#1-recommendation)
+2. [Options compared](#2-options-compared)
+3. [Target architecture](#3-target-architecture)
+4. [Accounts and sessions](#4-accounts-and-sessions)
+5. [Roles, plans and limits](#5-roles-plans-and-limits)
+6. [Payments hook](#6-payments-hook)
+7. [Per-user data](#7-per-user-data)
+8. [GDPR](#8-gdpr)
+9. [Security rules](#9-security-rules)
+10. [Phases](#10-phases)
+11. [Open points](#11-open-points)
+12. [Sources](#sources)
+
+---
+
+## 1. Recommendation
+
+Build accounts **inside the existing FastAPI backend** (same Postgres, same SQLAlchemy models, same Alembic
+migrations), with server-side sessions in an HttpOnly cookie and Argon2id password hashes (`pwdlib[argon2]`, the
+library the FastAPI docs recommend). Take payments with **Stripe Checkout + Billing**, using **Stripe Managed
+Payments** as merchant of record if Stripe approves the product, so Stripe collects and files EU VAT.
+
+Why not Django: Django + django-allauth is a strong auth stack, but next to FastAPI it means a second framework,
+a second ORM and a second migration system on one database, plus custom code to share the login between the two
+apps. Moving the whole app to Django is a rewrite. The auth part that Traderz needs (email + password, email
+verification, password reset, sessions, roles) is small enough to own.
+
+```mermaid
+flowchart LR
+    U["Browser<br/>React dashboard"] -- "cookie session" --> API["FastAPI backend<br/>auth + app routes"]
+    API --> DB[("PostgreSQL<br/>users, sessions,<br/>subscriptions, app data")]
+    API -- "Checkout, Portal" --> S["Stripe<br/>Managed Payments"]
+    S -- "signed webhooks" --> API
+    API -- "verify / reset mails" --> M["Transactional<br/>email (EU)"]
+```
+
+---
+
+## 2. Options compared
+
+| Option | Fit for Traderz | Main cost / risk |
+| :--- | :--- | :--- |
+| **A. Own auth in FastAPI** (pwdlib + DB sessions) | One stack, one DB, one migration tool; data stays in our EU database; no per-user fees | We own the security code: needs care and e2e tests (section 9) |
+| B. Django next to FastAPI (django-allauth, admin) | Mature login, MFA, social login, admin UI out of the box | Two frameworks, two ORMs, Django migrations + Alembic on the same Postgres, shared-session glue |
+| C. Full move to Django | One framework with batteries | Rewrite of a working backend (async scans, websockets, scheduler) |
+| D. `fastapi-users` library | Ready routes for FastAPI | In **maintenance mode** (security fixes only, no new features); its successor is not released yet |
+| E. Self-hosted IdP (Keycloak, Zitadel, Authentik) | OIDC, MFA, admin console | An extra service to run and patch; Keycloak is Java and aimed at large orgs; Zitadel is AGPL-3.0; Authentik is aimed at internal SSO |
+| F. Hosted auth (Clerk, Auth0, WorkOS, Supabase) | Fastest start, MFA/passkeys included | Per-user pricing at scale, vendor lock-in, user data with a (mostly US) processor → transfer clause in the privacy policy |
+
+**Choice: A.** Revisit B or F only if MFA, passkeys or social login become a sales requirement before phase 5.
+
+### Payment provider
+
+| Provider | Status for Traderz |
+| :--- | :--- |
+| **Stripe Managed Payments** (merchant of record) | Germany is a supported seller country; SaaS tax codes are eligible; handles VAT in 80+ countries, receipts, disputes, refunds and data-deletion requests. Fee: **3.5 %** of the gross amount on top of card processing. Customers see "Sold through Link". |
+| Stripe Billing + Stripe Tax (we are the merchant) | Fallback if Managed Payments refuses the product. We register for VAT OSS, issue invoices and keep them. |
+| Paddle | **Not usable:** its acceptable-use policy prohibits "trading and financial services/advice", including trading signals. |
+| Lemon Squeezy | **Not usable:** Stripe shuts it down on 2027-03-31 and moves sellers to Managed Payments. |
+
+Stripe lists investment and brokerage services as *restricted* (needs approval); trading signals are not named.
+Describe Traderz to Stripe as **analysis software where the user sets the rules**, which is also the product the
+legal plan in MONETIZATION.md recommends, and ask for written confirmation before launch.
+
+---
+
+## 3. Target architecture
+
+```mermaid
+flowchart TD
+    subgraph Backend["FastAPI backend"]
+        MW["Session middleware<br/>cookie → current user"] --> R["Routes<br/>/api/... (now per user)"]
+        AUTH["/api/auth/*<br/>register, login, logout,<br/>verify, reset, me"] --> MW
+        ACC["/api/account/*<br/>export, delete, consents"]
+        BILL["/api/billing/*<br/>checkout, portal, webhook"]
+        ENT["Entitlements<br/>plan → limits"] --> R
+        BILL --> ENT
+    end
+    SCAN["Scanner<br/>union of all watchlists"] --> SIG[("Shared market data<br/>signals, bars, strategy alerts")]
+    R --> USR[("Per-user data<br/>watchlist, positions,<br/>drawings, targets")]
+    R --> SIG
+```
+
+- **Market data stays shared.** Signals, price bars, strategy alerts and verdicts are per symbol, computed once and
+  read by every user who follows that symbol. This keeps data cost independent of the user count.
+- **`AUTH_MODE=off`** (default for the private PC install and the demo e2e suite): every request runs as the
+  built-in owner account, so today's behaviour and tests stay unchanged. **`AUTH_MODE=on`** for the sold edition.
+- Same origin as today (backend serves `frontend/dist`), so the cookie needs no CORS setup.
+
+---
+
+## 4. Accounts and sessions
+
+```mermaid
+erDiagram
+    users ||--o{ sessions : has
+    users ||--o{ email_tokens : has
+    users ||--o| subscriptions : has
+    users ||--o{ consents : gives
+    users ||--o{ watchlist_items : follows
+    users ||--o{ positions : owns
+    users ||--o{ drawings : draws
+    users {
+        uuid id PK
+        string email UK "stored lower-case"
+        string password_hash "argon2id"
+        datetime email_verified_at
+        string role "user | admin"
+        string plan "free | pro | premium (cached from subscription)"
+        datetime created_at
+        datetime last_login_at
+    }
+    sessions {
+        string token_hash PK "sha256 of the cookie value"
+        uuid user_id FK
+        datetime created_at
+        datetime expires_at
+        datetime last_seen_at
+    }
+    email_tokens {
+        string token_hash PK
+        uuid user_id FK
+        string purpose "verify | reset"
+        datetime expires_at
+        datetime used_at
+    }
+    subscriptions {
+        uuid user_id PK
+        string stripe_customer_id UK
+        string stripe_subscription_id UK
+        string plan
+        string status "active | trialing | past_due | canceled"
+        datetime current_period_end
+        bool cancel_at_period_end
+    }
+    consents {
+        int id PK
+        uuid user_id FK
+        string document "terms | privacy | withdrawal_waiver"
+        string version
+        datetime accepted_at
+    }
+```
+
+### Flows
+
+| Flow | Behaviour |
+| :--- | :--- |
+| Register | Email + password (min. 12 chars), accept terms + privacy (stored in `consents`), send verify link (valid 24 h). Same response whether or not the email exists. |
+| Login | Verified email + password → new session row, cookie `tz_session` (HttpOnly, Secure, SameSite=Lax), 30-day sliding expiry. |
+| Logout | Delete the session row; "log out everywhere" deletes all rows of the user. |
+| Password reset | Mail a one-time link (valid 1 h); on use, set the new hash and delete all sessions. |
+| Change email | Verify the new address before switching. |
+| Delete account | Section 8. |
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as FastAPI
+    participant D as Postgres
+    B->>A: POST /api/auth/login {email, password}
+    A->>D: user by email
+    A->>A: argon2id verify (constant time, dummy hash if no user)
+    A->>D: insert session (sha256(token), expires_at)
+    A-->>B: 204 + Set-Cookie tz_session (HttpOnly, Secure, SameSite=Lax)
+    B->>A: GET /api/watchlist (cookie)
+    A->>D: session by sha256(token), not expired
+    A-->>B: this user's watchlist
+```
+
+Server-side sessions instead of JWTs: logout and "log out everywhere" take effect at once, and nothing secret is
+readable by JavaScript. The websocket (`/api/ws`) reads the same cookie at the handshake.
+
+---
+
+## 5. Roles, plans and limits
+
+- **Roles:** `user` and `admin`. Admin sees a user list (email, plan, status, created, last login) and can disable
+  an account. No other roles until a real need appears.
+- **Plans** follow [MONETIZATION.md §4](MONETIZATION.md#4-pricing-assumptions-validate-with-beta-users). Limits live
+  in one table in code and are checked on the server, never only in the UI:
+
+| Entitlement | Free | Pro | Premium |
+| :--- | :--- | :--- | :--- |
+| Watchlist symbols | 3 | 30 | 100 |
+| Crypto symbols | no | no | yes |
+| Scan frequency | end of day | intraday | intraday |
+| Telegram alerts | no | yes | yes |
+| AI audits / month | 1 | 20 | 60 |
+| Signal feed | no | no | phase 4 of MONETIZATION only |
+
+- **Downgrade:** symbols above the new limit stay visible but stop being scanned until the user removes some.
+
+---
+
+## 6. Payments hook
+
+Stripe is the source of truth for billing; our `subscriptions` row is a cache updated only by verified webhooks.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as FastAPI
+    participant S as Stripe
+    B->>A: POST /api/billing/checkout {plan: "pro", interval: "month"}
+    A->>S: create Checkout Session (mode=subscription, managed payments,<br/>client_reference_id=user id, price id)
+    S-->>A: session url
+    A-->>B: redirect to Stripe Checkout
+    B->>S: pay (card / Apple Pay / Google Pay / Link)
+    S->>A: webhook checkout.session.completed (signed)
+    A->>A: verify Stripe-Signature, skip if event id already stored
+    A->>A: upsert subscription, set users.plan
+    S->>A: customer.subscription.updated / deleted, invoice.payment_failed
+    A->>A: update status and plan
+    B->>A: POST /api/billing/portal
+    A-->>B: redirect to Stripe Customer Portal (change plan, cancel, payment method)
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> free
+    free --> active: checkout completed
+    active --> past_due: payment failed
+    past_due --> active: payment succeeded
+    past_due --> canceled: retries exhausted
+    active --> canceling: cancel at period end
+    canceling --> active: resumed
+    canceling --> canceled: period ended
+    canceled --> free: plan = free
+```
+
+- Table `stripe_events(event_id PK, type, received_at)` makes webhook handling idempotent.
+- Webhook route reads the raw body and checks the signature with `STRIPE_WEBHOOK_SECRET`; no session cookie there.
+- Prices (EUR, monthly + yearly) are created in the Stripe dashboard; their ids go into settings, not code.
+- Products get a SaaS tax code (`txcd_10103000`, SaaS personal use) as Managed Payments requires.
+- German "Kündigungsbutton" (§ 312k BGB): a visible "Cancel subscription" button in the account page that opens the
+  portal's cancel flow. 14-day withdrawal right: Stripe applies cooling-off rules; the waiver text for immediate
+  access still needs the lawyer check.
+- All of this runs first in Stripe test mode with the Stripe CLI forwarding webhooks.
+
+---
+
+## 7. Per-user data
+
+| Table | Today | After |
+| :--- | :--- | :--- |
+| `watchlist_items` | `symbol` is the primary key (one global list) | key `(user_id, symbol)`; scanner scans the distinct symbols of active users |
+| `positions`, `target_weights`, `drawings` | global | add `user_id`, every query filtered by the current user |
+| `smart_alerts` | global | `user_id` for position alerts; calendar and verdict alerts stay per symbol |
+| `signals`, `strategy_alerts`, `price_bars`, `verdict_state`, `llm_usage` | per symbol | unchanged (shared) |
+
+Migration: one Alembic revision creates the owner account and assigns every existing row to it, so the private
+install keeps all data. The in-memory watchlist cache becomes a cache keyed by user (and the scanner's symbol set).
+
+Positions are personal financial data. The sold edition runs with `PERSONAL_ADVICE=false` (no keep/sell advice);
+whether positions are offered at all there is a product decision (section 11).
+
+---
+
+## 8. GDPR
+
+| Topic | Plan |
+| :--- | :--- |
+| Legal basis | Contract (Art. 6(1)(b)) for account and subscription; no marketing mails without separate opt-in |
+| Data minimisation | Email, password hash, plan, the user's own watchlist/positions/drawings. No name or address unless billing needs it (Stripe collects that as merchant of record). Server logs keep IPs for at most 7 days. |
+| Cookies | Only the strictly necessary session cookie, no analytics or tracking → no consent banner needed (§ 25(2) TDDDG). Adding analytics later changes this. |
+| Right of access / portability (Art. 15, 20) | `GET /api/account/export` → JSON of everything stored for the user |
+| Right to erasure (Art. 17) | `DELETE /api/account` (password re-entry): cancels the Stripe subscription, deletes sessions, tokens and all per-user rows, then the user row. Billing records are Stripe's under Managed Payments; we keep only what tax law requires. |
+| Rectification (Art. 16) | Change email / password in the account page |
+| Processors (Art. 28) | DPA with hosting provider (EU region), Stripe, email provider. The cloud LLM receives no user data (public filings and news only). |
+| Records of processing (Art. 30) | One page in the private business docs: purposes, data categories, processors, retention |
+| Breach notification (Art. 33) | Report to the data-protection authority within 72 h; sessions can be revoked globally |
+| Privacy policy, Impressum, AGB | Written with the lawyer before the first paying user |
+
+---
+
+## 9. Security rules
+
+- Argon2id via `pwdlib`; rehash on login when parameters change.
+- Session and email tokens: 32 random bytes (`secrets.token_urlsafe`), only their SHA-256 is stored.
+- CSRF: SameSite=Lax cookie plus an `Origin` check on every non-GET request.
+- Rate limits on login, register and reset (per email and per IP), generic error messages (no account enumeration).
+- `Secure` cookies and HTTPS only in production; admin routes need role `admin`.
+- MFA (TOTP or passkeys) for admins first, optional for users later.
+- Playwright e2e covers: register → verify → login → own watchlist isolated from a second user → logout; reset;
+  plan limit hit; webhook upgrade (Stripe test events); export; delete.
+
+---
+
+## 10. Phases
+
+```mermaid
+flowchart LR
+    P1["1. Accounts<br/>users, sessions, verify,<br/>reset, AUTH_MODE"] --> P2["2. Per-user data<br/>migration, isolation tests"]
+    P2 --> P3["3. Plans and limits<br/>entitlements, admin list"]
+    P3 --> P4["4. Stripe test mode<br/>checkout, webhooks, portal"]
+    P4 --> P5["5. GDPR and legal<br/>export, delete, policies"]
+    P5 --> P6["6. Live payments<br/>after lawyer + data licences"]
+```
+
+| Phase | Done when |
+| :--- | :--- |
+| 1. Accounts | e2e: register, verify, login, logout, reset; `AUTH_MODE=off` suite unchanged and green |
+| 2. Per-user data | Two users never see each other's watchlist, positions or drawings (e2e) |
+| 3. Plans and limits | Free user blocked at symbol 4 with an upgrade hint; admin user list |
+| 4. Stripe test mode | Test checkout upgrades the plan; cancel and failed payment downgrade it; replayed webhooks are ignored |
+| 5. GDPR and legal | Export and delete work end to end; privacy policy, Impressum, AGB, waiver text reviewed |
+| 6. Live payments | ROADMAP monetization steps 5 (legal check) and 6 (data licences) done |
+
+Phases 1–5 can be built now; only phase 6 waits on the legal and data-licence steps in [ROADMAP.md](ROADMAP.md#monetization-path).
+
+---
+
+## 11. Open points
+
+- Stripe approval for Managed Payments with this product (ask before phase 4 goes live). Access may still be
+  invite or waitlist based: request it early.
+- Transactional email provider (EU-hosted) and sender domain.
+- Production hosting (EU region) for a multi-user install; the PC install stays private.
+- Offer the Portfolio (positions) tab in the sold edition or not.
+- Exchange-data display licences per paying user (MONETIZATION §2) decide whether Free can show live prices.
+
+---
+
+## Sources
+
+- FastAPI security tutorial (PyJWT, `pwdlib[argon2]`): https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/
+- fastapi-users maintenance-mode notice: https://pypi.org/project/fastapi-users/
+- Open-source identity providers compared (vendor-written): https://www.authgear.com/post/best-open-source-identity-providers
+- Django 6.1 release: https://www.djangoproject.com/weblog/2026/aug/05/django-61-released/
+- Stripe Managed Payments, how it works: https://docs.stripe.com/payments/managed-payments/how-it-works
+- Stripe Managed Payments eligibility (countries, tax codes): https://docs.stripe.com/payments/managed-payments/eligibility
+- Stripe Managed Payments pricing: https://support.stripe.com/questions/managed-payments-pricing
+- Stripe restricted businesses: https://stripe.com/legal/restricted-businesses
+- Paddle acceptable use policy: https://paddle.com/support/aup/
+- Lemon Squeezy shutdown: https://www.lemonsqueezy.com/blog/2026-update

@@ -39,6 +39,7 @@ typed opinion. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, what is done, in progress and next |
 | [docs/PLAYBOOK.md](docs/PLAYBOOK.md) | Trading rules in plain words |
 | [docs/MONETIZATION.md](docs/MONETIZATION.md) | Business model, pricing, EU/Germany regulatory notes |
+| [docs/USER_MANAGEMENT.md](docs/USER_MANAGEMENT.md) | Plan: accounts, plans and limits, Stripe payments, GDPR |
 
 ## Quick start (demo data, no keys)
 

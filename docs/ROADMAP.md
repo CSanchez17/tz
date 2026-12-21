@@ -120,7 +120,7 @@ unblocks the next:
 | 4 | Public track-record page | `/track-record`: every alert and setup with the time it was given and its result, losses included, nothing personal. To make it public it needs hosting on the internet | Done (page); hosting open |
 | 5 | Legal check | Lawyer for banking and capital markets law; BaFin notification before publishing signals | Needs a lawyer |
 | 6 | Data licences | Quotes for commercial market data and news; yfinance is personal use only | Needs quotes |
-| 7 | Accounts and payments | Sign-in, one watchlist per user, subscription billing (Free / Pro / Premium) | After 5 and 6 |
+| 7 | Accounts and payments | Sign-in, one watchlist per user, subscription billing (Free / Pro / Premium); plan in [USER_MANAGEMENT.md](USER_MANAGEMENT.md) | Planned; build phases 1–5 any time, live payments after 5 and 6 |
 | 8 | Closed beta, then launch | 20–50 free beta users, then Pro; Premium signal feed only if the track record holds | After 7 |
 
 ## Later
