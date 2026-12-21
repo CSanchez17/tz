@@ -103,6 +103,22 @@ const READ_MARK: Record<ChartEvent["kind"], { text: string; up: boolean; shape: 
   bullish_divergence: { text: "Bull div", up: true, shape: "arrowUp" },
 };
 
+// Labels of marks on nearby days overlap. On each side of the bars, a mark within this many calendar days of the
+// last labelled one keeps its arrow but drops its text; the legend explains the colours.
+const LABEL_GAP_DAYS = 5;
+
+function declutter<M extends { time: UTCTimestamp; position: "aboveBar" | "belowBar"; text: string }>(marks: M[]): M[] {
+  const last: Record<string, number> = {};
+  return [...marks]
+    .sort((x, y) => x.time - y.time)
+    .map((m) => {
+      const prev = last[m.position];
+      if (prev !== undefined && m.time - prev < LABEL_GAP_DAYS * 86_400) return { ...m, text: "" };
+      last[m.position] = m.time;
+      return m;
+    });
+}
+
 // Drawing tools, in toolbar order.
 const TOOLS: { kind: DrawingKind; label: string; name: string; hint: string }[] = [
   { kind: "hline", label: "H-line", name: "Horizontal line", hint: "Click or tap where the line goes" },
@@ -313,7 +329,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   useEffect(() => {
     if (reading) {
       markers.current?.setMarkers(
-        readEvents.map((e) => {
+        declutter(readEvents.map((e) => {
           const m = READ_MARK[e.kind];
           return {
             time: toLocalChartTime(Date.parse(e.time) / 1000) as UTCTimestamp,
@@ -322,18 +338,18 @@ export default function TradingChart({ symbol, name, record, currency: native = 
             shape: m.shape,
             text: m.text,
           };
-        }),
+        })),
       );
       return;
     }
     markers.current?.setMarkers(
-      events.map((e) => ({
+      declutter(events.map((e) => ({
         time: toLocalChartTime(e.time) as UTCTimestamp,
         position: e.side === "BUY" ? ("belowBar" as const) : ("aboveBar" as const),
         color: e.side === "BUY" ? "#22c55e" : "#ef4444",
         shape: e.side === "BUY" ? ("arrowUp" as const) : ("arrowDown" as const),
         text: e.side === "BUY" ? "Buy" : "Sell",
-      })),
+      }))),
     );
   }, [events, reading, read, loaded]); // readEvents derives from read and loaded
 

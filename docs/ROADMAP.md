@@ -120,5 +120,4 @@ flowchart TD
 - Simple technical rules have no proven persistent edge on stock indices after costs; the app shows the evidence
   per symbol instead of promising returns.
 - yfinance and Alpaca's free IEX feed are for development; volume-based checks are distorted on partial volume.
-- Adjacent-day marker labels on the chart can overlap.
 - Taxes are not modelled in backtests or the paper record.
