@@ -111,6 +111,17 @@ class Settings(BaseSettings):
     # edition used by other people (docs/MONETIZATION.md §2).
     personal_advice: bool = True
 
+    # Accounts (docs/USER_MANAGEMENT.md). "off": single-user install, no sign-in. "on": every user signs in.
+    auth_mode: Literal["off", "on"] = "off"
+    public_url: str = "http://localhost:8500"  # base of links in emails; https:// makes the session cookie Secure
+    session_days: int = 30
+    terms_version: str = "2026-12-21"  # version of the terms + privacy policy a new user accepts
+    smtp_host: str = ""  # empty: mails are not sent (demo mode keeps them for the e2e tests)
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    mail_from: str = "Traderz <no-reply@localhost>"
+
     # Backtest costs
     fee_bps: float = 1.0
     slippage_bps: float = 2.0

@@ -377,3 +377,22 @@ button.tool.expand { flex: none; }
 /* Public track record */
 .track { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
 .track p { line-height: 1.5; margin: 0 0 8px; }
+
+/* Sign-in (AUTH_MODE=on) */
+.auth-page { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.auth-card { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.auth-card h1 { font-size: 20px; margin: 0; }
+.auth-card label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.auth-card label .muted { font-size: 12px; }
+.auth-card input[type="email"], .auth-card input[type="password"] { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font: inherit; }
+.auth-card input:focus { outline: none; border-color: var(--blue); }
+.auth-card .auth-check { flex-direction: row; align-items: flex-start; gap: 8px; }
+.auth-card button.primary { padding: 9px 12px; }
+.auth-links { display: flex; justify-content: space-between; gap: 8px; }
+button.link { border: 0; background: none; padding: 0; color: var(--blue); }
+button.link:hover:not(:disabled) { text-decoration: underline; }
+.auth-notice { margin: 0; padding: 8px 10px; border: 1px solid #14532d; background: #0c2416; color: #86efac; border-radius: 8px; }
+.auth-error { margin: 0; padding: 8px 10px; border: 1px solid #7f1d1d; background: #2a0f12; color: #fca5a5; border-radius: 8px; }
+.auth-foot { margin: 0; font-size: 12px; text-align: center; }
+.account { display: flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap; }
+.account .muted { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }

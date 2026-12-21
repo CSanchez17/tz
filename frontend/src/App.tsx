@@ -49,7 +49,12 @@ const TABS: [Tab, string][] = [
   ["guide", "Guide"],
 ];
 
-export default function App() {
+export interface AppAccount {
+  email: string;
+  onSignOut: () => void;
+}
+
+export default function App({ account }: { account?: AppAccount }) {
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [signals, setSignals] = useState<SignalRecord[]>([]);
@@ -159,6 +164,14 @@ export default function App() {
         <button className="primary" onClick={runScan} disabled={scanning} data-tour="scan">
           {scanning ? "Scanning…" : "Scan now"}
         </button>
+        {account && (
+          <div className="account" data-testid="account">
+            <span className="muted" title="Signed in">
+              {account.email}
+            </span>
+            <button onClick={account.onSignOut}>Sign out</button>
+          </div>
+        )}
       </header>
       {error && (
         <div className="error" role="alert">

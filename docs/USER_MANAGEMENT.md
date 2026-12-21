@@ -1,6 +1,6 @@
 # Traderz — User Management Plan
 
-> Status: **plan, not implemented.** Research checked 2026-12-21. Payments and legal points are prepared for the
+> Status: **phase 1 (accounts) done**, phases 2–6 planned. Research checked 2026-12-21. Payments and legal points are prepared for the
 > lawyer and tax-advisor check in [MONETIZATION.md](MONETIZATION.md); they are not legal advice.
 
 ---
@@ -110,31 +110,31 @@ erDiagram
     users ||--o{ positions : owns
     users ||--o{ drawings : draws
     users {
-        uuid id PK
+        int id PK
         string email UK "stored lower-case"
         string password_hash "argon2id"
         datetime email_verified_at
         string role "user | admin"
         string plan "free | pro | premium (cached from subscription)"
+        bool disabled
         datetime created_at
         datetime last_login_at
     }
     sessions {
         string token_hash PK "sha256 of the cookie value"
-        uuid user_id FK
+        int user_id FK
         datetime created_at
-        datetime expires_at
-        datetime last_seen_at
+        datetime expires_at "extended once a day while used"
     }
     email_tokens {
         string token_hash PK
-        uuid user_id FK
+        int user_id FK
         string purpose "verify | reset"
         datetime expires_at
         datetime used_at
     }
     subscriptions {
-        uuid user_id PK
+        int user_id PK
         string stripe_customer_id UK
         string stripe_subscription_id UK
         string plan
@@ -144,7 +144,7 @@ erDiagram
     }
     consents {
         int id PK
-        uuid user_id FK
+        int user_id FK
         string document "terms | privacy | withdrawal_waiver"
         string version
         datetime accepted_at
@@ -155,11 +155,12 @@ erDiagram
 
 | Flow | Behaviour |
 | :--- | :--- |
-| Register | Email + password (min. 12 chars), accept terms + privacy (stored in `consents`), send verify link (valid 24 h). Same response whether or not the email exists. |
+| Register | Email + password (min. 12 chars), accept terms + privacy (stored in `consents` with `TERMS_VERSION`), send verify link `/?verify=<token>` (valid 24 h). Same response whether or not the email exists. |
 | Login | Verified email + password → new session row, cookie `tz_session` (HttpOnly, Secure, SameSite=Lax), 30-day sliding expiry. |
 | Logout | Delete the session row; "log out everywhere" deletes all rows of the user. |
-| Password reset | Mail a one-time link (valid 1 h); on use, set the new hash and delete all sessions. |
-| Change email | Verify the new address before switching. |
+| Password reset | Mail a one-time link `/?reset=<token>` (valid 1 h); on use, set the new hash and delete all sessions. |
+| Not confirmed | Sign-in is refused with a hint and a fresh confirm link is sent. |
+| Change email | Verify the new address before switching (phase 5). |
 | Delete account | Section 8. |
 
 ```mermaid
@@ -289,6 +290,9 @@ whether positions are offered at all there is a product decision (section 11).
 - Session and email tokens: 32 random bytes (`secrets.token_urlsafe`), only their SHA-256 is stored.
 - CSRF: SameSite=Lax cookie plus an `Origin` check on every non-GET request.
 - Rate limits on login, register and reset (per email and per IP), generic error messages (no account enumeration).
+  The counters are in memory (one uvicorn worker); move them to the database with the scan lock if workers are added.
+- Without `SMTP_HOST` no mail is sent. Demo mode keeps mails in memory for the e2e tests (`/api/auth/dev-outbox`,
+  demo mode only).
 - `Secure` cookies and HTTPS only in production; admin routes need role `admin`.
 - MFA (TOTP or passkeys) for admins first, optional for users later.
 - Playwright e2e covers: register → verify → login → own watchlist isolated from a second user → logout; reset;
@@ -309,7 +313,7 @@ flowchart LR
 
 | Phase | Done when |
 | :--- | :--- |
-| 1. Accounts | e2e: register, verify, login, logout, reset; `AUTH_MODE=off` suite unchanged and green |
+| 1. Accounts | e2e: register, verify, login, logout, reset; `AUTH_MODE=off` suite unchanged and green. **Done 2026-12-21** (`e2e/11-auth.spec.ts` on a second test server with `AUTH_MODE=on`) |
 | 2. Per-user data | Two users never see each other's watchlist, positions or drawings (e2e) |
 | 3. Plans and limits | Free user blocked at symbol 4 with an upgrade hint; admin user list |
 | 4. Stripe test mode | Test checkout upgrades the plan; cancel and failed payment downgrade it; replayed webhooks are ignored |

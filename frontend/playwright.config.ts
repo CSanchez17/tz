@@ -3,13 +3,38 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 8503;
+const AUTH_PORT = 8504; // second server with AUTH_MODE=on for the sign-in specs
 const python =
   process.env.PYTHON ?? (process.platform === "win32" ? ".venv\\Scripts\\python.exe" : ".venv/bin/python");
 
 // One backend in demo mode with a fresh SQLite file per run. Specs share it, so they run in file order.
 // A file, not an in-memory DB: in-memory SQLite shares one connection between requests, and concurrent
 // requests then commit or roll back each other's transactions.
-const db = join(tmpdir(), `traderz-e2e-${process.pid}-${Date.now()}.db`).replace(/\\/g, "/");
+const dbFile = (name: string) => join(tmpdir(), `traderz-${name}-${process.pid}-${Date.now()}.db`).replace(/\\/g, "/");
+const server = (port: number, env: Record<string, string>) => ({
+  command: `${python} -m uvicorn app.main:app --host 127.0.0.1 --port ${port}`,
+  cwd: "../backend",
+  url: `http://127.0.0.1:${port}/api/health`,
+  reuseExistingServer: false,
+  timeout: 60_000,
+  env: {
+    DATA_MODE: "demo",
+    DEMO_NOW: "2026-12-15T15:30:00Z",
+    FRONTEND_DIST: "../frontend/dist",
+    SCHEDULER_ENABLED: "false",
+    WEBHOOK_SECRET: "e2e-secret",
+    ALPACA_API_KEY: "",
+    ALPACA_SECRET_KEY: "",
+    AUDIT_PROVIDER: "simulated",
+    OPENAI_API_KEY: "",
+    ANTHROPIC_API_KEY: "",
+    TELEGRAM_BOT_TOKEN: "",
+    LOCAL_LLM_ENABLED: "false",
+    SMTP_HOST: "",
+    ...env,
+  },
+});
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: false,
@@ -30,26 +55,12 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel: process.env.PW_CHANNEL } }],
-  webServer: {
-    command: `${python} -m uvicorn app.main:app --host 127.0.0.1 --port ${PORT}`,
-    cwd: "../backend",
-    url: `http://127.0.0.1:${PORT}/api/health`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-    env: {
-      DATA_MODE: "demo",
-      DEMO_NOW: "2026-12-15T15:30:00Z",
-      DATABASE_URL: `sqlite:///${db}`,
-      FRONTEND_DIST: "../frontend/dist",
-      SCHEDULER_ENABLED: "false",
-      WEBHOOK_SECRET: "e2e-secret",
-      ALPACA_API_KEY: "",
-      ALPACA_SECRET_KEY: "",
-      AUDIT_PROVIDER: "simulated",
-      OPENAI_API_KEY: "",
-      ANTHROPIC_API_KEY: "",
-      TELEGRAM_BOT_TOKEN: "",
-      LOCAL_LLM_ENABLED: "false",
-    },
-  },
+  webServer: [
+    server(PORT, { DATABASE_URL: `sqlite:///${dbFile("e2e")}`, AUTH_MODE: "off" }),
+    server(AUTH_PORT, {
+      DATABASE_URL: `sqlite:///${dbFile("e2e-auth")}`,
+      AUTH_MODE: "on",
+      PUBLIC_URL: `http://127.0.0.1:${AUTH_PORT}`,
+    }),
+  ],
 });

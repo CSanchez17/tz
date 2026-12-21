@@ -7,13 +7,14 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
-from app import scanner
+from app import auth, scanner
 from app.agents import news_check
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
@@ -47,6 +48,26 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Traderz", lifespan=lifespan)
+app.include_router(auth.router)
+
+# Reachable without signing in when AUTH_MODE=on. The TradingView webhook checks its own secret.
+PUBLIC_API = ("/api/health", "/api/auth/", "/api/track-record", "/api/webhook/")
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+
+
+@app.middleware("http")
+async def require_sign_in(request, call_next):
+    """AUTH_MODE=on: every API route except PUBLIC_API needs a session; browser writes must come from this site."""
+    path = request.url.path
+    if settings.auth_mode == "on" and path.startswith("/api/"):
+        if request.method not in SAFE_METHODS and not path.startswith("/api/webhook/") and not auth.same_origin(request):
+            return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
+        if not path.startswith(PUBLIC_API):
+            user = await run_in_threadpool(auth.user_for_token, request.cookies.get(auth.COOKIE))
+            if user is None:
+                return JSONResponse({"detail": "Sign in to continue"}, status_code=401)
+            request.state.user_id = user.id
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -511,6 +532,9 @@ def track_record_page() -> FileResponse:
 
 @app.websocket("/api/ws")
 async def ws(websocket: WebSocket) -> None:
+    if settings.auth_mode == "on" and await run_in_threadpool(auth.user_for_token, websocket.cookies.get(auth.COOKIE)) is None:
+        await websocket.close(code=1008)
+        return
     await broadcaster.connect(websocket)
     try:
         while True:

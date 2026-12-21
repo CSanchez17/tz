@@ -523,14 +523,56 @@ export interface Drawing {
   color: string;
 }
 
+export const SIGNED_OUT_EVENT = "traderz:signed-out";
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
+  // The session ended (expired or signed out in another tab): show the sign-in page again.
+  if (res.status === 401 && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.detail ?? `${res.status} ${res.statusText}`);
   }
   return res.json();
 }
+
+export interface Account {
+  auth_mode: "off" | "on";
+  email?: string;
+  role?: string;
+  plan?: string;
+}
+
+async function send(path: string, body?: unknown): Promise<string> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = data.detail;
+    // FastAPI validation errors are a list; show the first message in plain words.
+    throw new Error(Array.isArray(d) ? String(d[0]?.msg ?? "Check the form").replace(/^Value error, /, "") : (d ?? `${res.status} ${res.statusText}`));
+  }
+  return data.detail ?? "";
+}
+
+export const auth = {
+  me: async (): Promise<Account | null> => {
+    const res = await fetch("/api/auth/me");
+    if (res.status === 401) return null;
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    return res.json();
+  },
+  register: (email: string, password: string, accept_terms: boolean) =>
+    send("/api/auth/register", { email, password, accept_terms }),
+  verify: (token: string) => send("/api/auth/verify", { token }),
+  login: (email: string, password: string) => send("/api/auth/login", { email, password }),
+  logout: () => send("/api/auth/logout"),
+  resetRequest: (email: string) => send("/api/auth/reset-request", { email }),
+  reset: (token: string, password: string) => send("/api/auth/reset", { token, password }),
+};
 
 export const api = {
   config: () => request<PublicConfig>("/api/config"),
