@@ -377,7 +377,7 @@ Moved to [ROADMAP.md](ROADMAP.md) (phases, exit criteria, done / in progress / n
 | Backtest CLI | Done. Half sold at TP1 with the stop moved to the entry, rest at TP2 or the entry; stop first when a bar touches both |
 | Pipeline, Postgres, dedup, scheduler, Telegram, WebSocket | Done |
 | Local LLM triage (OpenAI-compatible) | Done, disabled for now (`LOCAL_LLM_ENABLED=false`) while the GPUs are busy |
-| Narrative auditor with triggers + monthly budget | Done. Default `AUDIT_PROVIDER=simulated` (rule-based stand-in, no API call); `anthropic` (Opus 5.5) or `openai` (GPT-6.3 Astra) for real audits |
+| Narrative auditor with triggers + monthly budget | Done. Default `AUDIT_PROVIDER=simulated` = rule-based news check (`agents/news_check.py`: headline word lists for warnings such as offerings, probes, lawsuits and short-seller reports, good news and hype, combined with price/volume divergence; no API call). The News card tags each headline the same way; `anthropic` (Opus 5.5) or `openai` (GPT-6.3 Astra) for real audits |
 | Dashboard, performance tab, Alpaca paper bracket orders | Done |
 | Playwright UI + API tests (demo mode) | Done |
 | Market regime (`services/regime.py`, `/api/regime`), staged buy plan (`core/buy_plan.py`, `/api/buy-plan`), target weights + rebalance band (`target_weights`, `PUT /api/targets`, REBALANCE alerts) | Done. Levels are computed from prices daily, never typed in. Breadth = RSP/SPY vs its 50-day average (proxy for % of members above SMA50). |

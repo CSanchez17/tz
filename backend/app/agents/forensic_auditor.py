@@ -1,24 +1,23 @@
 """Narrative audit on a cloud model, gated by triggers and a monthly budget.
 
-Provider is configurable (AUDIT_PROVIDER): "simulated" (default, no API call), "anthropic" (Opus 5.5) or
+Provider is configurable (AUDIT_PROVIDER): "simulated" (default: rule-based news check, no API call), "anthropic" (Opus 5.5) or
 "openai" (GPT-6.3 Astra).
 """
 
 import json
 import logging
-import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.agents import llm_client
+from app.agents import llm_client, news_check
 from app.agents.prompts import FORENSIC_SYSTEM
 from app.config import settings
 from app.db.models import LlmUsage
 from app.schemas.narrative_audit import NarrativeAudit
-from app.services import sec_collector
+from app.services import news_provider, sec_collector
 
 log = logging.getLogger(__name__)
 
@@ -81,7 +80,7 @@ def should_audit(recent_filing: bool, earnings_near: bool, rvol: float, divergen
 
 def audit(symbol: str, market: dict, news: list[dict], filings: list[dict], db: Session) -> NarrativeAudit | None:
     if settings.audit_provider == "simulated":
-        return simulate(symbol, market)
+        return simulate(symbol, market, news)
     evidence = {"symbol": symbol, "market": market, "news": news, "filings": filings}
     main = next((f for f in filings if f["form"] in {"8-K", "10-Q", "10-K"}), None)
     if main:
@@ -136,29 +135,11 @@ def _audit_openai(evidence: str) -> tuple[NarrativeAudit | None, str, int, int, 
     return response.output_parsed, settings.openai_model, u.input_tokens - cached, cached, u.output_tokens
 
 
-def simulate(symbol: str, market: dict) -> NarrativeAudit:
-    """Deterministic stand-in for the cloud audit, derived from price and volume only. No API call, no cost."""
-    move_atr = market["move_5_bars"] / market["atr14"] if market["atr14"] else 0.0
-    rvol = market["rvol"]
-    if move_atr > 2 and rvol < 1:
-        divergence = "EUPHORIA_NO_VOLUME"
-    elif move_atr < -2 and rvol >= 2:
-        divergence = "PANIC_AT_SUPPORT"
-    elif move_atr > 3 and rvol >= 4:
-        divergence = "SELL_THE_NEWS"
-    else:
-        divergence = "ALIGNED"
-    risk = 2 + (divergence != "ALIGNED") * 3 + (divergence == "EUPHORIA_NO_VOLUME") * 3
-    verdict = "VETO_NARRATIVE_RISK" if risk >= settings.veto_manipulation_risk else ("CAUTION" if risk >= 5 else "RELIABLE")
-    return NarrativeAudit(
-        symbol=symbol,
-        net_sentiment=round(math.tanh(move_atr / 3), 2),
-        manipulation_risk=min(risk, 10),
-        price_narrative_divergence=divergence,
-        red_flags=[],
-        integrity_verdict=verdict,
-        forensic_summary=(
-            f"SIMULATED audit (no model called): 5-bar move {move_atr:+.2f} ATR at RVOL {rvol:.2f}. "
-            "Set AUDIT_PROVIDER=anthropic and ANTHROPIC_API_KEY for a real narrative audit."
-        ),
-    )
+def simulate(symbol: str, market: dict, news: list[dict]) -> NarrativeAudit:
+    """Stand-in for the cloud audit without any API call or cost: headline word rules plus price and volume."""
+    if not news:
+        try:
+            news = news_provider.headlines(symbol)
+        except Exception as e:  # headlines are optional
+            log.info("no headlines for %s: %s", symbol, e)
+    return news_check.check(symbol, market, news)

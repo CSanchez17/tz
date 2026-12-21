@@ -57,6 +57,8 @@ def headlines(symbol: str, limit: int = 8) -> list[dict]:
         return [
             {"headline": f"{symbol}: demo headline about quarterly results", "source": "Demo", "url": None,
              "datetime": (now - timedelta(hours=3)).isoformat()},
+            {"headline": f"{symbol} announces $200 million share offering (demo)", "source": "Demo", "url": None,
+             "datetime": (now - timedelta(hours=20)).isoformat()},
             {"headline": f"Analyst note on {symbol} (demo)", "source": "Demo", "url": None,
              "datetime": (now - timedelta(days=1)).isoformat()},
         ]

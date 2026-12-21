@@ -15,10 +15,17 @@ export default function NewsCard({ symbol }: { symbol: string }) {
       cancelled = true;
     };
   }, [symbol]);
+  const count = (kind: string) => items?.filter((n) => n.check?.kind === kind).length ?? 0;
+  const warnings = count("warning");
   return (
     <section className="card news-card" aria-label="News">
       <div className="card-title">
         <h2>News · {symbol}</h2>
+        {items && items.length > 0 && (
+          <span className={`badge ${warnings ? "news-warning" : "news-ok"}`} data-testid="news-check">
+            {warnings ? `${warnings} warning${warnings > 1 ? "s" : ""}` : "No warnings"}
+          </span>
+        )}
       </div>
       {items === null && <p className="muted">Loading…</p>}
       {items?.length === 0 && <p className="empty">No recent headlines.</p>}
@@ -33,12 +40,20 @@ export default function NewsCard({ symbol }: { symbol: string }) {
               ) : (
                 <span>{n.headline}</span>
               )}
+              {n.check && <span className={`badge news-${n.check.kind}`}>{n.check.tag}</span>}
               <small className="muted">
                 {[n.source, n.datetime && time(n.datetime)].filter(Boolean).join(" · ")}
               </small>
             </li>
           ))}
         </ul>
+      )}
+      {items && items.length > 0 && (
+        <p className="muted small">
+          News check: headlines are scanned for warning signs (share offerings, lawsuits, probes, short-seller reports),
+          good news and hype, using word lists, not AI. {count("good")} good, {count("hype")} hype. Read the article
+          before acting on a tag.
+        </p>
       )}
     </section>
   );

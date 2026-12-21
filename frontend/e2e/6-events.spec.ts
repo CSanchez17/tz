@@ -18,7 +18,11 @@ test.describe("events, news and exit alerts", () => {
     await banner.getByText(/Quad witching/).click();
     await expect(banner).toContainText("What to do: Avoid market orders near the close");
     await page.getByTestId("watch-DEMO").click();
-    await expect(page.getByRole("region", { name: "News" })).toContainText("DEMO: demo headline about quarterly results");
+    const news = page.getByRole("region", { name: "News" });
+    await expect(news).toContainText("DEMO: demo headline about quarterly results");
+    // Rule-based news check: the demo share offering is tagged as a warning.
+    await expect(news.getByTestId("news-check")).toHaveText("1 warning");
+    await expect(news.getByRole("listitem").filter({ hasText: "share offering" })).toContainText("Dilution risk");
   });
 
   test("analysis tab shows the market calendar", async ({ page }) => {

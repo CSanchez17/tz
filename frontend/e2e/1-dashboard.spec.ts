@@ -45,7 +45,7 @@ test.describe("dashboard", () => {
     await expect(ticket).toContainText(/Entry [\d.,]+ – [\d.,]+/);
     await expect(page.getByTestId("risk")).toContainText(/\d+ units · \$[\d.,]+ at risk · R:R [\d.]+/);
     await expect(panel.getByRole("region", { name: "Reasons to fail" }).getByRole("listitem")).toHaveCount(3);
-    await expect(panel.getByRole("region", { name: "Narrative audit" })).toContainText("SIMULATED audit");
+    await expect(panel.getByRole("region", { name: "Narrative audit" })).toContainText("Rule-based news check (no AI)");
 
     const chart = page.getByTestId("chart");
     await expect(chart.locator("canvas").first()).toBeVisible();

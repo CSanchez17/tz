@@ -10,6 +10,7 @@ side in [MONETIZATION.md](MONETIZATION.md).
 - [Done](#done)
 - [In progress](#in-progress)
 - [Next](#next)
+- [Monetization path](#monetization-path)
 - [Later](#later)
 - [Known limits](#known-limits)
 
@@ -19,7 +20,7 @@ side in [MONETIZATION.md](MONETIZATION.md).
 flowchart LR
     P1["1. Data and math<br/>done"]:::done --> P2["2. Backtest<br/>tools done,<br/>criterion open"]:::wip
     P2 --> P3["3. Shadow mode<br/>in progress"]:::wip
-    P3 --> P4["4. Narrative audit<br/>code done,<br/>needs API key"]:::blocked
+    P3 --> P4["4. Narrative audit<br/>rule-based check live,<br/>AI optional"]:::wip
     P3 --> P5["5. Dashboard and<br/>paper trading<br/>record running"]:::wip
     P4 --> P6["6. Paid tool<br/>after legal check"]:::todo
     P5 --> P6
@@ -38,7 +39,7 @@ Green = done, yellow = in progress, red = waiting on an external step, grey = no
 | 1. Data and math | Providers, indicators, playbook, risk engine, tests | Indicators match a reference (e.g. TradingView) on 3 symbols; tests green | Done |
 | 2. Backtest | Playbook and daily strategies over years of history, walk-forward, fees and slippage | Positive expectancy out of sample vs buy-and-hold. If not, fix rules before adding any LLM | Tools done. Criterion **not met** yet: on SPY no daily rule beats buy-and-hold on Sharpe out of sample except RSI(2), with too few trades to trust |
 | 3. Shadow mode | Live scheduler, Postgres logging, local triage model, Telegram alerts | 4+ weeks running without manual fixes | In progress: scheduler and Postgres run on the PC; local model off (GPUs busy); Telegram not configured |
-| 4. Narrative audit | Cloud audit behind triggers and a monthly budget | Vetoed trades perform worse than non-vetoed ones, otherwise drop the veto | Code done, runs `AUDIT_PROVIDER=simulated` until an API key is set |
+| 4. Narrative audit | Cloud audit behind triggers and a monthly budget | Vetoed trades perform worse than non-vetoed ones, otherwise drop the veto | Rule-based news check live (`AUDIT_PROVIDER=simulated`, no cost); AI audit optional with a key |
 | 5. Dashboard and paper trading | React UI, paper record, Alpaca paper orders | **≥ 200 paper trades** or 3+ months before any live money | Dashboard done; paper record started 2026-12-20 |
 | 6. Paid tool | See MONETIZATION.md | Legal opinion, data licences, track record | Not started |
 
@@ -102,9 +103,25 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | 1 | Docker on the second PC | Install Docker Engine in WSL there, clone the repo, run the redeploy script | Needs the PC |
 | 2 | Telegram alerts | Create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`, redeploy. The sender already exists | Needs the token |
-| 3 | Real narrative audit | `AUDIT_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (or `openai` + `OPENAI_API_KEY`), keep `MONTHLY_CLOUD_BUDGET_USD` low | Needs a key |
+| 3 | Real narrative audit (optional) | Default is now the free rule-based news check. For an AI audit: `AUDIT_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (or `openai` + `OPENAI_API_KEY`), keep `MONTHLY_CLOUD_BUDGET_USD` low | Optional, needs a key |
 | 4 | Local tests on the PC | Done: `test.bat` / `./test.sh` run pytest + Playwright in a container (`tests.Dockerfile`), so the PC needs only Docker | Done |
 | 5 | Keep/sell advice in a sold edition | Done: `PERSONAL_ADVICE=false` hides keep/sell advice, exit plans and stop/target alerts per position ([MONETIZATION §2](MONETIZATION.md#2-regulatory-map-eu--germany)). Default `true` for private use | Done |
+
+## Monetization path
+
+Traderz is meant to be sold as a software tool ([MONETIZATION.md](MONETIZATION.md)). Order of steps, each one
+unblocks the next:
+
+| # | Step | What it takes | Status |
+| :--- | :--- | :--- | :--- |
+| 1 | Track record | Paper record of every live alert, ≥ 200 trades or 3+ months, losses included | Running since 2026-12-20 |
+| 2 | No personal advice in the sold edition | `PERSONAL_ADVICE=false` hides keep/sell advice, exit plans and position alerts | Done |
+| 3 | News check without running costs | Rule-based headline check (warnings, good news, hype) instead of a paid AI call; AI audit stays optional | Done |
+| 4 | Public track-record page | Read-only page with every alert timestamped before the move and its graded result | Next (code) |
+| 5 | Legal check | Lawyer for banking and capital markets law; BaFin notification before publishing signals | Needs a lawyer |
+| 6 | Data licences | Quotes for commercial market data and news; yfinance is personal use only | Needs quotes |
+| 7 | Accounts and payments | Sign-in, one watchlist per user, subscription billing (Free / Pro / Premium) | After 5 and 6 |
+| 8 | Closed beta, then launch | 20–50 free beta users, then Pro; Premium signal feed only if the track record holds | After 7 |
 
 ## Later
 
@@ -113,7 +130,6 @@ flowchart TD
 - Full-market volume feed (Alpaca Algo Trader Plus or Massive) so RVOL is correct.
 - Economic calendar from a data source instead of the manual `MACRO_EVENTS` list.
 - Scans across several worker processes: move the scan lock and watchlist cache into the database.
-- Monetization steps in order: track record page, legal check, closed beta, Pro tier ([MONETIZATION §5](MONETIZATION.md#5-go-to-market)).
 
 ## Known limits
 

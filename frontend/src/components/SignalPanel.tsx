@@ -159,9 +159,11 @@ export default function SignalPanel({ symbol, record, paperTrading, onOrdered }:
                   {f.severity}: {f.claim}
                 </summary>
                 <p>{f.contradicting_fact}</p>
-                <a href={f.source_url} target="_blank" rel="noreferrer">
-                  Source
-                </a>
+                {f.source_url && (
+                  <a href={f.source_url} target="_blank" rel="noreferrer">
+                    Source
+                  </a>
+                )}
               </details>
             ))}
           </>

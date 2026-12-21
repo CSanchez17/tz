@@ -101,7 +101,7 @@ flowchart TD
 
 ### Unit economics (verify)
 
-- Cloud LLM (Opus 5.5 default): 10-K audit ≈ $0.38; news/8-K audit ≈ $0.10 → Pro worst case 20 × $0.38 ≈ $7.60/user/month
+- Default news check is rule-based (word lists + price/volume): no running cost. Optional cloud LLM audit (Opus 5.5): 10-K audit ≈ $0.38; news/8-K audit ≈ $0.10 → Pro worst case 20 × $0.38 ≈ $7.60/user/month
   (GPT-6.3 Astra roughly doubles this).
   Cache audits per filing and share them across users: one 10-K audit serves every subscriber → real cost per user falls with scale.
 - Local model: electricity only, but a single RTX 5090 does not scale to many users. For >~50 active users, budget

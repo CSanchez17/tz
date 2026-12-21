@@ -13,6 +13,7 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app import scanner
+from app.agents import news_check
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
 from app.core import buy_plan, chart_commentary, chart_read, paper, strategies
@@ -395,7 +396,7 @@ def market_events(days: int = Query(30, ge=1, le=120), db: Session = Depends(get
 @app.get("/api/news")
 def news(symbol: str) -> list[dict]:
     try:
-        return news_provider.headlines(_known(symbol))
+        return [n | {"check": news_check.tag(n["headline"] or "")} for n in news_provider.headlines(_known(symbol))]
     except HTTPException:
         raise
     except Exception as e:  # the news source is optional; the page keeps working without it
