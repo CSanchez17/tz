@@ -92,7 +92,7 @@ export default function Guide({ onStartTour }: Props) {
           <dt>Market days banner and calendar</dt>
           <dd>
             Above the chart: high-impact days in the next three days (quad witching and index rebalances, Fed rate
-            decisions, earnings of your stocks), each with what it means and what to do. The Analysis tab lists the next
+            decisions, US inflation and jobs reports, earnings of your stocks), each with what it means and what to do. The Analysis tab lists the next
             30 days, including monthly option expiries, US and Xetra holidays and short days. Fed dates come from the
             Fed's published schedule; earnings dates from Yahoo Finance (or Finnhub with a key).
           </dd>

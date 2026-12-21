@@ -373,7 +373,7 @@ Moved to [ROADMAP.md](ROADMAP.md) (phases, exit criteria, done / in progress / n
 | Indicators, playbook, risk engine, outcome simulation | Done |
 | Data: Alpaca (stocks/ETFs, regular hours via NYSE calendar), ccxt (crypto), yfinance (dev), demo mode | Done |
 | Finnhub news + earnings, SEC EDGAR filings | Done (needs keys / User-Agent) |
-| Macro calendar | Manual list `MACRO_EVENTS` (Finnhub economic calendar tier unverified) |
+| Macro calendar | Built in: CPI and jobs-report dates (BLS) and Fed decisions through 2027 (`services/events.py`), shown in the market calendar and used by the playbook to block entries 4 h before; `MACRO_EVENTS` adds others |
 | Backtest CLI | Done. Half sold at TP1 with the stop moved to the entry, rest at TP2 or the entry; stop first when a bar touches both |
 | Pipeline, Postgres, dedup, scheduler, Telegram, WebSocket | Done |
 | Local LLM triage (OpenAI-compatible) | Done, disabled for now (`LOCAL_LLM_ENABLED=false`) while the GPUs are busy |

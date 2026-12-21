@@ -372,7 +372,7 @@ export interface Check {
 export interface MarketEvent {
   date: string;
   time: string | null;
-  kind: "quad_witching" | "opex" | "holiday" | "early_close" | "fed" | "earnings";
+  kind: "quad_witching" | "opex" | "holiday" | "early_close" | "fed" | "cpi" | "jobs" | "earnings";
   title: string;
   impact: "high" | "medium" | "low";
   scope: string;

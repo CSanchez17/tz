@@ -1,4 +1,5 @@
-"""Market calendar: option expiries, index rebalances, exchange holidays and short days, Fed decisions and earnings.
+"""Market calendar: option expiries, index rebalances, exchange holidays and short days, Fed decisions, US inflation
+(CPI) and jobs reports, and earnings.
 
 Everything except earnings is computed locally (exchange_calendars and the Fed's published schedule), so the calendar
 works without API keys. Each event says what it means and what to do, in plain words.
@@ -26,6 +27,49 @@ FOMC_DECISIONS = [
 FOMC_NO_DECISION = ["2027-10-27"]  # monetary policy strategy meeting, no rate decision announced
 FOMC_PROJECTIONS = {"2026-03-18", "2026-06-17", "2026-09-16", "2026-12-09", "2027-03-17", "2027-06-09",
                     "2027-09-15", "2027-11-17"}
+
+
+# US data releases at 08:30 New York time. Source: bls.gov/schedule/news_release/cpi.htm and empsit.htm
+# (checked 2026-12-21; BLS publishes the next year's dates in the autumn, extend the lists then).
+CPI_RELEASES = [
+    "2026-11-10", "2026-12-10", "2027-01-13", "2027-02-11", "2027-03-10", "2027-04-13", "2027-05-12", "2027-06-10",
+    "2027-07-14", "2027-08-11", "2027-09-14", "2027-10-14", "2027-11-10", "2027-12-10",
+]
+JOBS_RELEASES = [
+    "2026-11-06", "2026-12-04", "2027-01-08", "2027-02-05", "2027-03-05", "2027-04-02", "2027-05-07", "2027-06-04",
+    "2027-07-02", "2027-08-06", "2027-09-03", "2027-10-08", "2027-11-05", "2027-12-03",
+]
+
+
+def macro_times() -> list[datetime]:
+    """Times of the high-impact US releases (CPI, jobs report, Fed decision). The playbook blocks new entries in
+    the hours before each."""
+    out = [datetime.fromisoformat(s).replace(hour=8, minute=30, tzinfo=NY) for s in CPI_RELEASES + JOBS_RELEASES]
+    out += [datetime.fromisoformat(s).replace(hour=14, tzinfo=NY) for s in FOMC_DECISIONS]
+    return sorted(t.astimezone(timezone.utc) for t in out)
+
+
+def data_days(start: date, end: date) -> list[dict]:
+    out = []
+    for s in CPI_RELEASES:
+        day = date.fromisoformat(s)
+        if start <= day <= end:
+            out.append(_event(
+                day, "cpi", "US inflation report (CPI)", "high", "US",
+                "The monthly consumer price index comes out at 08:30 New York time (14:30 in Germany). A surprise "
+                "moves rate expectations, and with them stocks, bonds, the dollar and crypto.",
+                "Don't open new positions in the hours before. Make sure every position has a stop.",
+                at=datetime(day.year, day.month, day.day, 8, 30, tzinfo=NY)))
+    for s in JOBS_RELEASES:
+        day = date.fromisoformat(s)
+        if start <= day <= end:
+            out.append(_event(
+                day, "jobs", "US jobs report", "high", "US",
+                "The monthly employment report (payrolls, unemployment) comes out at 08:30 New York time "
+                "(14:30 in Germany), before the US open. The first trading hour is often jumpy.",
+                "Don't open new positions in the hours before. Let the first hour settle before acting.",
+                at=datetime(day.year, day.month, day.day, 8, 30, tzinfo=NY)))
+    return out
 
 
 def _event(day: date, kind: str, title: str, impact: str, scope: str, what: str, todo: str,
@@ -181,6 +225,6 @@ def earnings(symbols: dict[str, str], start: date, end: date, held: set[str] = f
 
 
 def calendar(symbols: dict[str, str], start: date, end: date, held: set[str] = frozenset()) -> list[dict]:
-    events = expiries(start, end) + exchange_days(start, end) + fed_days(start, end) + earnings(symbols, start, end, held)
+    events = expiries(start, end) + exchange_days(start, end) + fed_days(start, end) + data_days(start, end) + earnings(symbols, start, end, held)
     rank = {"high": 0, "medium": 1, "low": 2}
     return sorted(events, key=lambda e: (e["date"], rank[e["impact"]], e["title"]))

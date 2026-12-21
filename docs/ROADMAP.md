@@ -128,7 +128,7 @@ unblocks the next:
 - Measure the narrative veto: compare outcomes of vetoed and non-vetoed signals (phase 4 exit criterion).
 - Local triage model once the GPUs are free (`LOCAL_LLM_ENABLED=true`).
 - Full-market volume feed (Alpaca Algo Trader Plus or Massive) so RVOL is correct.
-- Economic calendar from a data source instead of the manual `MACRO_EVENTS` list.
+- Economic calendar: CPI, jobs report and Fed dates are built in through 2027 (extend each autumn from bls.gov and federalreserve.gov); other releases only via `MACRO_EVENTS`.
 - Scans across several worker processes: move the scan lock and watchlist cache into the database.
 
 ## Known limits

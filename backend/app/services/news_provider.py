@@ -40,7 +40,10 @@ def earnings_dates(symbol: str, days: int = 7) -> list[datetime]:
 
 
 def macro_events() -> list[datetime]:
-    return [datetime.fromisoformat(s.replace("Z", "+00:00")) for s in settings.macro_events]
+    """Built-in CPI, jobs-report and Fed decision times plus any extra times from MACRO_EVENTS."""
+    from app.services.events import macro_times
+
+    return sorted(macro_times() + [datetime.fromisoformat(s.replace("Z", "+00:00")) for s in settings.macro_events])
 
 
 _news_cache: dict[str, tuple[float, list[dict]]] = {}
