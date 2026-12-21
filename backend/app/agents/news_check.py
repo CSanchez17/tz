@@ -31,11 +31,29 @@ GOOD = [
 HYPE = r"\bsoar\w*|skyrocket\w*|\bexplod\w*|to the moon|\bmeme\b|short squeeze|\b\d{2,}x\b|millionaire|get rich|next nvidia|once-in-a-generation|can't miss"
 
 
-def tag(headline: str) -> dict | None:
-    """The first rule a headline matches: {"tag", "kind": warning|good|hype, "severity"}; None when nothing matches."""
+GENERIC = {"the", "ishares", "spdr", "invesco", "vanguard", "s&p", "core"}
+
+
+def _names(symbol: str | None, name: str | None) -> list[str]:
+    """Words that show a headline is about this company: the ticker and the first word of its name."""
+    out = []
+    if symbol:
+        out.append(re.split(r"[./]", symbol.lstrip("^"))[0])
+    if name and (first := name.split()[0]).lower() not in GENERIC and len(first) > 2:
+        out.append(first)
+    return [n for n in out if n]
+
+
+def tag(headline: str, symbol: str | None = None, name: str | None = None) -> dict | None:
+    """The first rule a headline matches: {"tag", "kind": warning|good|hype|other, "severity"}; None when nothing
+    matches. With a symbol or name, a warning that names neither is about another company: kind "other", not counted
+    (e.g. a supplier's bankruptcy in a headline listed under NVDA)."""
     h = headline.lower()
+    names = _names(symbol, name)
     for label, severity, pattern in WARNINGS:
         if re.search(pattern, h):
+            if names and not any(re.search(rf"\b{re.escape(n.lower())}\b", h) for n in names):
+                return {"tag": f"{label} (other company)", "kind": "other", "severity": None}
             return {"tag": label, "kind": "warning", "severity": severity}
     for label, pattern in GOOD:
         if re.search(pattern, h):
@@ -45,9 +63,9 @@ def tag(headline: str) -> dict | None:
     return None
 
 
-def check(symbol: str, market: dict, news: list[dict]) -> NarrativeAudit:
+def check(symbol: str, market: dict, news: list[dict], name: str | None = None) -> NarrativeAudit:
     """`market`: close, move_5_bars, rvol, atr14. `news`: items with headline (and url)."""
-    tagged = [(n, t) for n in news if n.get("headline") and (t := tag(n["headline"]))]
+    tagged = [(n, t) for n in news if n.get("headline") and (t := tag(n["headline"], symbol, name))]
     warnings = [(n, t) for n, t in tagged if t["kind"] == "warning"]
     good = sum(t["kind"] == "good" for _, t in tagged)
     hype = sum(t["kind"] == "hype" for _, t in tagged)

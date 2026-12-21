@@ -418,7 +418,8 @@ def market_events(days: int = Query(30, ge=1, le=120), db: Session = Depends(get
 @app.get("/api/news")
 def news(symbol: str) -> list[dict]:
     try:
-        return [n | {"check": news_check.tag(n["headline"] or "")} for n in news_provider.headlines(_known(symbol))]
+        name = wl_service.names().get(_known(symbol))
+        return [n | {"check": news_check.tag(n["headline"] or "", symbol, name)} for n in news_provider.headlines(symbol)]
     except HTTPException:
         raise
     except Exception as e:  # the news source is optional; the page keeps working without it

@@ -387,7 +387,7 @@ export interface NewsItem {
   url: string | null;
   datetime: string | null;
   /** Rule-based news check of the headline (word lists, no AI); null when nothing matched. */
-  check: { tag: string; kind: "warning" | "good" | "hype"; severity: "HIGH" | "MEDIUM" | null } | null;
+  check: { tag: string; kind: "warning" | "good" | "hype" | "other"; severity: "HIGH" | "MEDIUM" | null } | null;
 }
 
 export interface SmartAlert {

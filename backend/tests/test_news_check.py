@@ -11,6 +11,15 @@ def test_tags_headlines():
     assert tag("Acme opens new office in Berlin") is None
 
 
+def test_warning_about_another_company_does_not_count():
+    other = tag("CoreWeave could go bankrupt, analysts warn", "NVDA", "NVIDIA")
+    assert other == {"tag": "Going-concern risk (other company)", "kind": "other", "severity": None}
+    assert tag("NVIDIA faces SEC probe over export filings", "NVDA", "NVIDIA")["kind"] == "warning"
+    assert tag("NVDA sued by shareholders", "NVDA", "NVIDIA")["kind"] == "warning"
+    a = check("NVDA", FLAT, [{"headline": "CoreWeave could go bankrupt"}], "NVIDIA")
+    assert a.red_flags == [] and a.integrity_verdict == "RELIABLE"
+
+
 def test_quiet_news_is_reliable():
     a = check("ACME", FLAT, [{"headline": "Acme beats estimates"}, {"headline": "Acme opens new office"}])
     assert a.integrity_verdict == "RELIABLE" and a.net_sentiment == 1.0 and a.red_flags == []

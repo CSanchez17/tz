@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.agents import llm_client, news_check
 from app.agents.prompts import FORENSIC_SYSTEM
-from app.config import settings
+from app.config import SYMBOL_NAMES, settings
 from app.db.models import LlmUsage
 from app.schemas.narrative_audit import NarrativeAudit
 from app.services import news_provider, sec_collector
@@ -142,4 +142,4 @@ def simulate(symbol: str, market: dict, news: list[dict]) -> NarrativeAudit:
             news = news_provider.headlines(symbol)
         except Exception as e:  # headlines are optional
             log.info("no headlines for %s: %s", symbol, e)
-    return news_check.check(symbol, market, news)
+    return news_check.check(symbol, market, news, SYMBOL_NAMES.get(symbol))
