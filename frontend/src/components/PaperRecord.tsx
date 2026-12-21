@@ -18,6 +18,9 @@ export default function PaperRecord() {
       <div className="card-title">
         <h2>Paper record</h2>
         {r && <span className="chip">{r.trades.length} pretend trades</span>}
+        <a className="link" href="/track-record" target="_blank" rel="noreferrer">
+          Public page ↗
+        </a>
       </div>
       <p className="muted small">
         Every BUY and SELL alert the app gives is recorded here as a pretend trade at that day's close, with costs. No

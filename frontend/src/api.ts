@@ -459,7 +459,9 @@ export interface PaperTrade {
   symbol: string;
   entry_date: string;
   entry_price: number;
+  entry_given_at: string | null;
   exit_date: string | null;
+  exit_given_at: string | null;
   exit_price: number | null;
   open: boolean;
   return_pct: number | null;
@@ -473,6 +475,27 @@ export interface PaperSummary {
   win_rate: number | null;
   avg_return_pct: number | null;
   total_return_pct: number;
+}
+
+export interface TrackSignal {
+  symbol: string;
+  action: "LONG" | "SHORT";
+  bar_ts: string;
+  given_at: string;
+  entry_zone: [number, number] | null;
+  stop_loss: number | null;
+  take_profit_1: number | null;
+  take_profit_2: number | null;
+  outcome: string | null;
+  r: number | null;
+}
+
+export interface TrackRecord {
+  since: string | null;
+  strategies: PaperSummary[];
+  trades: PaperTrade[];
+  playbook: Metrics;
+  signals: TrackSignal[];
 }
 
 export interface PaperRecord {
@@ -562,6 +585,7 @@ export const api = {
   paperOrder: (id: number) => request<{ order_id: string }>(`/api/signals/${id}/paper-order`, { method: "POST" }),
   performance: () => request<Performance>("/api/performance"),
   paper: () => request<PaperRecord>("/api/paper"),
+  trackRecord: () => request<TrackRecord>("/api/track-record"),
 };
 
 export type LiveEvent =

@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
@@ -461,12 +462,10 @@ def performance(db: Session = Depends(get_db)) -> dict:
     }
 
 
-@app.get("/api/paper")
-def paper_record(db: Session = Depends(get_db)) -> dict:
-    """Every live strategy BUY/SELL alert replayed as a pretend trade, to see whether following them makes money."""
+def _paper(db: Session) -> dict:
     alerts = [a.to_dict() for a in db.scalars(select(StrategyAlert).order_by(StrategyAlert.bar_ts, StrategyAlert.id))]
     for a in alerts:
-        a["bar_ts"] = a["bar_ts"].isoformat()
+        a["bar_ts"], a["created_at"] = a["bar_ts"].isoformat(), a["created_at"].isoformat()
     held = {a["symbol"]: a["asset_class"] for a in alerts}
     last: dict[str, float | None] = {}
     for symbol, asset_class in held.items():
@@ -477,6 +476,37 @@ def paper_record(db: Session = Depends(get_db)) -> dict:
             log.warning("no last price for %s", symbol, exc_info=True)
             last[symbol] = None
     return paper.record(alerts, last, {s.id: s.name for s in strategies.STRATEGIES})
+
+
+@app.get("/api/paper")
+def paper_record(db: Session = Depends(get_db)) -> dict:
+    """Every live strategy BUY/SELL alert replayed as a pretend trade, to see whether following them makes money."""
+    return _paper(db)
+
+
+@app.get("/api/track-record")
+def track_record(db: Session = Depends(get_db)) -> dict:
+    """Public, read-only record: every alert and playbook signal with the time it was given and how it ended.
+    Nothing personal (no positions, targets or advice), losses included."""
+    rec = _paper(db)
+    q = select(SignalRecord).where(SignalRecord.status.in_(("LONG", "SHORT"))).order_by(desc(SignalRecord.bar_ts))
+    signals = []
+    for r in db.scalars(q):
+        d, s = r.to_dict(), r.signal or {}
+        signals.append({"symbol": r.symbol, "action": r.status, "bar_ts": d["bar_ts"].isoformat(),
+                        "given_at": d["created_at"].isoformat(),
+                        "entry_zone": s.get("entry_zone"), "stop_loss": s.get("stop_loss"),
+                        "take_profit_1": s.get("take_profit_1"), "take_profit_2": s.get("take_profit_2"),
+                        "outcome": r.outcome, "r": r.outcome_r})
+    given = [t["entry_given_at"] for t in rec["trades"] if t["entry_given_at"]] + [s["given_at"] for s in signals]
+    return {"since": min(given) if given else None, "strategies": rec["summary"], "trades": rec["trades"],
+            "playbook": metrics([s["r"] for s in signals if s["r"] is not None]), "signals": signals}
+
+
+@app.get("/track-record", include_in_schema=False)
+def track_record_page() -> FileResponse:
+    """The public track-record page is part of the dashboard bundle; serve its HTML at a clean URL."""
+    return FileResponse(Path(settings.frontend_dist) / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.websocket("/api/ws")

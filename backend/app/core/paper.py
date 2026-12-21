@@ -22,11 +22,13 @@ def record(alerts: list[dict], last_price: dict[str, float | None], names: dict[
         if a["action"] == "BUY" and key not in open_:
             open_[key] = {"strategy": a["strategy"], "strategy_name": names.get(a["strategy"], a["strategy"]),
                           "symbol": a["symbol"], "entry_date": a["bar_ts"], "entry_price": a["price"],
-                          "exit_date": None, "exit_price": None, "open": True, "return_pct": None}
+                          "entry_given_at": a.get("created_at"), "exit_date": None, "exit_price": None,
+                          "exit_given_at": None, "open": True, "return_pct": None}
             trades.append(open_[key])
         elif a["action"] == "SELL" and key in open_:
             t = open_.pop(key)
-            t.update(exit_date=a["bar_ts"], exit_price=a["price"], open=False, return_pct=_net(t["entry_price"], a["price"]))
+            t.update(exit_date=a["bar_ts"], exit_price=a["price"], exit_given_at=a.get("created_at"), open=False,
+                     return_pct=_net(t["entry_price"], a["price"]))
     for t in open_.values():  # still open: marked at the latest close, without the exit costs being final
         px = last_price.get(t["symbol"])
         t["return_pct"] = _net(t["entry_price"], px) if px else None

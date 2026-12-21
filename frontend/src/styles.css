@@ -373,3 +373,7 @@ button.tool.expand { flex: none; }
 
 /* Paper record */
 .paper-card { grid-column: 1 / -1; }
+
+/* Public track record */
+.track { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.track p { line-height: 1.5; margin: 0 0 8px; }

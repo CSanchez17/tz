@@ -267,4 +267,21 @@ test.describe("dashboard", () => {
     await expect(row).toContainText("still holding");
     await expect(row).toContainText(/[+-]?\d+\.\d{2}% so far/);
   });
+
+  test("public track record shows every alert and setup, and nothing personal", async ({ page, request }) => {
+    await request.post("/api/scan", { data: {} });
+    const rec = await (await request.get("/api/track-record")).json();
+    expect(rec.trades.length).toBeGreaterThan(0);
+    expect(rec.trades[0].entry_given_at).toBeTruthy();
+    expect(rec.signals.some((s: { symbol: string; action: string }) => s.symbol === "DEMO" && s.action === "LONG")).toBe(true);
+    expect(rec.since).toBeTruthy();
+
+    await page.goto("/track-record");
+    await expect(page).toHaveTitle("Traderz · Track record");
+    await expect(page.getByRole("region", { name: "Results by strategy" })).toContainText("Donchian breakout");
+    await expect(page.getByRole("region", { name: "Every alert" })).toContainText("BREAKOUT");
+    await expect(page.getByRole("region", { name: "Intraday setups" })).toContainText("DEMO");
+    await expect(page.getByRole("button", { name: "Portfolio" })).toHaveCount(0);
+    await expect(page.getByTestId("watch-DEMO")).toHaveCount(0);
+  });
 });

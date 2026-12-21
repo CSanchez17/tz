@@ -117,7 +117,7 @@ unblocks the next:
 | 1 | Track record | Paper record of every live alert, ≥ 200 trades or 3+ months, losses included | Running since 2026-12-20 |
 | 2 | No personal advice in the sold edition | `PERSONAL_ADVICE=false` hides keep/sell advice, exit plans and position alerts | Done |
 | 3 | News check without running costs | Rule-based headline check (warnings, good news, hype) instead of a paid AI call; AI audit stays optional | Done |
-| 4 | Public track-record page | Read-only page with every alert timestamped before the move and its graded result | Next (code) |
+| 4 | Public track-record page | `/track-record`: every alert and setup with the time it was given and its result, losses included, nothing personal. To make it public it needs hosting on the internet | Done (page); hosting open |
 | 5 | Legal check | Lawyer for banking and capital markets law; BaFin notification before publishing signals | Needs a lawyer |
 | 6 | Data licences | Quotes for commercial market data and news; yfinance is personal use only | Needs quotes |
 | 7 | Accounts and payments | Sign-in, one watchlist per user, subscription billing (Free / Pro / Premium) | After 5 and 6 |
