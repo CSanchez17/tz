@@ -44,6 +44,29 @@ test.describe("chart tools", () => {
     await expect(page.getByRole("list", { name: "Chart levels" })).toContainText("MACD (12, 26, 9)");
   });
 
+  test("volume is split into estimated buying and selling", async ({ page, request }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-DEMO").click();
+    const chart = page.getByTestId("chart");
+    await expect(chart).not.toHaveAttribute("data-candles", "0");
+    const rows = await (await request.get("/api/candles", { params: { symbol: "DEMO", timeframe: "1d", limit: 400 } })).json();
+    const last = rows.at(-1);
+    const share = Math.round(((last.close - last.low) / (last.high - last.low)) * 100);
+    const legend = page.getByTestId("volume-legend");
+    await expect(legend).toContainText(`(${share}%)`);
+    await expect(legend).toContainText("estimated split");
+
+    // Pointing at an older candle shows that candle's numbers.
+    const before = await legend.innerText();
+    const box = (await chart.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
+    await expect(legend).not.toHaveText(before);
+
+    await page.getByText("Indicators", { exact: true }).click();
+    await page.getByRole("group", { name: "Indicators" }).getByLabel("Volume (buy/sell estimate)").uncheck();
+    await expect(legend).toHaveCount(0);
+  });
+
   test("prices switch between USD and EUR", async ({ page, request }) => {
     await page.goto("/");
     await page.getByTestId("watch-DEMO").click();

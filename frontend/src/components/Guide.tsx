@@ -65,6 +65,9 @@ export default function Guide({ onStartTour }: Props) {
           <dt>Chart</dt>
           <dd>
             Candles with volume, EMA 20 (orange) and EMA 200 (purple). Switch 1h/1d at the top.
+            Each volume bar is split into buying (green) and selling (red). <b>The split is an estimate</b>: the price
+            sources only send the total, so it is taken from where the candle closed between its low and its high. Point
+            at or tap a candle to read its numbers at the top of the chart. The split is not used by any signal.
             <b> 1M</b> and <b>1Y</b> show the last month or year in daily candles, <b>All</b> the whole history in weekly candles
             (loaded the first time you open it). When there is a setup,
             the entry band, stop loss and both take-profit levels are drawn as lines. Times follow your computer's
@@ -178,7 +181,7 @@ export default function Guide({ onStartTour }: Props) {
           <dd>
             <b>Measure</b>: click a start and an end point on the chart to see the change in percent and price, and
             the number of bars and days between them (Esc to stop). <b>Indicators</b>: switch EMA 20/50/200, SMA 50/200,
-            Bollinger Bands, volume, and RSI or MACD in their own panels; the choice is remembered. <b>USD / EUR</b>:
+            Bollinger Bands, volume (split into buying and selling), and RSI or MACD in their own panels; the choice is remembered. <b>USD / EUR</b>:
             shows the chart in the other currency, converted with each day's EUR/USD rate.
             <b>H-line, Ray, Trend, V-line</b>: pick a tool, then click or tap the chart (a trend line takes two clicks, or
             press and drag). Click or tap a line to select it: drag it or its end points to move it, pick a color, or

@@ -3,6 +3,8 @@ export const price = (n: number) =>
 
 export const money = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
+export const compact = (n: number) => n.toLocaleString("en-US", { notation: "compact", maximumSignificantDigits: 3 });
+
 // Daily bars are stamped 00:00 UTC; show the UTC calendar day, not a local clock time.
 export const day = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });

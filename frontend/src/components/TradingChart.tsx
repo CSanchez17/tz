@@ -17,9 +17,10 @@ import {
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type SignalRecord, type Strategies, type Timeframe } from "../api";
-import { price, toLocalChartTime } from "../format";
+import { compact, price, toLocalChartTime } from "../format";
 import { DRAW_COLORS } from "../chart/drawings";
 import { useDrawings } from "../chart/useDrawings";
+import { buyVolume, VOLUME_COLORS } from "../chart/volume";
 
 interface Props {
   symbol: string;
@@ -55,7 +56,7 @@ const INDICATORS: Indicator[] = [
       { key: "bb_lower", color: "#64748b" },
     ],
   },
-  { id: "volume", name: "Volume", pane: "volume", lines: [] },
+  { id: "volume", name: "Volume (buy/sell estimate)", pane: "volume", lines: [] },
   { id: "rsi", name: "RSI 14", pane: "rsi", lines: [{ key: "rsi14", color: "#e879f9" }] },
   {
     id: "macd",
@@ -181,7 +182,9 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  // Total volume in the sell color with the buying part drawn over it, so each bar reads as buy + sell.
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const buying = useRef<ISeriesApi<"Histogram"> | null>(null);
   const indicatorSeries = useRef<ISeriesApi<"Line" | "Histogram">[]>([]);
   const measureLine = useRef<ISeriesApi<"Line"> | null>(null);
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
@@ -200,6 +203,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const [b, setB] = useState<Point | null>(null);
   const [preview, setPreview] = useState<Point | null>(null);
   const [data, setData] = useState<Candle[]>([]);
+  const [hovered, setHovered] = useState<number | null>(null); // chart time of the candle under the cursor
   const lines = useRef<IPriceLine[]>([]);
   const [visible, setVisible] = useState(0); // bars in view when the view opened
   const [error, setError] = useState<string | null>(null);
@@ -229,13 +233,14 @@ export default function TradingChart({ symbol, name, record, currency: native = 
       wickDownColor: "#ef4444",
       borderVisible: false,
     });
-    volume.current = c.addSeries(HistogramSeries, {
-      priceScaleId: "",
-      color: "#26324a",
-      priceFormat: { type: "volume" },
+    const volumeOptions = {
+      priceScaleId: "volume",
+      priceFormat: { type: "volume" as const },
       lastValueVisible: false,
       priceLineVisible: false,
-    });
+    };
+    volume.current = c.addSeries(HistogramSeries, { ...volumeOptions, color: VOLUME_COLORS.sell });
+    buying.current = c.addSeries(HistogramSeries, { ...volumeOptions, color: VOLUME_COLORS.buy });
     measureLine.current = c.addSeries(LineSeries, {
       color: "#e2e8f0",
       lineWidth: 2,
@@ -261,13 +266,15 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     // Clear the previous symbol right away so its candles are never shown under the new title.
     candles.current?.setData([]);
     volume.current?.setData([]);
+    buying.current?.setData([]);
     api
       .candles(symbol, timeframe, BARS[timeframe], convertible && choice ? choice : undefined)
       .then((rows) => {
-        if (cancelled || !candles.current || !volume.current) return;
+        if (cancelled || !candles.current || !volume.current || !buying.current) return;
         const local = (t: number) => toLocalChartTime(t) as UTCTimestamp;
         candles.current.setData(rows.map((d) => ({ ...d, time: local(d.time) })));
         volume.current.setData(rows.map((d) => ({ time: local(d.time), value: d.volume })));
+        buying.current.setData(rows.map((d) => ({ time: local(d.time), value: buyVolume(d) })));
         setData(rows);
       })
       .catch((e: Error) => !cancelled && setError(e.message));
@@ -296,7 +303,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     indicatorSeries.current.forEach((s) => c.removeSeries(s));
     indicatorSeries.current = [];
     while (c.panes().length > 1) c.removePane(c.panes().length - 1);
-    volume.current?.applyOptions({ visible: active.includes("volume") });
+    [volume, buying].forEach((s) => s.current?.applyOptions({ visible: active.includes("volume") }));
     if (data.length === 0) return;
     const local = (t: number) => toLocalChartTime(t) as UTCTimestamp;
     const panes = ["price"];
@@ -410,6 +417,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
       }
     };
     const onMove = (param: MouseEventParams<Time>) => {
+      setHovered((param.time as number | undefined) ?? null);
       const { a: pa, b: pb } = pointsRef.current;
       if (!measuringRef.current || !pa || pb) return;
       const pt = pointAt(param);
@@ -508,6 +516,8 @@ export default function TradingChart({ symbol, name, record, currency: native = 
 
   const toggle = (id: string) => setActive((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const overlays = INDICATORS.filter((i) => active.includes(i.id) && i.lines.length);
+  const bar = data.find((d) => toLocalChartTime(d.time) === hovered) ?? data.at(-1);
+  const buy = bar ? buyVolume(bar) : 0;
   const cur = shown === "USD" ? "$" : `${shown} `;
   const last = record?.signal;
   return (
@@ -614,6 +624,18 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           data-currency={shown}
           data-drawings={draw.drawings.length}
         />
+        {active.includes("volume") && bar && !measuring && !tool && !draw.selected && (
+          <div className="volume-box num" data-testid="volume-legend">
+            {bar.volume > 0 ? (
+              <>
+                Volume <b>{compact(bar.volume)}</b> <span className="up">Buy {compact(buy)} ({Math.round((buy / bar.volume) * 100)}%)</span>{" "}
+                <span className="down">Sell {compact(bar.volume - buy)}</span> · estimated split
+              </>
+            ) : (
+              "No volume from the price source for this candle"
+            )}
+          </div>
+        )}
         {tool && (
           <div className="measure-box" data-testid="draw-hint" aria-live="polite">
             {draw.placing?.kind === "trend" ? "Now the end point" : TOOLS.find((t) => t.kind === tool)!.hint} · Esc to cancel
