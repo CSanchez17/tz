@@ -29,7 +29,7 @@ from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
 from app.services import analysis, regime, broker, events, fx, news_provider, positions, source
 from app.services import watchlist as wl_service
-from app.services.market_provider import get_bars, saved_until, source_of
+from app.services.market_provider import all_history, get_bars, saved_until, source_of
 from app.services.quotes import quotes
 
 logging.basicConfig(level=logging.INFO)
@@ -228,16 +228,19 @@ def get_signal(signal_id: int, db: Session = Depends(get_db), uid: int = UserId)
 
 @app.get("/api/candles")
 def candles(
-    symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000), currency: str | None = None,
+    symbol: str, timeframe: str = "1h", limit: int = Query(300, le=5000), currency: str | None = None,
     uid: int = UserId,
 ) -> list[dict]:
-    if timeframe not in ("1h", "1d"):
-        raise HTTPException(400, "timeframe must be 1h or 1d")
+    if timeframe not in ("1h", "1d", "1w"):
+        raise HTTPException(400, "timeframe must be 1h, 1d or 1w")
     asset_class = wl_service.current(uid)[_known(symbol, uid)]
     native = symbol_info(symbol, asset_class)["currency"]
     target = (currency or native).upper()
     # Extra history so the indicators are warmed up on the first returned bar.
-    df = get_bars(symbol, asset_class, timeframe, limit + 200)  # type: ignore[arg-type]
+    if timeframe == "1w":
+        df = all_history(symbol, asset_class, limit + 200)
+    else:
+        df = get_bars(symbol, asset_class, timeframe, limit + 200)  # type: ignore[arg-type]
     try:
         fx_factor = fx.factors(df.index, native, target)
     except ValueError as e:

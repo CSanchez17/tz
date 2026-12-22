@@ -14,7 +14,7 @@ class DrawPoint(BaseModel):
 
 class DrawingIn(BaseModel):
     symbol: str
-    timeframe: Literal["1h", "1d"]
+    timeframe: Literal["1h", "1d", "1w"]
     kind: Kind
     points: list[DrawPoint]
     color: str = Field("#38bdf8", pattern=COLOR)

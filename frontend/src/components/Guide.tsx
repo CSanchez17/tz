@@ -64,7 +64,9 @@ export default function Guide({ onStartTour }: Props) {
           </dd>
           <dt>Chart</dt>
           <dd>
-            Candles with volume, EMA 20 (orange) and EMA 200 (purple). Switch 1h/1d at the top. When there is a setup,
+            Candles with volume, EMA 20 (orange) and EMA 200 (purple). Switch 1h/1d at the top.
+            <b> 1M</b> and <b>1Y</b> show the last month or year in daily candles, <b>All</b> the whole history in weekly candles
+            (loaded the first time you open it). When there is a setup,
             the entry band, stop loss and both take-profit levels are drawn as lines. Times follow your computer's
             time zone.
           </dd>
@@ -156,7 +158,8 @@ export default function Guide({ onStartTour }: Props) {
             shows the chart in the other currency, converted with each day's EUR/USD rate.
             <b>H-line, Ray, Trend, V-line</b>: pick a tool, then click or tap the chart (a trend line takes two clicks, or
             press and drag). Click or tap a line to select it: drag it or its end points to move it, pick a color, or
-            press Delete. Lines are saved for each symbol; horizontal lines show on both 1h and 1d.
+            press Delete. Lines are saved for each symbol; horizontal lines show in every view, the others on the
+            candles (hourly, daily or weekly) they were drawn on.
           </dd>
           <dt>What the next daily close can change</dt>
           <dd>

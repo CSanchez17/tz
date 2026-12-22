@@ -77,7 +77,7 @@ export interface WatchlistItem {
   last: SignalRecord | null;
 }
 
-export type Timeframe = "1h" | "1d";
+export type Timeframe = "1h" | "1d" | "1w";
 
 export type StrategyAction = "BUY" | "SELL" | "HOLD" | "WAIT";
 
@@ -589,9 +589,9 @@ export const api = {
   removeSymbol: (symbol: string) =>
     request<{ removed: string }>(`/api/watchlist/${encodeURIComponent(symbol)}`, { method: "DELETE" }),
   signals: () => request<SignalRecord[]>("/api/signals?status=LONG&status=SHORT&status=VETOED&limit=50"),
-  candles: (symbol: string, timeframe: Timeframe, currency?: string) =>
+  candles: (symbol: string, timeframe: Timeframe, limit: number, currency?: string) =>
     request<Candle[]>(
-      `/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}${currency ? `&currency=${currency}` : ""}`,
+      `/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}&limit=${limit}${currency ? `&currency=${currency}` : ""}`,
     ),
   checks: (symbol: string) =>
     request<{ bar_ts: string; checks: Check[] }>(`/api/checks?symbol=${encodeURIComponent(symbol)}`),

@@ -17,13 +17,13 @@ from app.config import AssetClass, settings
 from app.services import bar_store, source
 from app.services.market_hours import regular_hours_only
 
-Timeframe = Literal["1h", "1d"]
-TF_DELTA = {"1h": timedelta(hours=1), "1d": timedelta(days=1)}
+Timeframe = Literal["1h", "1d", "1w"]  # 1w is only the chart's "All" view: downloaded when it is opened, never ahead
+TF_DELTA = {"1h": timedelta(hours=1), "1d": timedelta(days=1), "1w": timedelta(weeks=1)}
 COLUMNS = ["open", "high", "low", "close", "volume"]
 
 
-CACHE_TTL = {"1h": 60.0, "1d": 300.0}  # seconds; bars close hourly/daily, so a short cache loses nothing
-FULL_HISTORY = {"1h": 2000, "1d": 2000}  # bars asked for when nothing is stored yet (yfinance sends its whole period)
+CACHE_TTL = {"1h": 60.0, "1d": 300.0, "1w": 3600.0}  # seconds; short against the bar length, so nothing is lost
+FULL_HISTORY = {"1h": 2000, "1d": 2000, "1w": 5200}  # bars asked for when nothing is stored yet (yfinance sends its whole period)
 ADJUSTED = 0.01  # the last stored close moved by more than 1 %: the source re-based its history (split)
 _cache: dict[tuple, tuple[float, pd.DataFrame]] = {}  # (when the source confirmed them, bars)
 NEVER = float("-inf")  # bars read back from the database, not confirmed by the source since the start
@@ -64,6 +64,30 @@ def get_bars(
     return drop_open_bar(df, timeframe).tail(limit)
 
 
+def all_history(symbol: str, asset_class: AssetClass, limit: int) -> pd.DataFrame:
+    """Weekly bars over the whole life of the symbol. The days since the last closed week are added as a last,
+    unfinished week, so the chart ends at the latest daily close."""
+    daily = get_bars(symbol, asset_class, "1d", FULL_HISTORY["1d"])
+    weekly = get_bars(symbol, asset_class, "1w", limit)
+    if weekly.empty:
+        if len(daily) > 14:  # more than a new listing without a closed week: the source failed
+            raise source.SourceDown(f"no weekly bars for {symbol}")
+        return _weeks(daily)
+    start = (weekly.index[-1] + TF_DELTA["1w"]).normalize()
+    return pd.concat([weekly, _weeks(daily[daily.index >= start], start)]).tail(limit)
+
+
+def _weeks(daily: pd.DataFrame, start: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Daily bars joined into weeks counted from `start` (default: Monday of the first bar's week)."""
+    if daily.empty:
+        return daily
+    first = daily.index[0].normalize()
+    # 168h, not 7D: pandas ignores the origin for day steps
+    weeks = daily.resample("168h", origin=start or first - timedelta(days=first.weekday()))
+    how = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}
+    return weeks.agg(how).dropna(subset=["close"])
+
+
 def is_current(symbol: str, timeframe: Timeframe) -> bool:
     """False when the last get_bars had to fall back on saved bars."""
     if settings.data_mode == "demo":
@@ -77,9 +101,9 @@ def refresh(symbols: dict[str, AssetClass], wait: float = 15.0) -> set[str]:
 
     def update(symbol: str) -> bool:
         try:
-            for timeframe in TF_DELTA:
-                get_bars(symbol, symbols[symbol], timeframe, 1, wait)  # type: ignore[arg-type]
-                if not is_current(symbol, timeframe):  # type: ignore[arg-type]
+            for timeframe in ("1h", "1d"):
+                get_bars(symbol, symbols[symbol], timeframe, 1, wait)
+                if not is_current(symbol, timeframe):
                     return False
         except Exception:
             log.warning("update failed for %s", symbol, exc_info=True)
@@ -183,11 +207,12 @@ def _ccxt_bars(symbol: str, timeframe: Timeframe, limit: int, since: pd.Timestam
 
 def _alpaca_bars(symbol: str, timeframe: Timeframe, limit: int, since: pd.Timestamp | None = None) -> pd.DataFrame:
     # Calendar days to cover `limit` bars: ~252 trading days/year; hourly bars include extended hours (>= 7/day).
-    trading_days = limit if timeframe == "1d" else limit // 7 + 1  # 7 regular-session bars per day
+    # 7 regular-session bars per day, 5 days per week
+    trading_days = {"1h": limit // 7 + 1, "1d": limit, "1w": limit * 5}[timeframe]
     days_back = int(trading_days * 365 / 252) + 7
     params = {
         "symbols": symbol,
-        "timeframe": "1Hour" if timeframe == "1h" else "1Day",
+        "timeframe": {"1h": "1Hour", "1d": "1Day", "1w": "1Week"}[timeframe],
         "start": (since or datetime.now(timezone.utc) - timedelta(days=days_back)).strftime("%Y-%m-%d"),
         "limit": 10_000,  # hourly bars include extended hours, filtered later
         "adjustment": "split",
@@ -225,10 +250,13 @@ def _yfinance_bars(symbol: str, timeframe: Timeframe, since: pd.Timestamp | None
     """Development fallback only: unofficial source, not licensed for commercial use. Hourly bars reach back 730 days."""
     yf = _yf()
 
-    window = {"period": "730d" if timeframe == "1h" else "5y"}
-    if since is not None and (timeframe == "1d" or datetime.now(timezone.utc) - since < timedelta(days=720)):
+    window = {"period": {"1h": "730d", "1d": "5y", "1w": "max"}[timeframe]}
+    if since is not None and (timeframe != "1h" or datetime.now(timezone.utc) - since < timedelta(days=720)):
         window = {"start": since.strftime("%Y-%m-%d")}
-    df = yf.download(symbol, interval=timeframe, auto_adjust=False, progress=False, multi_level_index=False, **window)
+    df = yf.download(
+        symbol, interval="1wk" if timeframe == "1w" else timeframe, auto_adjust=False, progress=False,
+        multi_level_index=False, **window,
+    )
     df = df.rename(columns=str.lower)[COLUMNS]
     df.index = df.index.tz_convert("UTC") if df.index.tz else df.index.tz_localize("UTC")
     return df
@@ -247,6 +275,8 @@ def _yfinance_bars(symbol: str, timeframe: Timeframe, since: pd.Timestamp | None
 
 def demo_bars(symbol: str, timeframe: Timeframe, limit: int = 300, now: datetime | None = None) -> pd.DataFrame:
     now = now or datetime.now(timezone.utc)
+    if timeframe == "1w":
+        return _weeks(demo_bars(symbol, "1d", DEMO_DAYS, now)).tail(limit)
     step = TF_DELTA[timeframe]
     if timeframe == "1h":
         last_open = now.replace(minute=0, second=0, microsecond=0) - step
@@ -270,6 +300,7 @@ def demo_bars(symbol: str, timeframe: Timeframe, limit: int = 300, now: datetime
 
 
 NEWIPO_SESSIONS = 21
+DEMO_DAYS = 3650  # length of the weekly demo history
 # closes shaped like a real 2026 listing: first-day drop, a low in week two, then a steady run to a new high
 _NEWIPO = [97.2, 88.9, 87.6, 81.9, 82.8, 91.9, 106.5, 110.8, 111.8, 121.0, 126.0, 115.7, 116.8, 118.5, 116.2,
            121.6, 123.2, 129.2, 131.4, 137.5, 155.1]

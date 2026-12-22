@@ -158,8 +158,9 @@ sequenceDiagram
 
 Closed bars are kept in `price_bars` (key: symbol, timeframe, bar open time in UTC), so the data source is only asked
 for bars it closed since the last stored one (`services/market_provider.py` `get_bars`, `services/bar_store.py`).
-A per-process memory cache (60 s for 1h, 5 min for 1d) sits in front, so most reads touch neither the database
-nor the source. Demo mode bypasses both.
+A per-process memory cache (60 s for 1h, 5 min for 1d, 1 h for 1w) sits in front, so most reads touch neither the database
+nor the source. Demo mode bypasses both. Weekly bars (`1w`, the whole history) are downloaded only when somebody opens
+the chart's All view, never in advance.
 
 ```mermaid
 flowchart TD
@@ -167,7 +168,7 @@ flowchart TD
     MEM -- yes --> OUT["Last `limit` closed bars"]
     MEM -- no --> DB["Stored bars<br/>(memory copy, else price_bars)"]
     DB --> ANY{"Any stored?"}
-    ANY -- no --> FULL["Fetch full history<br/>(yfinance 5y / 730d, Kraken, Alpaca)"]
+    ANY -- no --> FULL["Fetch full history<br/>(yfinance 1d 5y / 1h 730d / 1w all, Kraken, Alpaca)"]
     ANY -- yes --> INC["Fetch from the last stored bar on"]
     INC --> CHK{"Last stored bar came back<br/>and its close moved ≤ 1 %?"}
     CHK -- yes --> APP["Replace that bar, append the new ones"]
@@ -304,7 +305,7 @@ Left watchlist with last price, day change and status badges (`NO TRADE`, `LONG`
 `BLOCKED: EVENT`). The watchlist is editable in the UI (table `watchlist_items`, seeded once from the `WATCHLIST_*`
 settings; a new ticker is accepted only if daily bars load; removing one keeps its signal and alert history). Strategy
 alerts can also raise browser desktop notifications (opt-in per browser, delivered over the WebSocket). Centre chart
-(1h/1d) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines, and under it the **daily
+(1h, 1d, 1M and 1Y on daily bars, All on weekly bars) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines, and under it the **daily
 technical-analysis strategies** (§5.1) for the selected symbol. The chart defaults to daily bars and draws each rule's
 past BUY/SELL closes as arrows (`events` in `/api/strategies`, one rule at a time) plus the verdict's next buy/sell
 levels; the verdict carries `scenarios`, a preview of what the next daily close can change. Chart tools: a measure tool
@@ -314,7 +315,7 @@ RSI 14, MACD 12/26/9, warmed up) and a USD/EUR switch (`currency=` converts OHLC
 Drawings: horizontal line, horizontal ray, trend line and vertical line, drawn with mouse or touch, selectable, draggable,
 recolorable and deletable (`frontend/src/chart/`, a Lightweight Charts series primitive). Stored in the `drawings` table
 via `/api/drawings` (GET by symbol + timeframe, POST, PUT, DELETE): points are UTC seconds and prices in the symbol's own
-currency; horizontal lines have no timeframe and show on 1h and 1d, the others belong to the chart they were drawn on.
+currency; horizontal lines have no timeframe and show in every view, the others belong to the chart they were drawn on.
 Events and alerts: `services/events.py` builds a key-free market calendar (`/api/events`: monthly opex and quarterly
 quad witching + index rebalance from the NYSE calendar, NYSE/Xetra holidays and early closes from exchange_calendars,
 FOMC decisions from the Fed's 2026-27 schedule, earnings via yfinance or Finnhub). `/api/news` gives headlines

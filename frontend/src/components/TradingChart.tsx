@@ -68,6 +68,22 @@ const INDICATORS: Indicator[] = [
     ],
   },
 ];
+// What the buttons above the chart show: the candles, and how many days of them are in view. 1M and 1Y zoom the
+// daily candles that are already loaded; All loads the whole history as weekly candles, only when it is opened.
+interface View {
+  label: string;
+  timeframe: Timeframe;
+  days?: number;
+  title: string;
+}
+const VIEWS: View[] = [
+  { label: "1h", timeframe: "1h", title: "Hourly candles" },
+  { label: "1d", timeframe: "1d", title: "Daily candles" },
+  { label: "1M", timeframe: "1d", days: 30, title: "The last month, daily candles" },
+  { label: "1Y", timeframe: "1d", days: 365, title: "The last year, daily candles" },
+  { label: "All", timeframe: "1w", title: "The whole history, weekly candles" },
+];
+const BARS: Record<Timeframe, number> = { "1h": 300, "1d": 400, "1w": 5000 }; // 400 days cover a year of crypto
 const DEFAULT_INDICATORS = ["ema20", "ema200", "volume"];
 
 const stored = <T,>(key: string, fallback: T): T => {
@@ -170,7 +186,8 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const measureLine = useRef<ISeriesApi<"Line"> | null>(null);
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   // Daily by default: the buy/sell rules and "What to do now" are decided on daily closes.
-  const [timeframe, setTimeframe] = useState<Timeframe>("1d");
+  const [view, setView] = useState<View>(VIEWS[1]);
+  const timeframe = view.timeframe;
   const [info, setInfo] = useState<Strategies | null>(null);
   const [read, setRead] = useState<ChartRead | null>(null);
   const [rule, setRule] = useState<string>(RULES[0].id);
@@ -184,6 +201,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const [preview, setPreview] = useState<Point | null>(null);
   const [data, setData] = useState<Candle[]>([]);
   const lines = useRef<IPriceLine[]>([]);
+  const [visible, setVisible] = useState(0); // bars in view when the view opened
   const [error, setError] = useState<string | null>(null);
   const loaded = data.length;
 
@@ -201,7 +219,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
       layout: { background: { type: ColorType.Solid, color: "#0f1623" }, textColor: "#8b97ab", fontSize: 12 },
       grid: { vertLines: { color: "#172033" }, horzLines: { color: "#172033" } },
       rightPriceScale: { borderColor: "#1f2a3c", scaleMargins: { top: 0.08, bottom: 0.22 } },
-      timeScale: { timeVisible: true, borderColor: "#1f2a3c", rightOffset: 8 },
+      timeScale: { timeVisible: true, borderColor: "#1f2a3c", rightOffset: 8, minBarSpacing: 0.05 },
       crosshair: { mode: 0 },
     });
     candles.current = c.addSeries(CandlestickSeries, {
@@ -244,14 +262,12 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     candles.current?.setData([]);
     volume.current?.setData([]);
     api
-      .candles(symbol, timeframe, convertible && choice ? choice : undefined)
+      .candles(symbol, timeframe, BARS[timeframe], convertible && choice ? choice : undefined)
       .then((rows) => {
         if (cancelled || !candles.current || !volume.current) return;
         const local = (t: number) => toLocalChartTime(t) as UTCTimestamp;
         candles.current.setData(rows.map((d) => ({ ...d, time: local(d.time) })));
         volume.current.setData(rows.map((d) => ({ time: local(d.time), value: d.volume })));
-        // Show the most recent ~120 bars; older ones stay reachable by scrolling.
-        chart.current?.timeScale().setVisibleLogicalRange({ from: Math.max(0, rows.length - 120), to: rows.length + 8 });
         setData(rows);
       })
       .catch((e: Error) => !cancelled && setError(e.message));
@@ -259,6 +275,19 @@ export default function TradingChart({ symbol, name, record, currency: native = 
       cancelled = true;
     };
   }, [symbol, record?.id, timeframe, choice, convertible, reloadKey]);
+
+  // 1h and 1d open on the most recent ~120 bars, the other views on their period; older bars stay reachable by scrolling.
+  useEffect(() => {
+    const n = data.length;
+    if (n === 0) return;
+    let from = view.timeframe === "1w" ? 0 : Math.max(0, n - 120);
+    if (view.days) {
+      const start = data[n - 1].time - view.days * 86_400;
+      from = data.findIndex((d) => d.time >= start);
+    }
+    setVisible(n - from);
+    chart.current?.timeScale().setVisibleLogicalRange({ from, to: n + (n - from) * 0.06 });
+  }, [data, view]);
 
   // Indicator series and their panes are rebuilt when the data or the selection changes.
   useEffect(() => {
@@ -490,14 +519,15 @@ export default function TradingChart({ symbol, name, record, currency: native = 
             {name && name !== symbol && <span className="chart-name"> · {name}</span>}
           </h2>
           <div className="tabs small" role="group" aria-label="Timeframe">
-            {(["1h", "1d"] as const).map((tf) => (
+            {VIEWS.map((v) => (
               <button
-                key={tf}
-                className={tf === timeframe ? "active" : ""}
-                aria-pressed={tf === timeframe}
-                onClick={() => setTimeframe(tf)}
+                key={v.label}
+                className={v === view ? "active" : ""}
+                aria-pressed={v === view}
+                title={v.title}
+                onClick={() => setView(v)}
               >
-                {tf}
+                {v.label}
               </button>
             ))}
           </div>
@@ -560,7 +590,11 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           </span>
         )}
         {last && <span className="muted num">{last.action} setup · R:R {record?.risk?.reward_risk ?? "–"}</span>}
-        {timeframe === "1h" && <span className="muted chart-hint">Buy/sell arrows show on the 1d chart</span>}
+        {timeframe !== "1d" && (
+          <span className="muted chart-hint">
+            {timeframe === "1w" && "Weekly candles. "}Buy/sell arrows show on the 1d chart
+          </span>
+        )}
         <button
           className="tool expand"
           aria-pressed={full}
@@ -576,6 +610,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           className="chart"
           data-testid="chart"
           data-candles={loaded}
+          data-visible={visible}
           data-currency={shown}
           data-drawings={draw.drawings.length}
         />
@@ -609,7 +644,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
         )}
         {loaded === 0 && (
           <div className={`chart-overlay ${error ? "error" : ""}`} role="status">
-            {error ? `Could not load ${symbol}: ${error}` : `Loading ${symbol} ${timeframe} chart…`}
+            {error ? `Could not load ${symbol}: ${error}` : `Loading ${symbol} ${view.label} chart…`}
           </div>
         )}
         {measuring && (

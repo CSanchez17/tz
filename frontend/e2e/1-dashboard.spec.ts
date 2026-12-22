@@ -75,6 +75,34 @@ test.describe("dashboard", () => {
     await expect(page.getByText("Buy/sell arrows show on the 1d chart")).toBeVisible();
   });
 
+  test("month and year use the loaded daily bars, all loads the history only when opened", async ({ page }) => {
+    const loads: string[] = [];
+    page.on("request", (r) => {
+      const url = new URL(r.url());
+      if (url.pathname === "/api/candles") loads.push(url.searchParams.get("timeframe")!);
+    });
+    await page.goto("/");
+    await page.getByTestId("watch-DEMO").click();
+    const chart = page.getByTestId("chart");
+    const view = page.getByRole("group", { name: "Timeframe" });
+    const show = (name: string) => view.getByRole("button", { name, exact: true }).click();
+    await expect(chart).toHaveAttribute("data-candles", "400");
+    const before = loads.length;
+
+    await show("1M");
+    await expect(chart).toHaveAttribute("data-visible", "31");
+    await show("1Y");
+    await expect(chart).toHaveAttribute("data-visible", "366");
+    expect(loads).toHaveLength(before); // no request for either
+
+    expect(loads).not.toContain("1w");
+    await show("All");
+    await expect(page.getByText("Weekly candles.")).toBeVisible();
+    await expect.poll(async () => Number(await chart.getAttribute("data-candles"))).toBeGreaterThan(500); // ten years
+    await expect(chart).toHaveAttribute("data-visible", (await chart.getAttribute("data-candles"))!);
+    expect(loads.filter((t) => t === "1w")).toHaveLength(1);
+  });
+
   test("the chart explains the signals and previews the next close", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("watch-BREAKOUT").click();
