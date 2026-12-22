@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from app.config import settings
+from app.services import source
 from app.services.market_hours import _calendar
 
 log = logging.getLogger(__name__)
@@ -187,8 +188,8 @@ def earnings_dates(symbol: str) -> list[date]:
     hit = _earnings_cache.get(symbol)
     if hit and time.monotonic() - hit[0] < EARNINGS_TTL:
         return hit[1]
-    dates: list[date] = []
-    try:
+
+    def fetch() -> list[date]:
         if settings.finnhub_api_key:
             from app.services.news_provider import earnings_dates as finnhub_dates
 
@@ -198,10 +199,14 @@ def earnings_dates(symbol: str) -> list[date]:
 
             cal = _yf().Ticker(symbol).calendar or {}
             dates = [d if isinstance(d, date) else pd.Timestamp(d).date() for d in cal.get("Earnings Date", [])]
-    except Exception:
-        log.warning("earnings dates failed for %s", symbol, exc_info=True)
-    _earnings_cache[symbol] = (time.monotonic(), dates)
-    return dates
+        _earnings_cache[symbol] = (time.monotonic(), dates)
+        return dates
+
+    try:
+        return source.call("earnings", symbol, fetch)
+    except source.SourceDown as e:
+        log.warning("earnings dates failed for %s: %s", symbol, e.__cause__ or e)
+        return hit[1] if hit else []
 
 
 def earnings(symbols: dict[str, str], start: date, end: date, held: set[str] = frozenset()) -> list[dict]:

@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -27,9 +27,9 @@ from app.db.session import get_db, init_db
 from app.auth import current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, regime, broker, events, fx, news_provider, positions
+from app.services import analysis, regime, broker, events, fx, news_provider, positions, source
 from app.services import watchlist as wl_service
-from app.services.market_provider import get_bars
+from app.services.market_provider import get_bars, saved_until, source_of
 from app.services.quotes import quotes
 
 logging.basicConfig(level=logging.INFO)
@@ -51,6 +51,12 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Traderz", lifespan=lifespan)
 app.include_router(auth.router)
+
+
+@app.exception_handler(source.SourceDown)
+def source_down(_: Request, __: source.SourceDown) -> JSONResponse:
+    return JSONResponse({"detail": "No connection to the price source, and nothing is saved for this yet."}, status_code=503)
+
 
 # Reachable without signing in when AUTH_MODE=on. The TradingView webhook checks its own secret.
 PUBLIC_API = ("/api/health", "/api/auth/", "/api/track-record", "/api/webhook/")
@@ -148,6 +154,24 @@ def watchlist(db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
                 "last": last.to_dict() if last else None,
             }
         )
+    return out
+
+
+@app.get("/api/data-status")
+def data_status(uid: int = UserId) -> dict:
+    """Which price sources answer. `saved_until`: how far the saved prices of a source that is down reach."""
+    wl = wl_service.current(uid)
+    out = {}
+    for name in sorted({source_of(ac) for ac in wl.values()}):
+        # An idle page asks for no prices: read a few here, so a lost or restored connection is noticed.
+        for symbol in [s for s, ac in wl.items() if source_of(ac) == name][:2]:
+            try:
+                get_bars(symbol, wl[symbol], "1h", 1)
+            except (source.SourceDown, source.NoData):
+                pass
+        down = source.is_down(name)
+        until = saved_until(wl, name) if down else None
+        out[name] = {"ok": not down, "saved_until": until.isoformat() if until else None}
     return out
 
 
@@ -467,7 +491,10 @@ def list_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db), u
 @app.post("/api/scan")
 def scan(req: ScanRequest | None = None, uid: int = UserId) -> list[dict]:
     symbols = [_known(s, uid) for s in req.symbols] if req and req.symbols else list(wl_service.current(uid))
-    return scanner.scan(symbols)
+    results = scanner.scan(symbols)
+    if not results and any(source.is_down(name) for name in ("stock", "crypto")):
+        raise HTTPException(503, "Not scanned: no connection to the price sources.")
+    return results
 
 
 @app.post("/api/webhook/tradingview")

@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 import httpx
 
 from app.config import settings
+from app.services import source
 
 BASE = "https://finnhub.io/api/v1"
 
@@ -68,13 +69,22 @@ def headlines(symbol: str, limit: int = 8) -> list[dict]:
     hit = _news_cache.get(symbol)
     if hit and time.monotonic() - hit[0] < NEWS_TTL:
         return hit[1]
-    if settings.finnhub_api_key and not any(c in symbol for c in "/^."):
-        items = [{k: n[k] for k in ("headline", "source", "url", "datetime")} for n in company_news(symbol, days=3)]
-    else:
-        items = _yahoo_news(symbol)
-    items = sorted(items, key=lambda n: n["datetime"] or "", reverse=True)[:limit]
-    _news_cache[symbol] = (time.monotonic(), items)
-    return items
+
+    def fetch() -> list[dict]:
+        if settings.finnhub_api_key and not any(c in symbol for c in "/^."):
+            items = [{k: n[k] for k in ("headline", "source", "url", "datetime")} for n in company_news(symbol, days=3)]
+        else:
+            items = _yahoo_news(symbol)
+        items = sorted(items, key=lambda n: n["datetime"] or "", reverse=True)[:limit]
+        _news_cache[symbol] = (time.monotonic(), items)
+        return items
+
+    try:
+        return source.call("news", symbol, fetch, wait=8)
+    except source.SourceDown:
+        if hit:
+            return hit[1]
+        raise
 
 
 def _yahoo_news(symbol: str) -> list[dict]:

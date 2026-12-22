@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from app.config import AssetClass
-from app.services.market_provider import get_bars
+from app.services.market_provider import get_bars, is_current
 
 log = logging.getLogger(__name__)
 TTL_SECONDS = 120
@@ -26,7 +26,8 @@ def _quote(symbol: str, asset_class: AssetClass) -> dict | None:
         return None
     prev_close = float(prior.iloc[-1])
     change = (last / prev_close - 1) * 100 if prev_close else math.nan
-    return {"last": last, "prev_close": prev_close, "change_pct": round(change, 2), "as_of": last_ts.isoformat()}
+    return {"last": last, "prev_close": prev_close, "change_pct": round(change, 2), "as_of": last_ts.isoformat(),
+            "stale": not is_current(symbol, "1h")}
 
 
 def quotes(watchlist: dict[str, AssetClass]) -> dict[str, dict | None]:
@@ -43,5 +44,6 @@ def quotes(watchlist: dict[str, AssetClass]) -> dict[str, dict | None]:
     if stale:
         with ThreadPoolExecutor(max_workers=min(8, len(stale))) as pool:
             for symbol, q in pool.map(fetch, stale):
-                _cache[symbol] = (now, q)
+                # saved prices are not kept, so new ones show as soon as the source answers again
+                _cache[symbol] = (float("-inf") if q and q["stale"] else now, q)
     return {s: _cache[s][1] for s in watchlist}

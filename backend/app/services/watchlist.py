@@ -16,6 +16,7 @@ from app.config import SYMBOL_NAMES, AssetClass, settings
 from app.db.models import WatchlistItem
 from app.db.session import SessionLocal
 from app.services.market_provider import get_bars
+from app.services.source import SourceDown
 
 # Tickers as yfinance / Kraken spell them: AAPL, BRK-B, EUNL.DE, ^GSPC, BTC/USD.
 SYMBOL_RE = re.compile(r"^\^?[A-Z0-9][A-Z0-9.\-=]{0,15}(/[A-Z]{2,5})?$")
@@ -135,6 +136,8 @@ def add(user_id: int, symbol: str, asset_class: str | None = None, name: str | N
         raise WatchlistError(409, f"{symbol} is already on the watchlist")
     try:  # outside the lock: a download can take seconds
         daily = get_bars(symbol, asset_class, "1d", 30)  # type: ignore[arg-type]
+    except SourceDown as e:
+        raise WatchlistError(503, f"no connection to the price source, {symbol} was not added") from e
     except Exception as e:  # provider errors: unknown ticker, delisted, network
         raise WatchlistError(400, f"no price data for {symbol}: {e}") from e
     if len(daily) < MIN_DAILY_BARS:

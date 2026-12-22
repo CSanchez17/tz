@@ -64,6 +64,7 @@ export interface Quote {
   prev_close: number;
   change_pct: number;
   as_of: string;
+  stale: boolean; // saved price: the source did not answer
 }
 
 export interface WatchlistItem {
@@ -150,6 +151,7 @@ export interface YoungListing {
 
 export interface Strategies {
   bar_ts: string;
+  stale: boolean; // from saved bars: the source did not answer
   close: number;
   verdict: Verdict;
   young: YoungListing | null; // fewer sessions than the slowest rule needs (e.g. a recent IPO)
@@ -168,6 +170,7 @@ export interface AnalysisRow {
   currency: string;
   error: string | null;
   bar_ts?: string;
+  stale?: boolean;
   close?: number;
   verdict?: Verdict;
   spark?: number[];
@@ -503,6 +506,9 @@ export interface PaperRecord {
   summary: PaperSummary[];
 }
 
+/** Price sources by name ("stock", "crypto"). */
+export type DataStatus = Record<string, { ok: boolean; saved_until: string | null }>;
+
 export interface PublicConfig {
   data_mode: string;
   paper_trading: boolean;
@@ -576,6 +582,7 @@ export const auth = {
 
 export const api = {
   config: () => request<PublicConfig>("/api/config"),
+  dataStatus: () => request<DataStatus>("/api/data-status"),
   watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
   addSymbol: (symbol: string, asset_class?: string) =>
     request<{ symbol: string }>("/api/watchlist", { method: "POST", body: JSON.stringify({ symbol, asset_class }) }),

@@ -26,6 +26,8 @@ interface Props {
   name?: string;
   record: SignalRecord | null;
   currency?: string; // the symbol's own quote currency
+  saved?: boolean; // the price source does not answer: these are saved bars
+  reloadKey?: number; // changes when the price source is back
 }
 
 type Key = keyof Candle;
@@ -159,7 +161,7 @@ function levelsOf(record: SignalRecord | null, info: Strategies | null, read: Ch
   return out;
 }
 
-export default function TradingChart({ symbol, name, record, currency: native = "USD" }: Props) {
+export default function TradingChart({ symbol, name, record, currency: native = "USD", saved, reloadKey }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -256,7 +258,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     return () => {
       cancelled = true;
     };
-  }, [symbol, record?.id, timeframe, choice, convertible]);
+  }, [symbol, record?.id, timeframe, choice, convertible, reloadKey]);
 
   // Indicator series and their panes are rebuilt when the data or the selection changes.
   useEffect(() => {
@@ -304,7 +306,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     return () => {
       cancelled = true;
     };
-  }, [symbol, record?.id]);
+  }, [symbol, record?.id, reloadKey]);
 
   const reading = timeframe === "1d" && rule === "chart_read";
   useEffect(() => {
@@ -318,7 +320,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     return () => {
       cancelled = true;
     };
-  }, [symbol, record?.id, reading]);
+  }, [symbol, record?.id, reading, reloadKey]);
 
   // Arrows where a daily rule bought or sold; daily bars only, hourly bars would not line up.
   const events = useMemo(
@@ -552,6 +554,11 @@ export default function TradingChart({ symbol, name, record, currency: native = 
             </fieldset>
           </details>
         </div>
+        {saved && (
+          <span className="badge saved" data-testid="chart-saved">
+            Saved prices, not current
+          </span>
+        )}
         {last && <span className="muted num">{last.action} setup · R:R {record?.risk?.reward_risk ?? "–"}</span>}
         {timeframe === "1h" && <span className="muted chart-hint">Buy/sell arrows show on the 1d chart</span>}
         <button

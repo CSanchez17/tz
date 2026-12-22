@@ -40,6 +40,9 @@ header { height: var(--header); display: flex; align-items: center; gap: 12px; p
 .dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
 footer { height: var(--footer); display: flex; align-items: center; padding: 0 16px; color: #5b6577; font-size: 12px; border-top: 1px solid var(--border); }
 .error { margin: 10px 16px 0; padding: 8px 12px; border: 1px solid #7f1d1d; background: #2a0f12; color: #fca5a5; border-radius: 8px; }
+.offline { position: sticky; top: var(--header); z-index: 9; padding: 8px 16px; border-bottom: 1px solid #5c4410; background: #3a2a06; color: #fbbf24; }
+
+.quote .badge.saved { margin-left: 6px; }
 
 /* Dashboard grid: fills the viewport, panels scroll inside */
 .grid { flex: none; display: grid; grid-template-columns: 290px minmax(0, 1fr) 380px; grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 12px; height: calc(100vh - var(--header) - var(--footer)); min-height: 560px; }
@@ -61,7 +64,7 @@ footer { height: var(--footer); display: flex; align-items: center; padding: 0 1
 
 /* Badges */
 .badge { font-size: 11px; font-weight: 600; letter-spacing: 0.3px; padding: 2px 7px; border-radius: 999px; background: #263246; color: #cbd5e1; white-space: nowrap; }
-.badge.demo { background: #3a2a06; color: #fbbf24; border: 1px solid #5c4410; }
+.badge.demo, .badge.saved { background: #3a2a06; color: #fbbf24; border: 1px solid #5c4410; }
 .status-long { background: #0f3a22; color: #4ade80; }
 .status-short { background: #3f1216; color: #f87171; }
 .status-vetoed, .status-blocked { background: #3a2a06; color: #fbbf24; }

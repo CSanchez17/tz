@@ -6,14 +6,16 @@ import numpy as np
 import pandas as pd
 
 from app.config import settings
+from app.services import bar_store, source
 
 TTL_SECONDS = 3600.0
 _cache: tuple[float, pd.Series] | None = None
 SUPPORTED = ("USD", "EUR")
+PAIR = "EURUSD=X"
 
 
 def eurusd() -> pd.Series:
-    """Daily EUR/USD closes indexed by UTC date, oldest first."""
+    """Daily EUR/USD closes indexed by UTC date, oldest first. The saved rates when the source does not answer."""
     global _cache
     now = time.monotonic()
     if _cache and now - _cache[0] < TTL_SECONDS:
@@ -23,13 +25,27 @@ def eurusd() -> pd.Series:
         idx = pd.date_range(end=end, periods=2000, freq="D")
         rates = pd.Series(1.08 + 0.03 * np.sin(np.arange(len(idx)) / 60), index=idx)
     else:
-        from app.services.market_provider import _yfinance_bars
-
-        rates = _yfinance_bars("EURUSD=X", "1d")["close"].dropna()
+        try:
+            rates = source.call("stock", PAIR, _fetch)
+        except source.SourceDown:
+            rates = bar_store.load(PAIR, "1d")["close"]
+            if rates.empty:
+                raise
+            return rates  # not kept in memory, so the next call tries the source again
     rates.index = rates.index.tz_convert("UTC") if rates.index.tz else rates.index.tz_localize("UTC")
     rates = rates.sort_index()
     _cache = (now, rates)
     return rates
+
+
+def _fetch() -> pd.Series:
+    from app.services.market_provider import _clean, _yfinance_bars
+
+    df = _clean(_yfinance_bars(PAIR, "1d"))
+    if df.empty:
+        raise source.SourceDown(PAIR)
+    bar_store.save(PAIR, "1d", df, replace_all=True)
+    return df["close"]
 
 
 def factors(index: pd.DatetimeIndex, source: str, target: str) -> pd.Series:

@@ -6,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from app.db import session as db_session
 from app.services import bar_store
 from app.services import market_provider as mp
+from app.services import source as src_calls
 
 NOW = pd.Timestamp("2026-12-18 12:00", tz="UTC")
 
@@ -37,8 +38,10 @@ def source(tmp_path, monkeypatch):
     src = Source(bars("2025-01-01", 600))
     monkeypatch.setattr(mp, "_fetch_bars", src)
     mp._cache.clear()
+    src_calls.reset()
     yield src
     mp._cache.clear()
+    src_calls.reset()
 
 
 def test_first_read_stores_history_then_only_new_bars_are_fetched(source):

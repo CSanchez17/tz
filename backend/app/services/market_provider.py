@@ -3,8 +3,8 @@ containing only closed bars."""
 
 import hashlib
 import logging
-import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from app.config import AssetClass, settings
-from app.services import bar_store
+from app.services import bar_store, source
 from app.services.market_hours import regular_hours_only
 
 Timeframe = Literal["1h", "1d"]
@@ -25,53 +25,105 @@ COLUMNS = ["open", "high", "low", "close", "volume"]
 CACHE_TTL = {"1h": 60.0, "1d": 300.0}  # seconds; bars close hourly/daily, so a short cache loses nothing
 FULL_HISTORY = {"1h": 2000, "1d": 2000}  # bars asked for when nothing is stored yet (yfinance sends its whole period)
 ADJUSTED = 0.01  # the last stored close moved by more than 1 %: the source re-based its history (split)
-_cache: dict[tuple, tuple[float, pd.DataFrame]] = {}
-_locks: dict[tuple, threading.Lock] = {}
-_locks_guard = threading.Lock()
+_cache: dict[tuple, tuple[float, pd.DataFrame]] = {}  # (when the source confirmed them, bars)
+NEVER = float("-inf")  # bars read back from the database, not confirmed by the source since the start
 log = logging.getLogger(__name__)
 
 
-def get_bars(symbol: str, asset_class: AssetClass, timeframe: Timeframe, limit: int = 300) -> pd.DataFrame:
+def source_of(asset_class: AssetClass) -> str:
+    return "crypto" if asset_class == "CRYPTO" else "stock"
+
+
+def get_bars(
+    symbol: str, asset_class: AssetClass, timeframe: Timeframe, limit: int = 300, wait: float = source.WAIT
+) -> pd.DataFrame:
+    """The last `limit` closed bars. When the source does not answer within `wait` seconds the saved bars are
+    returned (see is_current); SourceDown is raised only when nothing is saved."""
     if settings.data_mode == "demo":
         return _fetch_bars(symbol, asset_class, timeframe, limit)
     key = (symbol, timeframe)
-    with _locks_guard:
-        lock = _locks.setdefault(key, threading.Lock())
-    with lock:  # parallel scans of one symbol share one fetch
-        hit = _cache.get(key)
-        now = time.monotonic()
-        if hit and now - hit[0] < CACHE_TTL[timeframe]:
-            df = hit[1]
-        else:
-            df = _update(symbol, asset_class, timeframe, hit[1] if hit else None)
-            _cache[key] = (now, df)
+    if key not in _cache:
+        _cache.setdefault(key, (NEVER, bar_store.load(symbol, timeframe)))
+    fetched, df = _cache[key]
+    if time.monotonic() - fetched >= CACHE_TTL[timeframe]:
+
+        def update() -> pd.DataFrame:
+            bars = _update(symbol, asset_class, timeframe, df)
+            _cache[key] = (time.monotonic(), bars)
+            return bars
+
+        try:
+            df = source.call(source_of(asset_class), key, update, wait if len(df) else source.FIRST_WAIT)
+        except source.NoData:
+            if source.is_down(source_of(asset_class)):  # an empty answer means nothing without a connection
+                raise source.SourceDown(symbol) from None
+        except source.SourceDown as e:
+            if df.empty:
+                raise
+            log.warning("no update for %s %s, serving %d saved bars: %s", symbol, timeframe, len(df), e.__cause__ or e)
     return drop_open_bar(df, timeframe).tail(limit)
 
 
-def _update(symbol: str, asset_class: AssetClass, timeframe: Timeframe, known: pd.DataFrame | None) -> pd.DataFrame:
+def is_current(symbol: str, timeframe: Timeframe) -> bool:
+    """False when the last get_bars had to fall back on saved bars."""
+    if settings.data_mode == "demo":
+        return True
+    fetched = _cache.get((symbol, timeframe), (NEVER, None))[0]
+    return time.monotonic() - fetched < CACHE_TTL[timeframe] + source.WAIT
+
+
+def refresh(symbols: dict[str, AssetClass], wait: float = 15.0) -> set[str]:
+    """Update hourly and daily bars together; returns the symbols whose bars are up to date afterwards."""
+
+    def update(symbol: str) -> bool:
+        try:
+            for timeframe in TF_DELTA:
+                get_bars(symbol, symbols[symbol], timeframe, 1, wait)  # type: ignore[arg-type]
+                if not is_current(symbol, timeframe):  # type: ignore[arg-type]
+                    return False
+        except Exception:
+            log.warning("update failed for %s", symbol, exc_info=True)
+            return False
+        return True
+
+    if not symbols:
+        return set()
+    with ThreadPoolExecutor(max_workers=min(8, len(symbols))) as pool:
+        return {s for s, ok in zip(symbols, pool.map(update, symbols)) if ok}
+
+
+def saved_until(asset_class_of: dict[str, AssetClass], name: str) -> datetime | None:
+    """Close time of the newest saved hourly bar among the symbols of one source."""
+    ends = [
+        _cache[(s, "1h")][1].index[-1] + TF_DELTA["1h"]
+        for s, ac in asset_class_of.items()
+        if source_of(ac) == name and (s, "1h") in _cache and len(_cache[(s, "1h")][1])
+    ]
+    return max(ends).to_pydatetime() if ends else None
+
+
+def _update(symbol: str, asset_class: AssetClass, timeframe: Timeframe, stored: pd.DataFrame) -> pd.DataFrame:
     """Stored bars plus the ones the source closed since the last stored bar.
 
     The fetch starts at the last stored bar, so that bar is fetched again: it replaces the stored copy, and when
     it is missing (a gap the source can no longer fill) or its close moved (a split re-based the history), the
-    whole history is fetched again instead. If the source fails, the stored bars are returned as they are.
+    whole history is fetched again instead. No bars at all means that the source failed: yfinance reports
+    connection errors as an empty result.
     """
-    stored = known if known is not None else bar_store.load(symbol, timeframe)
-    try:
-        if not stored.empty:
-            since = stored.index[-1]
-            new = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe], since=since))
-            if since in new.index and abs(new.at[since, "close"] / stored.at[since, "close"] - 1) <= ADJUSTED:
-                new = new[new.index >= since]
-                bar_store.save(symbol, timeframe, new)
-                return pd.concat([stored[stored.index < since], new])
-        full = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe]))
-    except Exception:
-        if stored.empty:
-            raise
-        log.warning("bar update failed for %s %s, serving %d stored bars", symbol, timeframe, len(stored), exc_info=True)
-        return stored
+    if not stored.empty:
+        since = stored.index[-1]
+        new = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe], since=since))
+        if new.empty:
+            raise source.SourceDown(f"no bars for {symbol} {timeframe}")
+        if since in new.index and abs(new.at[since, "close"] / stored.at[since, "close"] - 1) <= ADJUSTED:
+            new = new[new.index >= since]
+            bar_store.save(symbol, timeframe, new)
+            return pd.concat([stored[stored.index < since], new])
+    full = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe]))
     if full.empty:
-        return stored
+        if stored.empty:
+            raise source.NoData(f"no bars for {symbol} {timeframe}")
+        raise source.SourceDown(f"no bars for {symbol} {timeframe}")
     bar_store.save(symbol, timeframe, full, replace_all=True)
     return full
 
@@ -115,10 +167,15 @@ def _exchange(name: str):
 
 
 def _ccxt_bars(symbol: str, timeframe: Timeframe, limit: int, since: pd.Timestamp | None = None) -> pd.DataFrame:
+    from ccxt import BadSymbol
+
     exchange = _exchange(settings.crypto_exchange)
     # Kraken's `since` is exclusive: start one bar earlier so the `since` bar itself comes back
     since_ms = int((since - TF_DELTA[timeframe]).timestamp() * 1000) if since is not None else None
-    rows = exchange.fetch_ohlcv(symbol, timeframe=timeframe, since=since_ms, limit=limit + 1)
+    try:
+        rows = exchange.fetch_ohlcv(symbol, timeframe=timeframe, since=since_ms, limit=limit + 1)
+    except BadSymbol as e:
+        raise source.NoData(str(e)) from e
     df = pd.DataFrame(rows, columns=["ts", *COLUMNS])
     df.index = pd.to_datetime(df.pop("ts"), unit="ms", utc=True)
     return df

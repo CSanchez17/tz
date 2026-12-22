@@ -8,7 +8,7 @@ import pandas as pd
 
 from app.core.indicators import atr, rsi
 from app.services import fx
-from app.services.market_provider import get_bars
+from app.services.market_provider import get_bars, is_current
 
 log = logging.getLogger(__name__)
 TTL_SECONDS = 600
@@ -108,5 +108,6 @@ def market_regime() -> dict:
     regime, checks = _score(index, vix, breadth)
     out = {"regime": regime, "text": TEXT[regime], "checks": checks, "index": index, "vix": vix,
            "breadth": breadth, "eurusd": _safe(_eurusd, "eurusd")}
-    _cache = (now, out)
+    if is_current("^GSPC", "1d"):
+        _cache = (now, out)
     return out

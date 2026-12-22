@@ -175,10 +175,16 @@ flowchart TD
     FULL --> REP["Replace all stored bars"]
     APP --> OUT
     REP --> OUT
-    INC -. source error .-> KEEP["Serve stored bars, log a warning"]
+    INC -. "error, or no answer in 4 s" .-> KEEP["Serve stored bars, marked as saved"]
     KEEP --> OUT
 ```
 
+- Without internet a request can hang for minutes, so every outside call runs in a worker thread and the page waits a
+  few seconds at most (`services/source.py`). After two failures in a row the source counts as down: nobody waits for
+  it, and one call at a time tests whether it is back.
+- `/api/data-status` tells which sources are down. The dashboard then shows a banner with the date of the saved
+  prices, marks quotes, chart and verdict as saved, and reloads by itself when the source answers again.
+- Scans skip symbols whose bars are not up to date, so saved prices never create a new signal or alert.
 - The last stored bar is always fetched again, so a late correction of it replaces the stored copy.
 - Only closed bars are stored; the still-open bar is dropped before saving.
 - Kraken returns at most 720 bars per request; the stored history keeps growing past that.

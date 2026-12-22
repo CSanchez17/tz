@@ -11,7 +11,7 @@ from app.config import AssetClass, symbol_info
 from app.core import young_listing
 from app.core.strategies import STRATEGIES, current_states, events, verdict
 from app.services.market_hours import session_after
-from app.services.market_provider import get_bars
+from app.services.market_provider import get_bars, is_current
 
 log = logging.getLogger(__name__)
 TTL_SECONDS = 600
@@ -36,6 +36,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
     v = young["verdict"] if young and len(daily) < 200 else verdict(states, close)
     return {
         "bar_ts": daily.index[-1].isoformat(),
+        "stale": not is_current(symbol, "1d"),
         "close": close,
         "verdict": v,
         "young": young,
@@ -68,8 +69,9 @@ def overview(watchlist: dict[str, AssetClass]) -> list[dict]:
         if stale:
             with ThreadPoolExecutor(max_workers=min(8, len(stale))) as pool:
                 for symbol, row in zip(stale, pool.map(lambda s: _row(s, watchlist[s]), stale)):
-                    # failures are retried after a minute instead of the full TTL
-                    _cache[symbol] = (now if row["error"] is None else now - TTL_SECONDS + 60, row)
+                    # failures are retried after a minute instead of the full TTL, rows from saved bars at once
+                    age = 60 - TTL_SECONDS if row["error"] else float("-inf") if row.get("stale") else 0
+                    _cache[symbol] = (now + age, row)
         return [_cache[s][1] for s in watchlist]
 
 

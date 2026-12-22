@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
   subscribe,
   type Alert,
   type SmartAlert,
   type PositionRow,
+  type DataStatus,
   type PublicConfig,
   type SignalRecord,
   type WatchlistItem,
 } from "./api";
+import { time } from "./format";
 import AlertFeed from "./components/AlertFeed";
 import Analysis from "./components/Analysis";
 import Guide from "./components/Guide";
@@ -38,6 +40,9 @@ const NOTIFY_TITLE: Record<NotifyState, string> = {
   denied: "Notifications are blocked for this site. Allow them in the browser's site settings.",
   unsupported: "This browser does not support desktop notifications.",
 };
+
+const STATUS_POLL_MS = 30_000;
+const SOURCE_NAME: Record<string, string> = { stock: "Stocks and funds", crypto: "Crypto" };
 
 type Tab = "dashboard" | "analysis" | "portfolio" | "performance" | "guide";
 
@@ -103,6 +108,36 @@ export default function App({ account }: { account?: AppAccount }) {
     }, setConnected);
   }, [refresh]);
 
+  // Price sources that do not answer (no internet). When one is back, everything is loaded again.
+  const [status, setStatus] = useState<DataStatus>({});
+  const [reloads, setReloads] = useState(0);
+  const down = Object.entries(status).filter(([, s]) => !s.ok);
+  const wasDown = useRef<string[]>([]);
+  useEffect(() => {
+    let timer: number;
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const next = await api.dataStatus();
+        if (stopped) return;
+        setStatus(next);
+        if (wasDown.current.some((name) => next[name]?.ok)) {
+          await refresh();
+          setReloads((n) => n + 1);
+        }
+        wasDown.current = Object.keys(next).filter((name) => !next[name].ok);
+      } catch {
+        /* the app itself is unreachable: the live dot shows it */
+      }
+      if (!stopped) timer = window.setTimeout(poll, STATUS_POLL_MS);
+    };
+    poll();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [refresh]);
+
   const runScan = async () => {
     setScanning(true);
     try {
@@ -128,6 +163,8 @@ export default function App({ account }: { account?: AppAccount }) {
   const refreshKey = updatedAt?.getTime() ?? 0;
 
   const item = watchlist.find((w) => w.symbol === selected) ?? null;
+  const itemSource = status[item?.asset_class === "CRYPTO" ? "crypto" : "stock"];
+  const saved = itemSource?.ok === false;
 
   return (
     <div className="app">
@@ -173,6 +210,15 @@ export default function App({ account }: { account?: AppAccount }) {
           </div>
         )}
       </header>
+      {down.length > 0 && (
+        <div className="offline" role="alert" data-testid="offline">
+          <b>No connection to the price sources. These are saved prices, not current ones.</b>{" "}
+          {down
+            .map(([name, s]) => `${SOURCE_NAME[name] ?? name}: ${s.saved_until ? `until ${time(s.saved_until)}` : "nothing saved"}`)
+            .join(" · ")}
+          . Don't buy or sell on what you see here. The page updates by itself when the connection is back.
+        </div>
+      )}
       {error && (
         <div className="error" role="alert">
           {error}
@@ -188,16 +234,24 @@ export default function App({ account }: { account?: AppAccount }) {
           <section className="col center">
             <TodayBanner refreshKey={refreshKey} today={config?.today ?? new Date().toISOString().slice(0, 10)} />
             {selected && (
-              <TradingChart symbol={selected} name={item?.name} record={item?.last ?? null} currency={item?.currency} />
+              <TradingChart
+                symbol={selected}
+                name={item?.name}
+                record={item?.last ?? null}
+                currency={item?.currency}
+                saved={saved}
+                reloadKey={reloads}
+              />
             )}
             {selected && <TechnicalAnalysis
+                key={`ta-${reloads}`}
                 symbol={selected}
                 refreshKey={item?.last?.id}
                 currency={item?.currency}
                 holdings={holdings.filter((h) => h.symbol === selected)}
               />}
-            {selected && <ChartReading symbol={selected} refreshKey={item?.last?.id} />}
-            {selected && <BuyPlan symbol={selected} refreshKey={item?.last?.id} />}
+            {selected && <ChartReading key={`read-${reloads}`} symbol={selected} refreshKey={item?.last?.id} />}
+            {selected && <BuyPlan key={`plan-${reloads}`} symbol={selected} refreshKey={item?.last?.id} />}
           </section>
           <aside className="col right">
             <SignalPanel
@@ -206,7 +260,7 @@ export default function App({ account }: { account?: AppAccount }) {
               paperTrading={config?.paper_trading ?? false}
               onOrdered={refresh}
             />
-            {selected && <NewsCard symbol={selected} />}
+            {selected && <NewsCard key={`news-${reloads}`} symbol={selected} />}
           </aside>
         </main>
       ) : tab === "analysis" ? (

@@ -12,14 +12,15 @@ interface Props {
   verdict: Verdict;
   currency?: string;
   asOf?: string;
+  saved?: boolean; // from saved prices, the source does not answer
 }
 
-export default function VerdictBox({ verdict: v, currency, asOf }: Props) {
+export default function VerdictBox({ verdict: v, currency, asOf, saved }: Props) {
   const cur = currency && currency !== "USD" ? ` ${currency}` : "";
   return (
-    <div className={`verdict-box ${verdictClass(v.action)}`} aria-label="What to do now">
+    <div className={`verdict-box ${verdictClass(v.action)}`} aria-label={saved ? "What the saved prices said" : "What to do now"}>
       <div className="verdict-head">
-        <small>What to do now{asOf ? ` · ${asOf}` : ""}</small>
+        <small>{saved ? "From saved prices, not current" : "What to do now"}{asOf ? ` · ${asOf}` : ""}</small>
         <VerdictBadge action={v.action} />
       </div>
       <strong>{v.headline}.</strong> {v.detail}

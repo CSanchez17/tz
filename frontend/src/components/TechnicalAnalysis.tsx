@@ -73,7 +73,7 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
       </div>
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Loading…</p>}
-      {data && <VerdictBox verdict={data.verdict} currency={currency} asOf={`${day(data.bar_ts)} close`} />}
+      {data && <VerdictBox verdict={data.verdict} currency={currency} asOf={`${day(data.bar_ts)} close`} saved={data.stale} />}
       {data?.young && <NewListing y={data.young} />}
       {holdings.map((h) => (
         <p key={h.id} className="holding num" data-testid="holding">

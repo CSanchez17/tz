@@ -146,6 +146,7 @@ export default function Watchlist({ items, selected, onSelect, onChanged }: Prop
                     {w.quote.change_pct >= 0 ? "+" : ""}
                     {w.quote.change_pct.toFixed(2)}%
                   </span>
+                  {w.quote.stale && <span className="badge saved">saved</span>}
                 </span>
               )}
               <span className="sub" title={w.name}>

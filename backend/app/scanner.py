@@ -11,6 +11,7 @@ from app.realtime import broadcaster
 from app.services import smart_alerts, telegram_notifier
 from app.services import watchlist as wl_service
 from app.services.market_hours import stock_scan_due
+from app.services.market_provider import refresh
 
 log = logging.getLogger(__name__)
 _scan_lock = threading.Lock()  # a manual scan waits for a running scheduled scan instead of fetching twice
@@ -24,10 +25,19 @@ def scan(symbols: list[str] | None = None, respect_market_hours: bool = False) -
 def _scan(symbols: list[str] | None, respect_market_hours: bool) -> list[dict]:
     watchlist = wl_service.all_symbols()  # every user's symbols; market data is shared
     results = []
+    due = {
+        s: watchlist[s] for s in symbols or watchlist
+        if s in watchlist and not (respect_market_hours and watchlist[s] != "CRYPTO" and settings.data_mode == "live" and not stock_scan_due(s))
+    }
+    # Signals and alerts come from up-to-date bars only: saved bars would turn an old setup into a new alert.
+    current = refresh(due)
+    if due and not current:
+        log.warning("scan skipped: no connection to the price sources")
+        return []
     with SessionLocal() as db:
-        for symbol in [s for s in symbols if s in watchlist] if symbols else list(watchlist):
-            asset_class = watchlist[symbol]
-            if respect_market_hours and asset_class != "CRYPTO" and settings.data_mode == "live" and not stock_scan_due(symbol):
+        for symbol, asset_class in due.items():
+            if symbol not in current:
+                log.warning("scan skipped for %s: its bars are not up to date", symbol)
                 continue
             try:
                 rec, created = scan_symbol(db, symbol, asset_class)
