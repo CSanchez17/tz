@@ -6,6 +6,7 @@ import time
 
 import pandas as pd
 
+from app.core import setups
 from app.core.indicators import atr, rsi
 from app.services import fx
 from app.services.market_provider import get_bars, is_current
@@ -55,6 +56,12 @@ def _eurusd() -> dict:
     now = float(r.iloc[-1])
     year_ago = float(r[r.index <= r.index[-1] - pd.Timedelta(days=365)].iloc[-1]) if len(r) > 300 else float(r.iloc[0])
     return {"rate": round(now, 4), "change_1y_pct": round((now / year_ago - 1) * 100, 2)}
+
+
+def _light() -> dict:
+    """10/20-day light on the Nasdaq Composite, the index it was tested with. Only for breakouts: it is no part of the regime."""
+    c = get_bars("^IXIC", "INDEX", "1d", 60)["close"]
+    return {"green": bool(setups.light(c).iloc[-1])}
 
 
 def _safe(fn, name: str) -> dict | None:
@@ -107,7 +114,8 @@ def market_regime() -> dict:
     index, vix, breadth = _safe(_index, "index"), _safe(_vix, "vix"), _safe(_breadth, "breadth")
     regime, checks = _score(index, vix, breadth)
     out = {"regime": regime, "text": TEXT[regime], "checks": checks, "index": index, "vix": vix,
-           "breadth": breadth, "eurusd": _safe(_eurusd, "eurusd")}
+           "breadth": breadth, "eurusd": _safe(_eurusd, "eurusd"),
+           "light": _safe(_light, "light")}
     if is_current("^GSPC", "1d"):
         _cache = (now, out)
     return out

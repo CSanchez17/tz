@@ -77,6 +77,18 @@ export default function MarketRegime({ refreshKey }: { refreshKey: number }) {
               </li>
             ))}
           </ul>
+          {data.light && (
+            <p data-testid="market-light">
+              <span className={`badge ${data.light.green ? "light-green" : "light-red"}`}>
+                10/20-day light {data.light.green ? "green" : "red"}
+              </span>{" "}
+              <span className="muted small">
+                For breakout trades only, not part of the regime or the advice. Green while the Nasdaq Composite closes
+                above its 20-day average and the 10-day average is above it too. In our test breakouts lost less when it was
+                green, but they still lost.
+              </span>
+            </p>
+          )}
           <p className="muted small">
             Breadth compares the equal-weight S&P 500 fund (RSP) with the cap-weight one (SPY). Daily closes; rules-based
             information, not investment advice.

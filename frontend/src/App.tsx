@@ -17,6 +17,7 @@ import Analysis from "./components/Analysis";
 import Guide from "./components/Guide";
 import Performance from "./components/Performance";
 import Portfolio from "./components/Portfolio";
+import Setups from "./components/Setups";
 import SignalFeed from "./components/SignalFeed";
 import SignalPanel from "./components/SignalPanel";
 import TechnicalAnalysis from "./components/TechnicalAnalysis";
@@ -46,11 +47,12 @@ const NOTIFY_TITLE: Record<NotifyState, string> = {
 const STATUS_POLL_MS = 30_000;
 const SOURCE_NAME: Record<string, string> = { stock: "Stocks and funds", crypto: "Crypto" };
 
-type Tab = "dashboard" | "analysis" | "portfolio" | "performance" | "guide" | "users";
+type Tab = "dashboard" | "analysis" | "setups" | "portfolio" | "performance" | "guide" | "users";
 
 const TABS: [Tab, string][] = [
   ["dashboard", "Dashboard"],
   ["analysis", "Analysis"],
+  ["setups", "Setups"],
   ["portfolio", "Portfolio"],
   ["performance", "Performance"],
   ["guide", "Guide"],
@@ -177,7 +179,7 @@ export default function App({ account }: { account?: AppAccount }) {
           Trader<span>z</span>
         </div>
         <nav className="tabs" data-tour="tabs">
-          {[...TABS, ...(account?.role === "admin" ? ([["users", "Users"]] as [Tab, string][]) : [])].map(([id, label]) => (
+          {[...TABS.filter(([id]) => id !== "setups" || config?.setups), ...(account?.role === "admin" ? ([["users", "Users"]] as [Tab, string][]) : [])].map(([id, label]) => (
             <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -276,6 +278,8 @@ export default function App({ account }: { account?: AppAccount }) {
         </main>
       ) : tab === "analysis" ? (
         <Analysis refreshKey={refreshKey} onOpenChart={openChart} />
+      ) : tab === "setups" ? (
+        <Setups watched={watchlist.map((w) => w.symbol)} onOpenChart={openChart} onChanged={refresh} />
       ) : tab === "portfolio" ? (
         <Portfolio
           symbols={watchlist.map((w) => w.symbol)}

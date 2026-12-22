@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 
 from app.config import BROAD_INDEX, AssetClass, symbol_info
-from app.core import combined, young_listing
+from app.core import combined, setups, young_listing
 from app.core.strategies import STRATEGIES, by_holding_time, current_states, deep_fall_state, events, verdict
 from app.services.market_hours import session_after
 from app.services.market_provider import get_bars, is_current
@@ -43,6 +43,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "verdict": v,
         "holding_times": by_holding_time(states, v["action"], symbol in BROAD_INDEX),
         "young": young,
+        "vertical_rise": setups.vertical_rise(daily, asset_class),
         "spark": [round(float(x), 6) for x in daily["close"].tail(120)],  # ~6 months of daily closes
         "history_bars": len(daily),
         "long_count": sum(s["in_position"] for s in states),

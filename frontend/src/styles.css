@@ -205,7 +205,7 @@ select { background: var(--panel-2); color: var(--text); border: 1px solid var(-
 @media (max-width: 560px) { .ta-grid { grid-template-columns: 1fr; } }
 
 /* analysis tab */
-.analysis { flex: 1; padding: 12px; display: grid; gap: 12px; align-content: start; }
+.analysis { flex: 1; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 .table-wrap { overflow-x: auto; }
 .analysis-table th, .analysis-table td { text-align: center; vertical-align: middle; }
 .analysis-table th:first-child, .analysis-table td:first-child { text-align: left; }
@@ -346,6 +346,10 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .badge.impact-low { background: #263246; color: #94a3b8; }
 
 /* Market regime, buy plan, allocation */
+.badge.light-green { background: rgba(38, 166, 91, 0.18); color: var(--green); }
+.badge.light-red { background: rgba(239, 83, 80, 0.18); color: var(--red); }
+.setups-table td { vertical-align: top; }
+.setup-note { max-width: 340px; margin-left: auto; white-space: normal; }
 .badge.regime-tailwind { background: rgba(38, 166, 91, 0.18); color: var(--green); }
 .badge.regime-mixed { background: rgba(240, 180, 41, 0.18); color: var(--amber); }
 .badge.regime-headwind { background: rgba(239, 83, 80, 0.18); color: var(--red); }

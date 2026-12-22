@@ -1,7 +1,7 @@
 """Exchange session handling via exchange_calendars (handles DST, holidays and half days).
 US symbols use the NYSE calendar; suffixed tickers such as EUNL.DE use their own exchange."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 
 import pandas as pd
@@ -36,6 +36,12 @@ def stock_scan_due(symbol: str = "", now: datetime | None = None) -> bool:
     now = now or datetime.now(timezone.utc)
     cal = _calendar(calendar_code(symbol))
     return cal.is_open_on_minute(now) or cal.is_open_on_minute(now - timedelta(minutes=70))
+
+
+def last_session(now: datetime | None = None) -> date:
+    """The latest NYSE trading day that closed at least 45 minutes ago (its daily bars are final by then)."""
+    now = pd.Timestamp(now or datetime.now(timezone.utc)) - pd.Timedelta(minutes=45)
+    return _calendar("XNYS").previous_close(now).date()
 
 
 def session_after(symbol: str, asset_class: str, last: pd.Timestamp, sessions: int) -> str | None:

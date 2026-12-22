@@ -82,6 +82,7 @@ class Settings(BaseSettings):
     webhook_secret: str = ""
     scheduler_enabled: bool = False
     scan_interval_minutes: int = 15
+    market_scan: bool = True  # daily search of all US stocks for the setups on trial; always off with AUTH_MODE=on
 
     # Watchlists
     watchlist_stocks: list[str] = ["AAPL", "NVDA", "MSFT", "SPCX", "ANT"]

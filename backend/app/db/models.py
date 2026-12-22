@@ -269,3 +269,50 @@ class NewsScore(Base):
     hype: Mapped[int] = mapped_column(Integer)
     headlines: Mapped[list] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class MarketScan(Base):
+    """A trading day whose US stocks were searched for setups. `light`: the 10/20-day market light was green."""
+
+    __tablename__ = "market_scans"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    stocks: Mapped[int] = mapped_column(Integer)
+    light: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Setup(Base):
+    """A setup on trial and its pretend trade (core/setups.py). `control` marks a random stock of the same day, kept
+    to compare. A base is a stock that has not broken out yet: no trade, and replaced on every scan."""
+
+    __tablename__ = "setups"
+    __table_args__ = (UniqueConstraint("kind", "control", "symbol", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8))  # base | breakout | pivot
+    control: Mapped[bool] = mapped_column(Boolean, default=False)
+    symbol: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(120))
+    day: Mapped[date] = mapped_column(Date)  # the close on which it was found
+    close: Mapped[float] = mapped_column(Float)
+    level: Mapped[float | None] = mapped_column(Float, nullable=True)  # high of the base
+    range_pct: Mapped[float] = mapped_column(Float)  # usual distance from low to high in a day
+    volume: Mapped[float | None] = mapped_column(Float, nullable=True)  # times the 50-day average
+    gap_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    light: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    spark: Mapped[list] = mapped_column(JSON, default=list)
+    # the pretend trade, bought at the next open
+    entry_day: Mapped[date | None] = mapped_column(Date, nullable=True)
+    entry: Mapped[float | None] = mapped_column(Float, nullable=True)
+    stop: Mapped[float | None] = mapped_column(Float, nullable=True)  # current stop
+    part_sold: Mapped[bool] = mapped_column(Boolean, default=False)
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_day: Mapped[date | None] = mapped_column(Date, nullable=True)  # sold on, or latest price
+    result_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    result_r: Mapped[float | None] = mapped_column(Float, nullable=True)  # result as a multiple of the amount risked
+
+    def to_dict(self) -> dict:
+        out = {c.name: getattr(self, c.name) for c in self.__table__.columns}
+        return {k: v.isoformat() if isinstance(v, date) else v for k, v in out.items()}

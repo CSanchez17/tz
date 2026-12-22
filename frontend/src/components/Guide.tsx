@@ -120,7 +120,16 @@ export default function Guide({ onStartTour }: Props) {
             On the Analysis tab: is the broad market a tailwind or a headwind for new buys? Four checks on daily closes:
             S&P 500 above or below its 200-day average (trend), RSI(14) (momentum; above 70 don't chase, below 30
             rebounds are likely but fragile), equal-weight vs cap-weight S&P 500 (breadth: does the average stock keep up
-            or only the giants?) and the VIX (above 20: smaller tranches). Plus EUR/USD for buying in euros.
+            or only the giants?) and the VIX (above 20: smaller tranches). Plus EUR/USD for buying in euros. The{" "}
+            <b>10/20-day light</b> below them is only for breakout trades and changes nothing else.
+          </dd>
+          <dt>Setups tab (on trial)</dt>
+          <dd>
+            Once a day, after the US close, the app searches about 3,700 US stocks for two setups of the trader
+            Qullamaggie: breakouts and episodic pivots. Each one becomes a pretend trade, next to random stocks bought on
+            the same days. As fixed rules both lost money in a test since 2005, so they give no alert and are not part of
+            the advice. His third setup, selling vertical rises short, is left out: a loss can be larger than the
+            position. Instead, a stock on your list that rises 50% or more in five days gets a <b>Vertical rise</b> warning.
           </dd>
           <dt>Buy plan</dt>
           <dd>

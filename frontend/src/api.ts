@@ -176,6 +176,7 @@ export interface Strategies {
   close: number;
   verdict: Verdict;
   holding_times: HoldingTime[];
+  vertical_rise: string | null; // warning after a rise of 50% or more in five days
   young: YoungListing | null; // fewer sessions than the slowest rule needs (e.g. a recent IPO)
   history_bars: number;
   long_count: number;
@@ -304,6 +305,7 @@ export interface MarketRegime {
   vix: { value: number; change: number; label: string } | null;
   breadth: { ratio: number; above_sma50: boolean; change_20d_pct: number } | null;
   eurusd: { rate: number; change_1y_pct: number } | null;
+  light: { green: boolean } | null; // 10/20-day light, for breakouts only
 }
 
 export interface Tranche {
@@ -557,7 +559,52 @@ export type DataStatus = Record<string, { ok: boolean; saved_until: string | nul
 export interface PublicConfig {
   data_mode: string;
   paper_trading: boolean;
+  setups: boolean; // the market scan is on
   today?: string;
+}
+
+/** A setup on trial, found by the daily scan of US stocks, with its pretend trade. */
+export interface Setup {
+  id: number;
+  kind: "base" | "breakout" | "pivot";
+  symbol: string;
+  name: string;
+  day: string;
+  close: number;
+  level: number | null; // high of the base
+  range_pct: number;
+  volume: number | null; // times the 50-day average
+  gap_pct: number | null;
+  light: boolean | null;
+  note: string | null;
+  spark: number[];
+  entry_day: string | null;
+  entry: number | null;
+  stop: number | null;
+  part_sold: boolean;
+  closed: boolean;
+  last_day: string | null;
+  result_pct: number | null;
+  result_r: number | null;
+}
+
+export interface SetupResult {
+  kind: string;
+  name: string;
+  control: boolean; // random stocks of the same days
+  closed: number;
+  open: number;
+  win_rate: number | null;
+  average_r: number | null;
+}
+
+export interface Setups {
+  scan: { day: string; stocks: number; light: boolean | null } | null;
+  bases: Setup[];
+  found: Setup[];
+  trades: Setup[];
+  results: SetupResult[];
+  target: number;
 }
 
 export type DrawingKind = "hline" | "ray" | "vline" | "trend";
@@ -655,8 +702,8 @@ export const api = {
   config: () => request<PublicConfig>("/api/config"),
   dataStatus: () => request<DataStatus>("/api/data-status"),
   watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
-  addSymbol: (symbol: string, asset_class?: string) =>
-    request<{ symbol: string }>("/api/watchlist", { method: "POST", body: JSON.stringify({ symbol, asset_class }) }),
+  addSymbol: (symbol: string, asset_class?: string, name?: string) =>
+    request<{ symbol: string }>("/api/watchlist", { method: "POST", body: JSON.stringify({ symbol, asset_class, name }) }),
   removeSymbol: (symbol: string) =>
     request<{ removed: string }>(`/api/watchlist/${encodeURIComponent(symbol)}`, { method: "DELETE" }),
   signals: () => request<SignalRecord[]>("/api/signals?status=LONG&status=SHORT&status=VETOED&limit=50"),
@@ -689,6 +736,7 @@ export const api = {
     if (!res.ok && res.status !== 404) throw new Error(`${res.status} ${res.statusText}`);
   },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
+  setups: () => request<Setups>("/api/setups"),
   regime: () => request<MarketRegime>("/api/regime"),
   mood: () => request<MarketMood>("/api/mood"),
   background: (symbol: string) => request<AssetBackground>(`/api/background?symbol=${encodeURIComponent(symbol)}`),

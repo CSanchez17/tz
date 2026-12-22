@@ -28,7 +28,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, background, regime, broker, events, fx, mood, news_provider, news_scores, positions, source
+from app.services import analysis, background, regime, broker, events, fx, market_scan, mood, news_provider, news_scores, positions, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -43,6 +43,8 @@ async def lifespan(_: FastAPI):
     broadcaster.loop = asyncio.get_running_loop()
     broadcaster.follows = lambda user_id, symbol: symbol in wl_service.current(user_id)
     sched = scanner.start_scheduler() if settings.scheduler_enabled else None
+    if settings.data_mode == "demo":
+        market_scan.run()
     if settings.data_mode == "live":
         threading.Thread(target=analysis.warm_up, args=(wl_service.all_symbols,), daemon=True).start()
         threading.Thread(target=mood.market_mood, daemon=True).start()
@@ -134,6 +136,7 @@ def public_config(uid: int = UserId) -> dict:
         "data_mode": settings.data_mode,
         "paper_trading": bool(settings.alpaca_api_key and settings.alpaca_secret_key),
         "watchlist": wl_service.current(uid),
+        "setups": market_scan.enabled(),
         "today": (settings.demo_now or datetime.now(timezone.utc)).date().isoformat(),
     }
 
@@ -522,6 +525,14 @@ def asset_background(symbol: str, uid: int = UserId) -> dict:
 def market_mood(db: Session = Depends(get_db)) -> dict:
     """News tone, fear, policy uncertainty and war risk against their last three years. Not part of the advice."""
     return mood.market_mood() | {"news_score": news_scores.progress(db)}
+
+
+@app.get("/api/setups")
+def list_setups(db: Session = Depends(get_db)) -> dict:
+    """Breakouts and episodic pivots of the daily US stock scan with their pretend trades. On trial, not part of the advice."""
+    if not market_scan.enabled():
+        raise HTTPException(404, "The market scan is off")
+    return market_scan.overview(db)
 
 
 @app.get("/api/smart-alerts")

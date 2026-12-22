@@ -309,6 +309,24 @@ A buy missed while the app was off is still recorded for five trading days.
 The news score (`services/news_scores.py`, table `news_scores`) saves the headlines of the last 24 hours per symbol at the
 first scan of each day, with their good and warning counts from `news_check`. Nothing reads it yet; it is for a later test.
 
+**Setups on trial** (`core/setups.py`, `services/market_scan.py`, `/api/setups`): breakouts and episodic pivots, the
+long setups of the trader Qullamaggie, searched in about 3,700 US stocks. They compare stocks with each other, so they run
+on their own daily scan instead of the watchlist scan.
+
+- The hourly job does something only when a NYSE session has closed since the last scan. After a pause it catches up
+  on at most 10 sessions.
+- Breakout: top 2% over 1, 3 or 6 months in the last 40 days, a rise of 30% or more, then at least 10 days without a new
+  high, with higher lows and calmer days; found on the close above that high.
+- Episodic pivot: opens 10% or more higher on 3 times the usual volume and closes above the open, after less than 20% gain in 3 and
+  6 months.
+- Pretend trade: next open; stop at the day's low, at most 1 (breakout) or 1.5 (pivot) average daily ranges away; 40% sold after 4
+  days in profit, stop then at the entry; the rest sold below the 10-day (breakout) or 20-day (pivot) average.
+- Three random stocks of the same day are recorded with each setup for comparison (`setups.control`).
+- Stored in `setups` and `market_scans`; the prices of the other stocks are not kept.
+- `MARKET_SCAN=false` turns it off. It is always off with `AUTH_MODE=on`: Yahoo prices are not licensed for customers.
+
+The 10/20-day light in `/api/regime` and the vertical-rise warning (`setups.vertical_rise`) are information only.
+
 ---
 
 ## 6. Contracts
