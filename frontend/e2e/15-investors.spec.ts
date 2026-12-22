@@ -30,6 +30,7 @@ test.describe("ideas from well-known investors", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Performance" }).click();
     await expect(page.getByTestId("model-hybrid")).toBeAttached();
+    await expect(page.getByRole("columnheader", { name: "Time in market" }).first()).toBeAttached();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
 

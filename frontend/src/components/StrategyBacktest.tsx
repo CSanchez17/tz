@@ -49,42 +49,44 @@ export default function StrategyBacktest({ symbols }: { symbols: string[] }) {
       {rows && rows.length === 0 && <p className="muted">{note ?? "No backtest results."}</p>}
       {rows && rows.length > 0 && (
         <>
-          <table className="table num">
-            <thead>
-              <tr>
-                <th>Strategy</th>
-                <th>Return</th>
-                <th>CAGR</th>
-                <th>Max drawdown</th>
-                <th>Sharpe</th>
-                <th>Closed trades</th>
-                <th>Win rate</th>
-                <th>Time in market</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td>{r.name}</td>
-                  <td className={r.return_pct >= r.buy_hold_return_pct ? "up" : "down"}>{pct(r.return_pct)}</td>
-                  <td>{pct(r.cagr_pct)}</td>
-                  <td>{pct(r.max_drawdown_pct)}</td>
-                  <td>{num(r.sharpe)}</td>
-                  <td>{r.trades}{r.open_trade ? " + 1 open" : ""}</td>
-                  <td>{r.win_rate === null ? "–" : pct(r.win_rate * 100)}</td>
-                  <td>{pct(r.exposure_pct)}</td>
+          <div className="table-wrap">
+            <table className="table num">
+              <thead>
+                <tr>
+                  <th>Strategy</th>
+                  <th>Return</th>
+                  <th>CAGR</th>
+                  <th>Max drawdown</th>
+                  <th>Sharpe</th>
+                  <th>Closed trades</th>
+                  <th>Win rate</th>
+                  <th>Time in market</th>
                 </tr>
-              ))}
-              <tr className="muted">
-                <td>Buy and hold</td>
-                <td>{pct(rows[0].buy_hold_return_pct)}</td>
-                <td>{pct(rows[0].buy_hold_cagr_pct)}</td>
-                <td>{pct(rows[0].buy_hold_max_drawdown_pct)}</td>
-                <td>{num(rows[0].buy_hold_sharpe)}</td>
-                <td colSpan={3} />
-              </tr>
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.name}</td>
+                    <td className={r.return_pct >= r.buy_hold_return_pct ? "up" : "down"}>{pct(r.return_pct)}</td>
+                    <td>{pct(r.cagr_pct)}</td>
+                    <td>{pct(r.max_drawdown_pct)}</td>
+                    <td>{num(r.sharpe)}</td>
+                    <td>{r.trades}{r.open_trade ? " + 1 open" : ""}</td>
+                    <td>{r.win_rate === null ? "–" : pct(r.win_rate * 100)}</td>
+                    <td>{pct(r.exposure_pct)}</td>
+                  </tr>
+                ))}
+                <tr className="muted">
+                  <td>Buy and hold</td>
+                  <td>{pct(rows[0].buy_hold_return_pct)}</td>
+                  <td>{pct(rows[0].buy_hold_cagr_pct)}</td>
+                  <td>{pct(rows[0].buy_hold_max_drawdown_pct)}</td>
+                  <td>{num(rows[0].buy_hold_sharpe)}</td>
+                  <td colSpan={3} />
+                </tr>
+              </tbody>
+            </table>
+          </div>
           {rows[0].out_of_sample && (
             <>
               <h3>
