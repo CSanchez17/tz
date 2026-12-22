@@ -43,6 +43,22 @@ def test_position_held_since_warmup_has_unknown_entry():
     assert backtest(daily(np.linspace(100, 200, 400)), "tsmom_12m")["open_trade"]
 
 
+def test_momentum_gives_one_signal_on_the_first_bar_of_the_new_month():
+    closes = np.concatenate([np.linspace(100, 200, 400), np.linspace(200, 90, 200), np.linspace(90, 260, 300)])
+    data = daily(closes)
+    seen = []
+    was = None
+    for n in range(380, len(data) + 1):
+        s = {x["id"]: x for x in current_states(data.iloc[:n])}["tsmom_12m"]
+        changed = was is not None and s["in_position"] != was
+        assert (s["action"] in ("BUY", "SELL")) == changed  # one signal per change, on the bar where the advice changes
+        if changed:
+            assert data.index[n - 1].day == 1
+            seen.append(s["action"])
+        was = s["in_position"]
+    assert seen == ["SELL", "BUY"]
+
+
 def test_short_history_waits_and_refuses_backtest():
     import pytest
 

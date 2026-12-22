@@ -44,6 +44,7 @@ class Positions:
     exit_level: pd.Series  # price whose daily close below it ends the trade (NaN if none)
     entry_level: pd.Series  # price whose daily close above it starts a trade (NaN if not a level rule)
     ready: pd.Timestamp | None = None  # first bar on which the rule could decide (end of indicator warm-up)
+    seen_after: int = 0  # bars until a change can be known: a month end shows only once the next month has a bar
 
 
 def prepare(daily: pd.DataFrame) -> pd.DataFrame:
@@ -71,7 +72,7 @@ def _tsmom(df: pd.DataFrame) -> Positions:
     signal = (df["ret252"] > 0).where(month_end & df["ret252"].notna())
     held = signal.ffill().fillna(False).astype(bool)
     nan = pd.Series(np.nan, index=df.index)
-    return Positions(held, nan, nan, signal.first_valid_index())
+    return Positions(held, nan, nan, signal.first_valid_index(), seen_after=1)
 
 
 def _donchian(df: pd.DataFrame) -> Positions:
@@ -234,7 +235,8 @@ def current_states(daily: pd.DataFrame) -> list[dict]:
             )
             continue
         p = s.positions(df)
-        now, before = bool(p.held.iloc[-1]), bool(p.held.iloc[-2]) if len(p.held) > 1 else False
+        back = 2 + p.seen_after
+        now, before = bool(p.held.iloc[-1]), bool(p.held.iloc[-back]) if len(p.held) >= back else False
         action: Action = "BUY" if now and not before else "SELL" if before and not now else "HOLD" if now else "WAIT"
         entry_ts = entry_px = since = None
         if now:

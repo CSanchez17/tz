@@ -91,7 +91,7 @@ timeline
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (82), pytest (100) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (82), pytest (101) | [README](../README.md#tests) |
 
 ## In progress
 
@@ -107,7 +107,7 @@ Ordered by what unblocks the most.
 
 ```mermaid
 flowchart TD
-    A["Decisions: momentum alert,<br/>advice per holding time"] --> R["Better live record"]
+    A["Decision: advice<br/>per holding time"] --> R["Clearer advice"]
     C["Telegram bot token + chat id"] --> D["Shadow mode with alerts on the phone"]
     S["Stripe account"] --> P["Payments in test mode"]
     H["Hosting"] --> T["Track-record page public"]
@@ -115,7 +115,7 @@ flowchart TD
 
 | # | Item | What is needed | Owner |
 | :--- | :--- | :--- | :--- |
-| 1 | Momentum alert | The 12-month momentum rule changes at month end, but the app sees the change one bar later and sends no alert. Repair it | Needs a decision |
+| 1 | Momentum alert | Done 2026-12-22: a month-end change of the 12-month momentum rule now gives its alert on the first close of the new month | Done |
 | 2 | Advice per holding time | Show separate lines for days, months and long term; the audit found that different rules fit each ([findings](#signal-findings)) | Needs a decision |
 | 3 | Telegram alerts | Create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`, redeploy. The sender already exists | Needs the token |
 | 4 | Payments in test mode | Stripe account and test keys (phase 4 in [USER_MANAGEMENT.md](USER_MANAGEMENT.md)) | Needs the account |

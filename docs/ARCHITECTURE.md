@@ -278,7 +278,7 @@ machine; the same code gives the live state (BUY / SELL / HOLD / WAIT with the p
 | Strategy | Entry | Exit | Evidence |
 | :--- | :--- | :--- | :--- |
 | Trend filter | close > SMA200 | close < SMA200 | Faber 2007/2018: similar return, much lower drawdown |
-| Time-series momentum | month end, 12-month return > 0 | month end, return < 0 | Hurst, Ooi & Pedersen 2017 (diversified futures) |
+| Time-series momentum | month end, 12-month return > 0 (alert on the first close of the new month) | month end, return < 0 | Hurst, Ooi & Pedersen 2017 (diversified futures) |
 | Donchian 55/20 | close > prior 55-day high | close < prior 20-day low or 2x ATR stop | Turtle rules; weak on stock indices after costs |
 | RSI(2) pullback | above SMA200 and RSI(2) <= 5 | close > SMA5 | Connors; edge has weakened |
 
