@@ -89,13 +89,14 @@ timeline
 | Chart | Levels, rule arrows, indicators, measure tool, USD/EUR, 1M/1Y/All views, full-size view, drawings saved per symbol | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened; optional week and month background | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Background | Market mood (news tone, fear, policy, war), results date with the usual move, reason for a large move, company check from SEC filings; not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| News | Headlines from Yahoo or Finnhub, six English news sites and the company's SEC filings, each tagged by the rule-based news check | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Portfolio | Positions, profit/loss, keep/sell advice, the same money in an S&P 500 fund | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Alerts | Strategy, stop, target, verdict change, earnings, gap, market events; browser notifications | [ARCHITECTURE §3](ARCHITECTURE.md#daily-strategies-and-alerts) |
 | Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts, public track-record page, three signals, two setups and four model portfolios on trial | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (97), pytest (141) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (97), pytest (147) | [README](../README.md#tests) |
 
 ## In progress
 

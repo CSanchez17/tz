@@ -65,7 +65,7 @@ def test_usual_move_needs_enough_results_days(monkeypatch):
 def move(monkeypatch, asset, market, news=(), results=(), symbol="AAA", asset_class="STOCK"):
     monkeypatch.setattr(background, "get_bars", lambda s, *a: market if s == "^GSPC" else asset)
     monkeypatch.setattr(background, "results_times", lambda s: list(results))
-    monkeypatch.setattr(background.news_provider, "headlines", lambda s: list(news))
+    monkeypatch.setattr(background.news_sources, "headlines", lambda *a: list(news))
     return background.large_move(symbol, asset_class)
 
 

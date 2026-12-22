@@ -55,6 +55,7 @@ LLMs only read text (news, filings, transcripts) and return structured, logged, 
 | Stock/ETF data | **Personal:** Alpaca Algo Trader Plus ($99/mo, all US exchanges) or Massive (ex-Polygon.io; Stocks Starter $29, Developer $79, Advanced $199). **Dev only:** yfinance. | Alpaca free tier is IEX-only, a small share of total volume, so **RVOL on free data is distorted**. Use full-market volume for RVOL. |
 | Crypto data | `ccxt` (exchange OHLCV, e.g. Kraken/Binance/Coinbase) | Free public endpoints. 24/7 market, no SEC filings. |
 | News / calendar | Finnhub (free: ~60 calls/min, **personal non-commercial only**) | Paid plan needed once monetised. Economic-calendar endpoint tier not verified. |
+| News-site feeds | Publishers' own RSS feeds, no key | **Personal, non-commercial reading only**, so off with `AUTH_MODE=on`. Checked 2026-12-22 and left out: Google News, CoinDesk, Cointelegraph, Decrypt, Seeking Alpha, Nasdaq and PR Newswire (terms forbid robots); GDELT (free for any use, but refused most requests and returned few articles). |
 | Filings & insiders | SEC EDGAR (10-K, 10-Q, 8-K, Form 4) | Free; SEC requires a descriptive `User-Agent` and ≤10 req/s. |
 | Local LLM (RTX 5090, 32 GB) | **Qwen3.8-27B** (dense, Apache-2.0, 262k native ctx) via vLLM or llama.cpp, OpenAI-compatible API | One model for triage and summaries. Alternative: Inkling 2 Mini (26.4B MoE, 5.4B active, ~20 GB NVFP4/MXFP8, Apache-2.0, released 2026-11-20). The two cannot sit in 32 GB together. Qwen3.6 is superseded by 3.8. |
 | Cloud LLM (narrative audit) | **Default: Anthropic Opus 5.5** (`claude-opus-5-5`, `AUDIT_PROVIDER=anthropic`). Alternative: **GPT-6.3 Astra** (`gpt-6.3-astra`, `AUDIT_PROVIDER=openai`) | Opus 5.5: 1M ctx, $4 in / $0.20 cache read / $20 out per 1M tokens, structured outputs, server-side refusal fallback. Astra: 1.05M ctx, $8 / $0.40 / $40; **above 272k input the whole request costs $16 / $60**. |
@@ -68,7 +69,7 @@ LLMs only read text (news, filings, transcripts) and return structured, logged, 
 flowchart TD
     subgraph Sources["External data"]
         MD["Prices<br/>Alpaca · Massive · yfinance · ccxt"]
-        TXT["Text<br/>Finnhub · yfinance news · SEC EDGAR"]
+        TXT["Text<br/>Finnhub · yfinance news<br/>news-site RSS · SEC EDGAR"]
         TV["TradingView webhook"]
     end
     subgraph Backend["FastAPI backend (Python)"]
@@ -375,7 +376,11 @@ currency; horizontal lines have no timeframe and show in every view, the others 
 Events and alerts: `services/events.py` builds a key-free market calendar (`/api/events`: monthly opex and quarterly
 quad witching + index rebalance from the NYSE calendar, NYSE/Xetra holidays and early closes from exchange_calendars,
 FOMC decisions from the Fed's 2026-27 schedule, earnings via yfinance or Finnhub). `/api/news` gives headlines
-(Finnhub with a key, else yfinance). `core/exit_plan.py` adds stop (2 ATR), targets (2R/3R) and a chandelier trailing
+(`services/news_sources.py`) from Finnhub (with a key) or yfinance, from the RSS feeds of MarketWatch, Fox Business, The
+New York Times, BBC, TechCrunch and CryptoSlate (read every 15 minutes, kept 7 days in memory, only headlines that name
+the asset), and from the company's SEC filings of the last 30 days. The same story is shown once, and a source that does
+not answer is left out. The signal's news check and the news-score trial read only the first of these
+(`news_provider.headlines`), so the other sources change no signal. `core/exit_plan.py` adds stop (2 ATR), targets (2R/3R) and a chandelier trailing
 stop (3 ATR) to each position. `services/smart_alerts.py` runs after every scan and stores deduplicated alerts
 (`smart_alerts` table, `/api/smart-alerts`, websocket `smart_alert`, Telegram): STOP, TARGET, VERDICT change
 (`verdict_state` table), EARNINGS of held stocks, GAP >= 3 %, and high-impact EVENT today/tomorrow. Right panel with ticket, risk

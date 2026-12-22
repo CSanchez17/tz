@@ -11,7 +11,7 @@ import pandas as pd
 
 from app.agents import news_check
 from app.config import AssetClass, settings
-from app.services import events, news_provider, sec_collector, source
+from app.services import events, news_sources, sec_collector, source
 from app.services.market_provider import get_bars
 
 log = logging.getLogger(__name__)
@@ -92,10 +92,10 @@ def _market(symbol: str, asset_class: AssetClass) -> tuple[str, AssetClass, str]
     return "^GSPC", "INDEX", "the S&P 500"
 
 
-def _headlines(symbol: str, name: str | None, day: date) -> list[dict]:
+def _headlines(symbol: str, asset_class: AssetClass, name: str | None, day: date) -> list[dict]:
     """Up to two headlines from the day before to the day after the move, tagged ones first."""
     try:
-        news = news_provider.headlines(symbol)
+        news = news_sources.headlines(symbol, asset_class, name)
     except Exception as e:
         log.warning("news failed for %s: %s", symbol, e)
         return []
@@ -134,7 +134,7 @@ def large_move(symbol: str, asset_class: AssetClass, name: str | None = None) ->
                 reasons.append(f"the whole market moved too ({label} {m.iloc[0] * 100:+.1f}%)")
         except Exception as e:
             log.warning("market move unavailable: %s", e)
-    news = _headlines(symbol, name, day)
+    news = _headlines(symbol, asset_class, name, day)
     if reasons:
         text = f"Likely reason: {' and '.join(reasons)}."
     elif news:

@@ -107,7 +107,9 @@ export default function Guide({ onStartTour }: Props) {
           </dd>
           <dt>News</dt>
           <dd>
-            The latest headlines for the selected symbol, under the decision panel (Yahoo Finance, or Finnhub with a key).
+            The latest headlines that name the selected symbol, under the decision panel: from Yahoo Finance (or Finnhub with a
+            key), MarketWatch, Fox Business, The New York Times, BBC, TechCrunch and CryptoSlate, plus the company's own
+            filings with the US authority SEC. If one source is down, the others still show.
             Within 14 days of a US company's results, a line above them shows the date and how much the stock usually moves on
             such days. After an unusually large daily move, another line says whether the company reported or the whole market
             moved, or shows the headlines of that day.

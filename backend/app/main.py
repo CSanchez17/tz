@@ -28,7 +28,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, background, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, positions, quality, source
+from app.services import analysis, background, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, positions, quality, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -507,7 +507,8 @@ def market_events(days: int = Query(30, ge=1, le=120), db: Session = Depends(get
 def news(symbol: str, uid: int = UserId) -> list[dict]:
     try:
         name = wl_service.names(uid).get(_known(symbol, uid))
-        return [n | {"check": news_check.tag(n["headline"] or "", symbol, name)} for n in news_provider.headlines(symbol)]
+        found = news_sources.headlines(symbol, wl_service.current(uid)[symbol], name)
+        return [n | {"check": news_check.tag(n["headline"], symbol, name)} for n in found]
     except HTTPException:
         raise
     except Exception as e:  # the news source is optional; the page keeps working without it

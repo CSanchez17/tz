@@ -23,6 +23,8 @@ test.describe("events, news and exit alerts", () => {
     // Rule-based news check: the demo share offering is tagged as a warning.
     await expect(news.getByTestId("news-check")).toHaveText("1 warning");
     await expect(news.getByRole("listitem").filter({ hasText: "share offering" })).toContainText("Dilution risk");
+    // Other sources are listed with the usual one.
+    await expect(news.getByRole("listitem").filter({ hasText: "major agreement" })).toContainText("SEC filing");
   });
 
   test("results warning and the reason for a large move", async ({ page }) => {

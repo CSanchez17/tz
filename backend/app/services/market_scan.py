@@ -21,7 +21,7 @@ from app.config import settings
 from app.core import setups
 from app.db.models import MarketScan, Setup
 from app.db.session import SessionLocal
-from app.services import background, news_provider
+from app.services import background, news_provider, news_sources
 from app.services.market_hours import last_session
 from app.services.market_provider import get_bars
 
@@ -186,14 +186,22 @@ def _retry_notes(last: date) -> None:
 
 def _why(symbol: str, day: date, bars: pd.DataFrame) -> str | None:
     """What was known on the day of the gap: company results, and the latest headline. None: no answer, ask again later."""
+    def near(news: list[dict]) -> list[str]:
+        return [n["headline"] for n in news if n["headline"] and n["datetime"]
+                and abs((datetime.fromisoformat(n["datetime"].replace("Z", "+00:00")).date() - day).days) <= 1][:1]
+
     parts = []
     try:
         times = background.results_times(symbol, fresh=True, wait=NOTE_WAIT)
         if any(bars.index[i].date() == day for i in background.reaction_bars(times, bars.index)):
             parts.append("Company results.")
-        near = [n["headline"] for n in news_provider.headlines(symbol, fresh=True, wait=NOTE_WAIT) if n["headline"] and n["datetime"]
-                and abs((datetime.fromisoformat(n["datetime"].replace("Z", "+00:00")).date() - day).days) <= 1]
-        parts += near[:1]
+        try:
+            parts += near(news_provider.headlines(symbol, fresh=True, wait=NOTE_WAIT))
+        except Exception:
+            other = near(news_sources.others(symbol, "STOCK"))
+            if not other:
+                raise
+            parts += other
     except Exception as e:
         log.warning("note failed for %s: %s", symbol, e)
         return None
