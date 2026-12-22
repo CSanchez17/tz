@@ -35,6 +35,7 @@ MIN_VALUE = 5e5  # average traded per day in USD; the setups need more, this onl
 CATCH_UP = 10  # sessions scanned at most after the app was off
 GONE_DAYS = 14  # no prices for this long: the stock was delisted, its trade ends at the last known result
 SHOW_DAYS = 14
+NOTE_WAIT = 60.0  # seconds for results and headlines: nobody waits for this page, so let a slow source finish
 TARGET = 200  # closed trades per setup before it is judged
 _lock = threading.Lock()
 
@@ -187,16 +188,14 @@ def _why(symbol: str, day: date, bars: pd.DataFrame) -> str | None:
     """What was known on the day of the gap: company results, and the latest headline. None: no answer, ask again later."""
     parts = []
     try:
-        if any(bars.index[i].date() == day for i in background.reaction_bars(background.results_times(symbol), bars.index)):
+        times = background.results_times(symbol, fresh=True, wait=NOTE_WAIT)
+        if any(bars.index[i].date() == day for i in background.reaction_bars(times, bars.index)):
             parts.append("Company results.")
-    except Exception:
-        log.warning("results check failed for %s", symbol, exc_info=True)
-    try:
-        near = [n["headline"] for n in news_provider.headlines(symbol) if n["headline"] and n["datetime"]
+        near = [n["headline"] for n in news_provider.headlines(symbol, fresh=True, wait=NOTE_WAIT) if n["headline"] and n["datetime"]
                 and abs((datetime.fromisoformat(n["datetime"].replace("Z", "+00:00")).date() - day).days) <= 1]
         parts += near[:1]
     except Exception as e:
-        log.warning("news failed for %s: %s", symbol, e)
+        log.warning("note failed for %s: %s", symbol, e)
         return None
     return " ".join(parts)[:300]
 

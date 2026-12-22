@@ -25,8 +25,9 @@ LARGE = 2.5  # times the normal daily move
 _results: dict[str, tuple[float, list[pd.Timestamp]]] = {}
 
 
-def results_times(symbol: str) -> list[pd.Timestamp]:
-    """When the company published past results (SEC form 8-K, item 2.02), New York time. Empty for foreign companies."""
+def results_times(symbol: str, fresh: bool = False, wait: float = source.WAIT) -> list[pd.Timestamp]:
+    """When the company published past results (SEC form 8-K, item 2.02), New York time. Empty for foreign companies.
+    `fresh`: fail instead of returning an old copy."""
     if settings.data_mode == "demo":
         end = pd.Timestamp(settings.demo_now or datetime.now(timezone.utc)).tz_convert(NY).normalize()
         return [end - pd.Timedelta(days=91 * k) + pd.Timedelta(hours=17) for k in range(1, 9)] if symbol == "DEMO" else []
@@ -40,9 +41,11 @@ def results_times(symbol: str) -> list[pd.Timestamp]:
         return out
 
     try:
-        return source.call("sec", symbol, fetch)
+        return source.call("sec", symbol, fetch, wait)
     except source.SourceDown as e:
         log.warning("past results failed for %s: %s", symbol, e.__cause__ or e)
+        if fresh:
+            raise
         return hit[1] if hit else []
 
 

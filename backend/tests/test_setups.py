@@ -112,6 +112,21 @@ def test_note_is_asked_again_when_the_news_source_did_not_answer(sessions, monke
     assert note() == "Wins a large order"
 
 
+def test_note_waits_for_both_sources(monkeypatch):
+    bars = pd.DataFrame({"close": [1.0, 2.0]}, index=pd.DatetimeIndex(["2026-12-07", "2026-12-08"], tz="UTC"))
+    day = bars.index[-1].date()
+    news = [{"headline": "Wins a large order", "datetime": "2026-12-08T12:00:00Z"}]
+    monkeypatch.setattr(market_scan.news_provider, "headlines", lambda *a, **k: news)
+
+    def down(*a, **k):
+        raise ConnectionError("no answer")
+
+    monkeypatch.setattr(market_scan.background, "results_times", down)
+    assert market_scan._why("ABC", day, bars) is None  # not a headline that hides the missing results check
+    monkeypatch.setattr(market_scan.background, "results_times", lambda *a, **k: [pd.Timestamp("2026-12-08 07:00", tz="America/New_York")])
+    assert market_scan._why("ABC", day, bars) == "Company results. Wins a large order"
+
+
 def test_delisted_stock_ends_at_its_last_known_result(sessions, monkeypatch):
     panel, names = market_scan.demo_market(UNTIL)
     with sessions() as db:
