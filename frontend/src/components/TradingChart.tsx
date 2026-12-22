@@ -667,31 +667,28 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           </div>
         )}
       </div>
+      {timeframe === "1d" && (
+        <div className="tabs small rule-picker" role="group" aria-label="Arrows for rule">
+          {RULES.map((r) => (
+            <button key={r.id} className={r.id === rule ? "active" : ""} aria-pressed={r.id === rule} onClick={() => setRule(r.id)}>
+              {r.label}
+            </button>
+          ))}
+        </div>
+      )}
       <ul className="legend num" aria-label="Chart levels">
-        {timeframe === "1d" && (
-          <>
-            <li className="rule-picker">
-              <div className="tabs small" role="group" aria-label="Arrows for rule">
-                {RULES.map((r) => (
-                  <button key={r.id} className={r.id === rule ? "active" : ""} aria-pressed={r.id === rule} onClick={() => setRule(r.id)}>
-                    {r.label}
-                  </button>
-                ))}
-              </div>
+        {timeframe === "1d" &&
+          (reading ? (
+            <li data-testid="marker-legend">
+              Support / resistance from past turning points; marks for breakouts, sweeps and divergences
+              {read?.reading && ` (${readEvents.length} on this chart)`}
             </li>
-            {reading ? (
-              <li data-testid="marker-legend">
-                Support / resistance from past turning points; marks for breakouts, sweeps and divergences
-                {read?.reading && ` (${readEvents.length} on this chart)`}
-              </li>
-            ) : (
-              <li data-testid="marker-legend">
-                <span className="up">▲ Buy</span> / <span className="down">▼ Sell</span> signal at the day's close
-                {info && ` (${events.length} on this chart)`}
-              </li>
-            )}
-          </>
-        )}
+          ) : (
+            <li data-testid="marker-legend">
+              <span className="up">▲ Buy</span> / <span className="down">▼ Sell</span> signal at the day's close
+              {info && ` (${events.length} on this chart)`}
+            </li>
+          ))}
         {levels.map((l) => (
           <li key={l.name}>
             <i style={{ background: l.color }} />

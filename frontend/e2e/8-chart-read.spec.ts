@@ -30,6 +30,14 @@ test.describe("chart reading without looking at the chart", () => {
     await expect(legend.getByTestId("marker-legend")).toContainText(/Support \/ resistance .* \(\d+ on this chart\)/);
     await expect(legend).toContainText(/Support 1: [\d.,]+/);
     await expect(legend).not.toContainText("Buy signal above");
+    // The levels have their own row under the rule buttons, and nothing is cut off sideways.
+    for (const width of [1920, 1366, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const buttons = (await page.getByRole("group", { name: "Arrows for rule" }).boundingBox())!;
+      const info = (await legend.boundingBox())!;
+      expect(info.y).toBeGreaterThanOrEqual(buttons.y + buttons.height);
+      expect(await legend.evaluate((l) => l.scrollWidth - l.clientWidth)).toBeLessThanOrEqual(0);
+    }
   });
 
   test("cards under the chart keep their full height and never overlap", async ({ page }) => {
