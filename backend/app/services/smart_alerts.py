@@ -1,5 +1,6 @@
 """Alerts beyond single strategy signals: exit levels of held positions, changes of "What to do now", earnings of
-held stocks, large gaps and high-impact market days. Runs after each scan; `key` makes every alert fire once."""
+held stocks, large gaps and high-impact market days. Runs after each scan; `key` makes every alert fire once.
+Alerts about holdings belong to the user who holds them (`user_id`); verdict and calendar alerts are shared."""
 
 import logging
 from datetime import datetime, timedelta, timezone
@@ -22,10 +23,12 @@ def _today():
     return (settings.demo_now or datetime.now(timezone.utc)).date()
 
 
-def _add(db: Session, key: str, kind: str, severity: str, symbol: str | None, title: str, body: str) -> SmartAlert | None:
+def _add(db: Session, key: str, kind: str, severity: str, symbol: str | None, title: str, body: str,
+         user_id: int | None = None) -> SmartAlert | None:
     if db.scalar(select(SmartAlert.id).where(SmartAlert.key == key)):
         return None
-    alert = SmartAlert(key=key, kind=kind, severity=severity, symbol=symbol, title=title[:160], body=body[:600])
+    alert = SmartAlert(key=key, kind=kind, severity=severity, symbol=symbol, title=title[:160], body=body[:600],
+                       user_id=user_id)
     db.add(alert)
     try:
         db.commit()
@@ -73,30 +76,32 @@ def position_alerts(db: Session, watchlist: dict[str, AssetClass], rows: dict[st
         if plan:
             if plan["action"] == "SELL":
                 a = _add(db, f"stop:{p.id}:{bar}", "STOP", "action", p.symbol, f"{p.symbol}: stop hit, sell",
-                         plan["text"] + f" Position: {p.quantity:g} bought at {p.entry_price:,.2f}.")
+                         plan["text"] + f" Position: {p.quantity:g} bought at {p.entry_price:,.2f}.", p.user_id)
                 new += [a] if a else []
             if plan["reached_target_1"]:
                 a = _add(db, f"t1:{p.id}", "TARGET", "action", p.symbol, f"{p.symbol}: target 1 reached",
                          f"Up {plan['r_multiple']:.1f}R. Consider selling part and moving the stop to "
-                         f"{plan['stop']:,.2f}.")
+                         f"{plan['stop']:,.2f}.", p.user_id)
                 new += [a] if a else []
             if plan["action"] == "TAKE PROFIT" and plan["r_multiple"] >= 3:
-                a = _add(db, f"t2:{p.id}", "TARGET", "action", p.symbol, f"{p.symbol}: target 2 reached", plan["text"])
+                a = _add(db, f"t2:{p.id}", "TARGET", "action", p.symbol, f"{p.symbol}: target 2 reached", plan["text"],
+                         p.user_id)
                 new += [a] if a else []
         for day in events.earnings_dates(p.symbol) if ac == "STOCK" else []:
             if 0 <= (day - today).days <= 2:
-                a = _add(db, f"earn:{p.symbol}:{day}", "EARNINGS", "warn", p.symbol,
+                a = _add(db, f"earn:{p.user_id}:{p.symbol}:{day}", "EARNINGS", "warn", p.symbol,
                          f"{p.symbol} reports earnings {day:%a %b %d}",
                          "You own it. Results often gap the price 5-10% past any stop. Decide before the report: "
-                         "keep, reduce or hedge.")
+                         "keep, reduce or hedge.", p.user_id)
                 new += [a] if a else []
         try:
             d = get_bars(p.symbol, ac, "1d", 30)
             gap = d["open"].iloc[-1] / d["close"].iloc[-2] - 1
             if abs(gap) >= 0.03:
-                a = _add(db, f"gap:{p.symbol}:{d.index[-1].date()}", "GAP", "warn", p.symbol,
+                a = _add(db, f"gap:{p.user_id}:{p.symbol}:{d.index[-1].date()}", "GAP", "warn", p.symbol,
                          f"{p.symbol} gapped {gap * 100:+.1f}% at the open",
-                         "A large gap usually follows news. Check the headlines and your stop before acting.")
+                         "A large gap usually follows news. Check the headlines and your stop before acting.",
+                         p.user_id)
                 new += [a] if a else []
         except Exception:
             log.warning("gap check failed for %s", p.symbol, exc_info=True)
@@ -117,17 +122,20 @@ def calendar_alerts(db: Session) -> list[SmartAlert]:
 
 
 def rebalance_alerts(db: Session, watchlist: dict[str, AssetClass]) -> list[SmartAlert]:
-    targets = {t.symbol: t.weight_pct for t in db.scalars(select(TargetWeight))}
-    if not targets:
-        return []
-    rows = list(db.scalars(select(Position)))
-    alloc = positions_service.enrich(rows, watchlist, targets)["allocation"] or {"rows": []}
+    """Per user: a holding drifted outside its target band."""
+    targets: dict[int, dict[str, float]] = {}
+    for t in db.scalars(select(TargetWeight)):
+        targets.setdefault(t.user_id, {})[t.symbol] = t.weight_pct
     new = []
-    for r in alloc["rows"]:
-        if r["status"] in ("over", "under"):
-            a = _add(db, f"rebal:{r['symbol']}:{r['status']}:{_today()}", "REBALANCE", "warn", r["symbol"],
-                     f"{r['symbol']}: {r['weight_pct']:.1f}% of the portfolio, target {r['target_pct']:g}%", r["text"])
-            new += [a] if a else []
+    for user_id, mine in targets.items():
+        rows = list(db.scalars(select(Position).where(Position.user_id == user_id)))
+        alloc = positions_service.enrich(rows, watchlist, mine)["allocation"] or {"rows": []}
+        for r in alloc["rows"]:
+            if r["status"] in ("over", "under"):
+                a = _add(db, f"rebal:{user_id}:{r['symbol']}:{r['status']}:{_today()}", "REBALANCE", "warn",
+                         r["symbol"], f"{r['symbol']}: {r['weight_pct']:.1f}% of the portfolio, target "
+                         f"{r['target_pct']:g}%", r["text"], user_id)
+                new += [a] if a else []
     return new
 
 

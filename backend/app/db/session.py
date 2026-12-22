@@ -35,14 +35,17 @@ def migrate(bind=engine) -> None:
     """Bring the schema to the latest migration. Data is kept.
 
     Databases made before migrations existed (tables created directly from the models) are marked as being
-    at the baseline first, so only later migrations run on them.
+    at the baseline first, so only later migrations run on them. They must hold every baseline table: the current
+    models no longer match the baseline, so a missing one cannot be created from them.
     """
     with bind.begin() as conn:
         cfg = alembic_config(conn)
         tables = set(inspect(conn).get_table_names())
         if "alembic_version" not in tables and tables & set(Base.metadata.tables):
-            # tables of the baseline that this database is missing; later tables come from their migrations
-            Base.metadata.create_all(conn, tables=[Base.metadata.tables[t] for t in BASELINE_TABLES])
+            missing = set(BASELINE_TABLES) - tables
+            if missing:
+                raise RuntimeError(f"database from before migrations lacks {sorted(missing)}: start the app once "
+                                   "on a version from 2026-12-20 (bcc55ed) to add them, then upgrade")
             command.stamp(cfg, BASELINE)
         command.upgrade(cfg, "head")
 

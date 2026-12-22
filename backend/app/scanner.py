@@ -3,6 +3,7 @@
 import logging
 import threading
 
+from app import auth
 from app.config import settings
 from app.db.session import SessionLocal
 from app.pipeline import ACTIONABLE, alert_text, scan_strategies, scan_symbol, update_outcomes
@@ -21,10 +22,10 @@ def scan(symbols: list[str] | None = None, respect_market_hours: bool = False) -
 
 
 def _scan(symbols: list[str] | None, respect_market_hours: bool) -> list[dict]:
-    watchlist = wl_service.current()
+    watchlist = wl_service.all_symbols()  # every user's symbols; market data is shared
     results = []
     with SessionLocal() as db:
-        for symbol in symbols or list(watchlist):
+        for symbol in [s for s in symbols if s in watchlist] if symbols else list(watchlist):
             asset_class = watchlist[symbol]
             if respect_market_hours and asset_class != "CRYPTO" and settings.data_mode == "live" and not stock_scan_due(symbol):
                 continue
@@ -35,14 +36,14 @@ def _scan(symbols: list[str] | None, respect_market_hours: bool) -> list[dict]:
                 continue
             try:
                 for alert in scan_strategies(db, symbol, asset_class):
-                    broadcaster.publish({"type": "alert", "data": alert.to_dict()})
+                    broadcaster.publish({"type": "alert", "data": alert.to_dict()}, symbol=symbol)
                     telegram_notifier.send(f"{alert_text(alert)}\n\n{telegram_notifier.DISCLAIMER}")
             except Exception:
                 log.exception("strategy scan failed for %s", symbol)
             data = rec.to_dict()
             results.append(data)
             if created:
-                broadcaster.publish({"type": "signal", "data": data})
+                broadcaster.publish({"type": "signal", "data": data}, symbol=symbol)
                 if rec.status in ACTIONABLE:
                     telegram_notifier.send(telegram_notifier.format_ticket(data))
         try:
@@ -51,8 +52,9 @@ def _scan(symbols: list[str] | None, respect_market_hours: bool) -> list[dict]:
         except Exception:
             log.exception("outcome update failed")
         for alert in smart_alerts.run(db, watchlist):
-            broadcaster.publish({"type": "smart_alert", "data": alert.to_dict()})
-            telegram_notifier.send(f"{alert.title}\n{alert.body}\n\n{telegram_notifier.DISCLAIMER}")
+            broadcaster.publish({"type": "smart_alert", "data": alert.to_dict()}, user_id=alert.user_id, symbol=alert.symbol)
+            if alert.user_id in (None, auth.owner_id()):  # the Telegram chat is the owner's: no other user's holdings
+                telegram_notifier.send(f"{alert.title}\n{alert.body}\n\n{telegram_notifier.DISCLAIMER}")
     return results
 
 

@@ -24,6 +24,7 @@ from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
 from app.db.models import Drawing, Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
 from app.db.session import get_db, init_db
+from app.auth import current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
 from app.services import analysis, regime, broker, events, fx, news_provider, positions
@@ -39,9 +40,10 @@ log = logging.getLogger(__name__)
 async def lifespan(_: FastAPI):
     init_db()
     broadcaster.loop = asyncio.get_running_loop()
+    broadcaster.follows = lambda user_id, symbol: symbol in wl_service.current(user_id)
     sched = scanner.start_scheduler() if settings.scheduler_enabled else None
     if settings.data_mode == "live":
-        threading.Thread(target=analysis.warm_up, args=(wl_service.current,), daemon=True).start()
+        threading.Thread(target=analysis.warm_up, args=(wl_service.all_symbols,), daemon=True).start()
     yield
     if sched:
         sched.shutdown(wait=False)
@@ -96,10 +98,19 @@ class TradingViewAlert(BaseModel):
     secret: str
 
 
-def _known(symbol: str) -> str:
-    if symbol not in wl_service.current():
+UserId = Depends(current_user_id)
+
+
+def _known(symbol: str, uid: int) -> str:
+    if symbol not in wl_service.current(uid):
         raise HTTPException(404, f"{symbol} is not on the watchlist")
     return symbol
+
+
+def _visible_symbols(uid: int) -> list[str] | None:
+    """Signal and alert lists: with AUTH_MODE=on a user sees only symbols on their own list (what others follow
+    stays private). The single-user install keeps the history of removed symbols visible."""
+    return list(wl_service.current(uid)) if settings.auth_mode == "on" else None
 
 
 @app.get("/api/health")
@@ -108,20 +119,20 @@ def health() -> dict:
 
 
 @app.get("/api/config")
-def public_config() -> dict:
+def public_config(uid: int = UserId) -> dict:
     return {
         "data_mode": settings.data_mode,
         "paper_trading": bool(settings.alpaca_api_key and settings.alpaca_secret_key),
-        "watchlist": wl_service.current(),
+        "watchlist": wl_service.current(uid),
         "today": (settings.demo_now or datetime.now(timezone.utc)).date().isoformat(),
     }
 
 
 @app.get("/api/watchlist")
-def watchlist(db: Session = Depends(get_db)) -> list[dict]:
+def watchlist(db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
     out = []
-    wl = wl_service.current()
-    names = wl_service.names()
+    wl = wl_service.current(uid)
+    names = wl_service.names(uid)
     prices = quotes(wl)
     for symbol, asset_class in wl.items():
         last = db.scalar(select(SignalRecord).where(SignalRecord.symbol == symbol).order_by(desc(SignalRecord.bar_ts)).limit(1))
@@ -147,31 +158,34 @@ class WatchlistAdd(BaseModel):
 
 
 @app.post("/api/watchlist", status_code=201)
-def watchlist_add(req: WatchlistAdd) -> dict:
+def watchlist_add(req: WatchlistAdd, uid: int = UserId) -> dict:
     try:
-        item = wl_service.add(req.symbol, req.asset_class, req.name)
+        item = wl_service.add(uid, req.symbol, req.asset_class, req.name)
     except wl_service.WatchlistError as e:
         raise HTTPException(e.status, str(e)) from e
-    broadcaster.publish({"type": "watchlist"})
+    broadcaster.publish({"type": "watchlist"}, user_id=uid)
     return {"symbol": item.symbol, "asset_class": item.asset_class, "name": item.name}
 
 
 @app.delete("/api/watchlist/{symbol:path}")
-def watchlist_remove(symbol: str) -> dict:
+def watchlist_remove(symbol: str, uid: int = UserId) -> dict:
     """Removes the symbol from the list only; its signals and alerts stay in the database."""
     try:
-        wl_service.remove(symbol)
+        wl_service.remove(uid, symbol)
     except wl_service.WatchlistError as e:
         raise HTTPException(e.status, str(e)) from e
-    broadcaster.publish({"type": "watchlist"})
+    broadcaster.publish({"type": "watchlist"}, user_id=uid)
     return {"removed": symbol}
 
 
 @app.get("/api/signals")
 def list_signals(
-    status: list[str] | None = Query(None), symbol: str | None = None, limit: int = Query(50, le=500), db: Session = Depends(get_db)
+    status: list[str] | None = Query(None), symbol: str | None = None, limit: int = Query(50, le=500),
+    db: Session = Depends(get_db), uid: int = UserId,
 ) -> list[dict]:
     q = select(SignalRecord).order_by(desc(SignalRecord.bar_ts), desc(SignalRecord.id)).limit(limit)
+    if (visible := _visible_symbols(uid)) is not None:
+        q = q.where(SignalRecord.symbol.in_(visible))
     if status:
         q = q.where(SignalRecord.status.in_(status))
     if symbol:
@@ -180,20 +194,22 @@ def list_signals(
 
 
 @app.get("/api/signals/{signal_id}")
-def get_signal(signal_id: int, db: Session = Depends(get_db)) -> dict:
+def get_signal(signal_id: int, db: Session = Depends(get_db), uid: int = UserId) -> dict:
     rec = db.get(SignalRecord, signal_id)
-    if not rec:
+    visible = _visible_symbols(uid)
+    if not rec or (visible is not None and rec.symbol not in visible):
         raise HTTPException(404, "signal not found")
     return rec.to_dict()
 
 
 @app.get("/api/candles")
 def candles(
-    symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000), currency: str | None = None
+    symbol: str, timeframe: str = "1h", limit: int = Query(300, le=1000), currency: str | None = None,
+    uid: int = UserId,
 ) -> list[dict]:
     if timeframe not in ("1h", "1d"):
         raise HTTPException(400, "timeframe must be 1h or 1d")
-    asset_class = wl_service.current()[_known(symbol)]
+    asset_class = wl_service.current(uid)[_known(symbol, uid)]
     native = symbol_info(symbol, asset_class)["currency"]
     target = (currency or native).upper()
     # Extra history so the indicators are warmed up on the first returned bar.
@@ -227,9 +243,9 @@ def candles(
 
 
 @app.get("/api/checks")
-def checks(symbol: str) -> dict:
+def checks(symbol: str, uid: int = UserId) -> dict:
     """Playbook gates on the latest closed bars: shows what is missing before a setup can trigger."""
-    asset_class = wl_service.current()[_known(symbol)]
+    asset_class = wl_service.current(uid)[_known(symbol, uid)]
     daily, intraday = get_bars(symbol, asset_class, "1d", 300), get_bars(symbol, asset_class, "1h", 300)
     if daily.empty or intraday.empty:  # the data source returned nothing (e.g. Yahoo refusing requests for a while)
         raise HTTPException(503, "No price data right now. Try again in a few minutes.")
@@ -242,17 +258,17 @@ def checks(symbol: str) -> dict:
 
 
 @app.get("/api/strategies")
-def strategy_states(symbol: str) -> dict:
+def strategy_states(symbol: str, uid: int = UserId) -> dict:
     """Current state of each technical-analysis strategy on closed daily bars, with what to do now."""
-    return analysis.strategy_states(_known(symbol), wl_service.current()[symbol])  # type: ignore[arg-type]
+    return analysis.strategy_states(_known(symbol, uid), wl_service.current(uid)[symbol])  # type: ignore[arg-type]
 
 
 @app.get("/api/positions")
-def list_positions(db: Session = Depends(get_db)) -> dict:
-    rows = db.scalars(select(Position).order_by(Position.symbol, Position.id)).all()
-    targets = {t.symbol: t.weight_pct for t in db.scalars(select(TargetWeight))}
-    out = positions.enrich(list(rows), wl_service.current(), targets)
-    names = wl_service.names()
+def list_positions(db: Session = Depends(get_db), uid: int = UserId) -> dict:
+    rows = db.scalars(select(Position).where(Position.user_id == uid).order_by(Position.symbol, Position.id)).all()
+    targets = {t.symbol: t.weight_pct for t in db.scalars(select(TargetWeight).where(TargetWeight.user_id == uid))}
+    out = positions.enrich(list(rows), wl_service.current(uid), targets)
+    names = wl_service.names(uid)
     for p in out["positions"]:
         p["name"] = names.get(p["symbol"], p["name"])
     return out
@@ -264,16 +280,16 @@ class TargetIn(BaseModel):
 
 
 @app.put("/api/targets")
-def set_target(body: TargetIn, db: Session = Depends(get_db)) -> dict:
-    symbol = _known(body.symbol.strip().upper())
-    row = db.get(TargetWeight, symbol)
+def set_target(body: TargetIn, db: Session = Depends(get_db), uid: int = UserId) -> dict:
+    symbol = _known(body.symbol.strip().upper(), uid)
+    row = db.get(TargetWeight, (uid, symbol))
     if not body.weight_pct:
         if row:
             db.delete(row)
     elif row:
         row.weight_pct = body.weight_pct
     else:
-        db.add(TargetWeight(symbol=symbol, weight_pct=body.weight_pct))
+        db.add(TargetWeight(user_id=uid, symbol=symbol, weight_pct=body.weight_pct))
     db.commit()
     return {"symbol": symbol, "weight_pct": body.weight_pct or None}
 
@@ -285,18 +301,18 @@ def market_regime() -> dict:
 
 
 @app.get("/api/chart-read")
-def get_chart_read(symbol: str) -> dict:
+def get_chart_read(symbol: str, uid: int = UserId) -> dict:
     """Chart reading from daily OHLCV: levels, range, breakouts, sweeps, divergences and a written commentary."""
-    ac = wl_service.current()[_known(symbol)]
+    ac = wl_service.current(uid)[_known(symbol, uid)]
     r = chart_read.read(get_bars(symbol, ac, "1d", 1500))
     return {"symbol": symbol, "reading": r, "lang": "en",
             "commentary": chart_commentary.commentary(symbol, r) if r else []}
 
 
 @app.get("/api/buy-plan")
-def get_buy_plan(symbol: str) -> dict:
+def get_buy_plan(symbol: str, uid: int = UserId) -> dict:
     """Staged buy plan for one symbol: three tranches, breakout level, structural stop, size and currency risk."""
-    ac = wl_service.current()[_known(symbol)]
+    ac = wl_service.current(uid)[_known(symbol, uid)]
     try:
         headwind = regime.market_regime()["regime"] == "HEADWIND"
     except Exception:
@@ -324,37 +340,39 @@ def get_buy_plan(symbol: str) -> dict:
 
 
 @app.post("/api/positions", status_code=201)
-def add_position(body: PositionIn, db: Session = Depends(get_db)) -> dict:
-    row = Position(**body.model_dump() | {"symbol": _known(body.symbol.strip().upper())})
+def add_position(body: PositionIn, db: Session = Depends(get_db), uid: int = UserId) -> dict:
+    row = Position(**body.model_dump() | {"symbol": _known(body.symbol.strip().upper(), uid), "user_id": uid})
     db.add(row)
     db.commit()
     return row.to_dict()
 
 
 @app.delete("/api/positions/{position_id}", status_code=204)
-def delete_position(position_id: int, db: Session = Depends(get_db)) -> None:
+def delete_position(position_id: int, db: Session = Depends(get_db), uid: int = UserId) -> None:
     row = db.get(Position, position_id)
-    if row is None:
+    if row is None or row.user_id != uid:
         raise HTTPException(404, "position not found")
     db.delete(row)
     db.commit()
 
 
 @app.get("/api/drawings")
-def list_drawings(symbol: str, timeframe: str, db: Session = Depends(get_db)) -> list[dict]:
+def list_drawings(symbol: str, timeframe: str, db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
     """Lines drawn on this chart, plus horizontal lines, which show on every timeframe."""
     rows = db.scalars(
         select(Drawing)
-        .where(Drawing.symbol == symbol, (Drawing.timeframe == timeframe) | Drawing.timeframe.is_(None))
+        .where(Drawing.user_id == uid, Drawing.symbol == symbol,
+               (Drawing.timeframe == timeframe) | Drawing.timeframe.is_(None))
         .order_by(Drawing.id)
     )
     return [r.to_dict() for r in rows]
 
 
 @app.post("/api/drawings", status_code=201)
-def add_drawing(body: DrawingIn, db: Session = Depends(get_db)) -> dict:
+def add_drawing(body: DrawingIn, db: Session = Depends(get_db), uid: int = UserId) -> dict:
     row = Drawing(
-        symbol=_known(body.symbol.strip().upper()),
+        user_id=uid,
+        symbol=_known(body.symbol.strip().upper(), uid),
         timeframe=None if body.kind == "hline" else body.timeframe,
         kind=body.kind,
         points=[p.model_dump() for p in body.points],
@@ -366,9 +384,9 @@ def add_drawing(body: DrawingIn, db: Session = Depends(get_db)) -> dict:
 
 
 @app.put("/api/drawings/{drawing_id}")
-def update_drawing(drawing_id: int, body: DrawingUpdate, db: Session = Depends(get_db)) -> dict:
+def update_drawing(drawing_id: int, body: DrawingUpdate, db: Session = Depends(get_db), uid: int = UserId) -> dict:
     row = db.get(Drawing, drawing_id)
-    if row is None:
+    if row is None or row.user_id != uid:
         raise HTTPException(404, "drawing not found")
     if body.points is not None:
         if len(body.points) != POINTS[row.kind]:
@@ -381,24 +399,24 @@ def update_drawing(drawing_id: int, body: DrawingUpdate, db: Session = Depends(g
 
 
 @app.delete("/api/drawings/{drawing_id}", status_code=204)
-def delete_drawing(drawing_id: int, db: Session = Depends(get_db)) -> None:
+def delete_drawing(drawing_id: int, db: Session = Depends(get_db), uid: int = UserId) -> None:
     row = db.get(Drawing, drawing_id)
-    if row is None:
+    if row is None or row.user_id != uid:
         raise HTTPException(404, "drawing not found")
     db.delete(row)
     db.commit()
 
 
 @app.get("/api/analysis")
-def analysis_overview() -> list[dict]:
+def analysis_overview(uid: int = UserId) -> list[dict]:
     """Every watchlist symbol with the current action of each daily strategy."""
-    names = wl_service.names()
-    return [r | {"name": names.get(r["symbol"], r["name"])} for r in analysis.overview(wl_service.current())]
+    names = wl_service.names(uid)
+    return [r | {"name": names.get(r["symbol"], r["name"])} for r in analysis.overview(wl_service.current(uid))]
 
 
 @app.get("/api/strategies/backtest")
-def strategy_backtest(symbol: str, bars: int = Query(1500, ge=300, le=5000)) -> dict:
-    daily = get_bars(_known(symbol), wl_service.current()[symbol], "1d", bars)  # type: ignore[arg-type]
+def strategy_backtest(symbol: str, bars: int = Query(1500, ge=300, le=5000), uid: int = UserId) -> dict:
+    daily = get_bars(_known(symbol, uid), wl_service.current(uid)[symbol], "1d", bars)  # type: ignore[arg-type]
     out = {"symbol": symbol, "cost_bps_per_side": settings.fee_bps + settings.slippage_bps, "results": [], "note": None}
     try:
         out["results"] = [strategies.backtest(daily, s.id) for s in strategies.STRATEGIES]
@@ -408,17 +426,17 @@ def strategy_backtest(symbol: str, bars: int = Query(1500, ge=300, le=5000)) -> 
 
 
 @app.get("/api/events")
-def market_events(days: int = Query(30, ge=1, le=120), db: Session = Depends(get_db)) -> list[dict]:
+def market_events(days: int = Query(30, ge=1, le=120), db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
     """Market calendar for the next `days` days: expiries, rebalances, holidays, Fed decisions, earnings."""
     today = (settings.demo_now or datetime.now(timezone.utc)).date()
-    held = set(db.scalars(select(Position.symbol)))
-    return events.calendar(wl_service.current(), today, today + timedelta(days=days), held)
+    held = set(db.scalars(select(Position.symbol).where(Position.user_id == uid)))
+    return events.calendar(wl_service.current(uid), today, today + timedelta(days=days), held)
 
 
 @app.get("/api/news")
-def news(symbol: str) -> list[dict]:
+def news(symbol: str, uid: int = UserId) -> list[dict]:
     try:
-        name = wl_service.names().get(_known(symbol))
+        name = wl_service.names(uid).get(_known(symbol, uid))
         return [n | {"check": news_check.tag(n["headline"] or "", symbol, name)} for n in news_provider.headlines(symbol)]
     except HTTPException:
         raise
@@ -428,20 +446,27 @@ def news(symbol: str) -> list[dict]:
 
 
 @app.get("/api/smart-alerts")
-def list_smart_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.scalars(select(SmartAlert).order_by(desc(SmartAlert.created_at), desc(SmartAlert.id)).limit(limit))
+def list_smart_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
+    """This user's holding alerts plus shared alerts (calendar, and verdict changes of symbols they can see)."""
+    shared = SmartAlert.user_id.is_(None)
+    if (visible := _visible_symbols(uid)) is not None:
+        shared = shared & (SmartAlert.symbol.is_(None) | SmartAlert.symbol.in_(visible))
+    q = select(SmartAlert).where((SmartAlert.user_id == uid) | shared)
+    rows = db.scalars(q.order_by(desc(SmartAlert.created_at), desc(SmartAlert.id)).limit(limit))
     return [r.to_dict() for r in rows]
 
 
 @app.get("/api/alerts")
-def list_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db)) -> list[dict]:
+def list_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
     q = select(StrategyAlert).order_by(desc(StrategyAlert.bar_ts), desc(StrategyAlert.id)).limit(limit)
+    if (visible := _visible_symbols(uid)) is not None:
+        q = q.where(StrategyAlert.symbol.in_(visible))
     return [a.to_dict() for a in db.scalars(q)]
 
 
 @app.post("/api/scan")
-def scan(req: ScanRequest | None = None) -> list[dict]:
-    symbols = [_known(s) for s in req.symbols] if req and req.symbols else None
+def scan(req: ScanRequest | None = None, uid: int = UserId) -> list[dict]:
+    symbols = [_known(s, uid) for s in req.symbols] if req and req.symbols else list(wl_service.current(uid))
     return scanner.scan(symbols)
 
 
@@ -449,7 +474,9 @@ def scan(req: ScanRequest | None = None) -> list[dict]:
 def tradingview(alert: TradingViewAlert) -> list[dict]:
     if not settings.webhook_secret or not hmac.compare_digest(alert.secret, settings.webhook_secret):
         raise HTTPException(401, "invalid secret")
-    return scanner.scan([_known(alert.symbol)])
+    if alert.symbol not in wl_service.all_symbols():  # no user follows it
+        raise HTTPException(404, f"{alert.symbol} is not on any watchlist")
+    return scanner.scan([alert.symbol])
 
 
 @app.post("/api/signals/{signal_id}/paper-order")
@@ -533,10 +560,15 @@ def track_record_page() -> FileResponse:
 
 @app.websocket("/api/ws")
 async def ws(websocket: WebSocket) -> None:
-    if settings.auth_mode == "on" and await run_in_threadpool(auth.user_for_token, websocket.cookies.get(auth.COOKIE)) is None:
-        await websocket.close(code=1008)
-        return
-    await broadcaster.connect(websocket)
+    if settings.auth_mode == "on":
+        user = await run_in_threadpool(auth.user_for_token, websocket.cookies.get(auth.COOKIE))
+        if user is None:
+            await websocket.close(code=1008)
+            return
+        uid = user.id
+    else:
+        uid = await run_in_threadpool(auth.owner_id)
+    await broadcaster.connect(websocket, uid)
     try:
         while True:
             await websocket.receive_text()

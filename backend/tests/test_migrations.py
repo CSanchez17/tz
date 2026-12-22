@@ -3,10 +3,12 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
 
-from app.db.models import Base
+import pytest
+
+from app.db.models import OWNER_EMAIL, Base
 from app.db.session import BASELINE, BASELINE_TABLES, alembic_config, migrate
 
-HEAD = "0003"
+HEAD = "0004"
 ACCOUNT_TABLES = ("sessions", "email_tokens", "consents", "users")  # migration 0003
 
 
@@ -18,21 +20,37 @@ def test_migrations_build_exactly_the_models(tmp_path):
     migrate(engine)  # running it again on every start changes nothing
 
 
-def test_database_from_before_migrations_keeps_its_data(tmp_path):
-    engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
-    Base.metadata.create_all(engine)
+def _pre_migration_db(path):
+    """A database as the app made it before migrations existed: the baseline tables, no alembic_version."""
+    engine = create_engine(f"sqlite:///{path}")
     with engine.begin() as conn:
-        conn.execute(text("DROP TABLE drawings"))  # a table that came later
-        conn.execute(text("DROP TABLE price_bars"))  # a table from a later migration
-        for table in ACCOUNT_TABLES:
-            conn.execute(text(f"DROP TABLE {table}"))
+        command.upgrade(alembic_config(conn), BASELINE)
+        conn.execute(text("DROP TABLE alembic_version"))
+    return engine
+
+
+def test_database_from_before_migrations_keeps_its_data(tmp_path):
+    engine = _pre_migration_db(tmp_path / "old.db")
+    with engine.begin() as conn:
         conn.execute(text("INSERT INTO watchlist_items (symbol, asset_class, name, position, added_at) "
                           "VALUES ('AAPL', 'STOCK', 'Apple', 0, '2026-12-01')"))
+        conn.execute(text("INSERT INTO positions (symbol, quantity, entry_price, note, created_at) "
+                          "VALUES ('AAPL', 2, 150, '', '2026-12-01')"))
     migrate(engine)
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT symbol FROM watchlist_items")).scalars().all() == ["AAPL"]
+        owner = conn.execute(text("SELECT id FROM users WHERE email = :e"), {"e": OWNER_EMAIL}).scalar()
+        assert conn.execute(text("SELECT user_id, symbol FROM watchlist_items")).all() == [(owner, "AAPL")]
+        assert conn.execute(text("SELECT user_id FROM positions")).scalars().all() == [owner]
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == HEAD
-    assert {"drawings", "price_bars", *ACCOUNT_TABLES} <= set(inspect(engine).get_table_names())
+    assert {"price_bars", *ACCOUNT_TABLES} <= set(inspect(engine).get_table_names())
+
+
+def test_database_from_before_migrations_missing_a_baseline_table_is_refused(tmp_path):
+    engine = _pre_migration_db(tmp_path / "older.db")
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE drawings"))
+    with pytest.raises(RuntimeError, match="drawings"):
+        migrate(engine)
 
 
 def test_baseline_table_list_matches_migration_0001(tmp_path):

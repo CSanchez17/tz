@@ -1,6 +1,6 @@
 # Traderz — User Management Plan
 
-> Status: **phase 1 (accounts) done**, phases 2–6 planned. Research checked 2026-12-21. Payments and legal points are prepared for the
+> Status: **phases 1 (accounts) and 2 (per-user data) done**, phases 3–6 planned. Research checked 2026-12-21. Payments and legal points are prepared for the
 > lawyer and tax-advisor check in [MONETIZATION.md](MONETIZATION.md); they are not legal advice.
 
 ---
@@ -259,8 +259,18 @@ stateDiagram-v2
 | `smart_alerts` | global | `user_id` for position alerts; calendar and verdict alerts stay per symbol |
 | `signals`, `strategy_alerts`, `price_bars`, `verdict_state`, `llm_usage` | per symbol | unchanged (shared) |
 
-Migration: one Alembic revision creates the owner account and assigns every existing row to it, so the private
-install keeps all data. The in-memory watchlist cache becomes a cache keyed by user (and the scanner's symbol set).
+Migration `0004` creates the owner account (`owner@localhost`, no password, cannot sign in) and assigns every
+existing row to it, so the private install keeps all data; with `AUTH_MODE=off` every request runs as the owner.
+The watchlist cache is kept per user; the scanner and the warm-up use `all_symbols()`, the union of every list.
+
+Done in phase 2 as well:
+
+- With `AUTH_MODE=on`, signal and strategy-alert lists show only symbols on the user's own list (what others follow
+  stays private). The single-user install still shows the history of removed symbols.
+- Live updates (websocket) go only to the users who follow the symbol, holding alerts only to their owner.
+- Telegram stays the owner's chat: it gets shared market alerts and the owner's holding alerts, never another user's.
+- Someone else's position or drawing id answers 404, the same as a missing one.
+- The public track record still lists every symbol any user follows.
 
 Positions are personal financial data. The sold edition runs with `PERSONAL_ADVICE=false` (no keep/sell advice);
 whether positions are offered at all there is a product decision (section 11).
@@ -314,7 +324,7 @@ flowchart LR
 | Phase | Done when |
 | :--- | :--- |
 | 1. Accounts | e2e: register, verify, login, logout, reset; `AUTH_MODE=off` suite unchanged and green. **Done 2026-12-21** (`e2e/11-auth.spec.ts` on a second test server with `AUTH_MODE=on`) |
-| 2. Per-user data | Two users never see each other's watchlist, positions or drawings (e2e) |
+| 2. Per-user data | Two users never see each other's watchlist, positions or drawings (e2e). **Done 2026-12-22** (`e2e/12-per-user-data.spec.ts`) |
 | 3. Plans and limits | Free user blocked at symbol 4 with an upgrade hint; admin user list |
 | 4. Stripe test mode | Test checkout upgrades the plan; cancel and failed payment downgrade it; replayed webhooks are ignored |
 | 5. GDPR and legal | Export and delete work end to end; privacy policy, Impressum, AGB, waiver text reviewed |

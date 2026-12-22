@@ -1,8 +1,9 @@
-"""The user's watchlist, stored in the database so symbols can be added and removed from the UI.
+"""Each user's watchlist, stored in the database so symbols can be added and removed from the UI.
 
-The table is seeded from the configured defaults (settings.watchlist()) the first time it is read while empty.
-Removing a symbol only removes it from the list: its signals and strategy alerts stay in the database.
-Every request looks the watchlist up, so it is kept in memory and reloaded only after a change (single process).
+A user's list is seeded from the configured defaults (settings.watchlist()) the first time it is read while empty.
+Removing a symbol only removes it from the list: its signals and strategy alerts stay in the database (market data
+is shared by all users). Every request looks the watchlist up, so each user's list is kept in memory and reloaded
+only after a change (single process). The scanner scans the symbols of all users (`all_symbols`).
 """
 
 import re
@@ -35,7 +36,8 @@ class WatchlistError(ValueError):
 
 
 _lock = threading.RLock()
-_entries: list[Entry] | None = None
+_entries: dict[int, list[Entry]] = {}
+_all: dict[str, AssetClass] | None = None
 
 
 # Earlier default names, replaced by the current SYMBOL_NAMES so the S&P 500 index is not confused with the funds.
@@ -47,46 +49,67 @@ _OLD_DEFAULT_NAMES = {
 }
 
 
-def _rename_old_defaults(db) -> None:
+def _rename_old_defaults(db, user_id: int) -> None:
     for symbol, old in _OLD_DEFAULT_NAMES.items():
-        row = db.get(WatchlistItem, symbol)
+        row = db.get(WatchlistItem, (user_id, symbol))
         if row is not None and row.name == old and symbol in SYMBOL_NAMES:
             row.name = SYMBOL_NAMES[symbol]
     db.commit()
 
 
-def _load() -> list[Entry]:
-    global _entries
+def _load(user_id: int) -> list[Entry]:
     with _lock:
-        if _entries is None:
+        if user_id not in _entries:
             with SessionLocal() as db:
-                if not db.scalar(select(func.count()).select_from(WatchlistItem)):
+                mine = select(WatchlistItem).where(WatchlistItem.user_id == user_id)
+                if not db.scalar(select(func.count()).select_from(mine.subquery())):
                     for pos, (symbol, asset_class) in enumerate(settings.watchlist().items()):
-                        db.add(WatchlistItem(symbol=symbol, asset_class=asset_class, name=SYMBOL_NAMES.get(symbol, symbol), position=pos))
+                        db.add(WatchlistItem(user_id=user_id, symbol=symbol, asset_class=asset_class,
+                                             name=SYMBOL_NAMES.get(symbol, symbol), position=pos))
                     db.commit()
-                _rename_old_defaults(db)
-                rows = db.scalars(select(WatchlistItem).order_by(WatchlistItem.position, WatchlistItem.added_at))
-                _entries = [Entry(r.symbol, r.asset_class, r.name) for r in rows]  # type: ignore[arg-type]
-        return _entries
+                    _reset_all()
+                _rename_old_defaults(db, user_id)
+                rows = db.scalars(mine.order_by(WatchlistItem.position, WatchlistItem.added_at))
+                _entries[user_id] = [Entry(r.symbol, r.asset_class, r.name) for r in rows]  # type: ignore[arg-type]
+        return _entries[user_id]
 
 
-def entries() -> list[Entry]:
-    return list(_load())
+def entries(user_id: int) -> list[Entry]:
+    return list(_load(user_id))
 
 
-def current() -> dict[str, AssetClass]:
-    """Symbol -> asset class, in display order. Drop-in replacement for settings.watchlist()."""
-    return {e.symbol: e.asset_class for e in _load()}
+def current(user_id: int) -> dict[str, AssetClass]:
+    """Symbol -> asset class of one user's list, in display order."""
+    return {e.symbol: e.asset_class for e in _load(user_id)}
 
 
-def names() -> dict[str, str]:
-    return {e.symbol: e.name for e in _load()}
+def names(user_id: int) -> dict[str, str]:
+    return {e.symbol: e.name for e in _load(user_id)}
+
+
+def all_symbols() -> dict[str, AssetClass]:
+    """Every symbol on any user's list: what the scanner and the warm-up fetch."""
+    global _all
+    with _lock:
+        if _all is None:
+            with SessionLocal() as db:
+                rows = db.execute(select(WatchlistItem.symbol, WatchlistItem.asset_class)
+                                  .order_by(WatchlistItem.position, WatchlistItem.added_at))
+                _all = {}
+                for symbol, asset_class in rows:
+                    _all.setdefault(symbol, asset_class)
+        return dict(_all)
+
+
+def _reset_all() -> None:
+    global _all
+    _all = None
 
 
 def reset_cache() -> None:
-    global _entries
     with _lock:
-        _entries = None
+        _entries.clear()
+        _reset_all()
 
 
 def infer_asset_class(symbol: str) -> AssetClass | None:
@@ -97,7 +120,7 @@ def infer_asset_class(symbol: str) -> AssetClass | None:
     return None
 
 
-def add(symbol: str, asset_class: str | None = None, name: str | None = None) -> Entry:
+def add(user_id: int, symbol: str, asset_class: str | None = None, name: str | None = None) -> Entry:
     symbol = symbol.strip().upper()
     if not SYMBOL_RE.match(symbol):
         raise WatchlistError(400, f"'{symbol}' is not a valid ticker (examples: AAPL, EUNL.DE, ^GSPC, BTC/USD)")
@@ -108,7 +131,7 @@ def add(symbol: str, asset_class: str | None = None, name: str | None = None) ->
         asset_class = inferred
     elif asset_class not in ("STOCK", "ETF"):
         raise WatchlistError(400, "choose STOCK or ETF for this symbol")
-    if symbol in current():
+    if symbol in current(user_id):
         raise WatchlistError(409, f"{symbol} is already on the watchlist")
     try:  # outside the lock: a download can take seconds
         daily = get_bars(symbol, asset_class, "1d", 30)  # type: ignore[arg-type]
@@ -118,25 +141,28 @@ def add(symbol: str, asset_class: str | None = None, name: str | None = None) ->
         raise WatchlistError(400, f"no price data for {symbol} (found {len(daily)} daily bars)")
     entry = Entry(symbol, asset_class, (name or "").strip()[:120] or SYMBOL_NAMES.get(symbol, symbol))  # type: ignore[arg-type]
     with _lock:
-        if symbol in current():
+        if symbol in current(user_id):
             raise WatchlistError(409, f"{symbol} is already on the watchlist")
         with SessionLocal() as db:
-            last = db.scalar(select(func.max(WatchlistItem.position)))
-            db.add(WatchlistItem(symbol=entry.symbol, asset_class=entry.asset_class, name=entry.name, position=(last or 0) + 1))
+            last = db.scalar(select(func.max(WatchlistItem.position)).where(WatchlistItem.user_id == user_id))
+            db.add(WatchlistItem(user_id=user_id, symbol=entry.symbol, asset_class=entry.asset_class, name=entry.name,
+                                 position=(last or 0) + 1))
             db.commit()
-        reset_cache()
+        _entries.pop(user_id, None)
+        _reset_all()
     return entry
 
 
-def remove(symbol: str) -> None:
+def remove(user_id: int, symbol: str) -> None:
     with _lock:
-        if symbol not in current():
+        if symbol not in current(user_id):
             raise WatchlistError(404, f"{symbol} is not on the watchlist")
-        if len(current()) <= 1:
+        if len(current(user_id)) <= 1:
             raise WatchlistError(400, "the watchlist needs at least one symbol")
         with SessionLocal() as db:
-            item = db.get(WatchlistItem, symbol)
+            item = db.get(WatchlistItem, (user_id, symbol))
             if item:
                 db.delete(item)
                 db.commit()
-        reset_cache()
+        _entries.pop(user_id, None)
+        _reset_all()

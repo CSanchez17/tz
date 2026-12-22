@@ -19,7 +19,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.db.models import AuthSession, Consent, EmailToken, User
+from app.db.models import OWNER_EMAIL, AuthSession, Consent, EmailToken, User
 from app.db.session import SessionLocal, get_db
 from app.services import mailer
 
@@ -76,6 +76,32 @@ limiter = _Limiter()
 
 def _ip(request: Request) -> str:
     return request.client.host if request.client else "?"
+
+
+# --- current user ------------------------------------------------------------------------------------------
+
+_owner_id: int | None = None
+
+
+def owner_id() -> int:
+    """Id of the built-in owner account (created by migration 0004). With AUTH_MODE=off every request runs as it."""
+    global _owner_id
+    if _owner_id is None:
+        with SessionLocal() as db:
+            uid = db.scalar(select(User.id).where(User.email == OWNER_EMAIL))
+            if uid is None:
+                user = User(email=OWNER_EMAIL, password_hash="!", email_verified_at=_now(), role="admin", plan="premium")
+                db.add(user)
+                db.commit()
+                uid = user.id
+            _owner_id = uid
+    return _owner_id
+
+
+def current_user_id(request: Request) -> int:
+    """FastAPI dependency: the signed-in user (set by the sign-in middleware), or the owner when AUTH_MODE=off."""
+    uid = getattr(request.state, "user_id", None)
+    return uid if uid is not None else owner_id()
 
 
 # --- sessions ------------------------------------------------------------------------------------------------
@@ -224,6 +250,8 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     limiter.check(f"login-ip:{_ip(request)}", 30, 900)
     limiter.check(f"login:{email}", 10, 900)
     user = db.scalar(select(User).where(User.email == email))
+    if user is not None and not user.password_hash.startswith("$"):
+        user = None  # an account without a password (the built-in owner) cannot sign in
     ok, new_hash = _hasher.verify_and_update(body.password, user.password_hash if user else _DUMMY_HASH)
     if user is None or not ok or user.disabled:
         raise HTTPException(401, "Wrong email or password")

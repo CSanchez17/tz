@@ -54,11 +54,15 @@ class LlmUsage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+OWNER_EMAIL = "owner@localhost"  # the built-in account of the single-user install (AUTH_MODE=off); cannot sign in
+
+
 class WatchlistItem(Base):
-    """A symbol the user follows. Seeded from the configured defaults; removing one keeps its signal/alert history."""
+    """A symbol a user follows. Seeded from the configured defaults; removing one keeps its signal/alert history."""
 
     __tablename__ = "watchlist_items"
 
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
     asset_class: Mapped[str] = mapped_column(String(8))
     name: Mapped[str] = mapped_column(String(120))
@@ -96,6 +100,7 @@ class Position(Base):
     __tablename__ = "positions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     symbol: Mapped[str] = mapped_column(String(32), index=True)
     quantity: Mapped[float] = mapped_column(Float)
     entry_price: Mapped[float] = mapped_column(Float)
@@ -115,11 +120,15 @@ class Position(Base):
 
 
 class SmartAlert(Base):
-    """Position, verdict and calendar alerts. `key` deduplicates: one alert per position/symbol/event and day."""
+    """Position, verdict and calendar alerts. `key` deduplicates: one alert per position/symbol/event and day.
+
+    `user_id` is set for alerts about one user's holdings; None = market alerts for everyone following `symbol`
+    (or everyone, when `symbol` is None too)."""
 
     __tablename__ = "smart_alerts"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     key: Mapped[str] = mapped_column(String(96), unique=True)
     kind: Mapped[str] = mapped_column(String(16))  # STOP | TARGET | VERDICT | EARNINGS | GAP | EVENT
     severity: Mapped[str] = mapped_column(String(8))  # action | warn | info
@@ -150,6 +159,7 @@ class TargetWeight(Base):
 
     __tablename__ = "target_weights"
 
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
     weight_pct: Mapped[float] = mapped_column(Float)
 
@@ -163,6 +173,7 @@ class Drawing(Base):
     __tablename__ = "drawings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     symbol: Mapped[str] = mapped_column(String(32), index=True)
     timeframe: Mapped[str | None] = mapped_column(String(8), nullable=True)
     kind: Mapped[str] = mapped_column(String(8))  # hline | ray | vline | trend
