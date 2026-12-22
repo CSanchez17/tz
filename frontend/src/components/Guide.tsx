@@ -112,6 +112,12 @@ export default function Guide({ onStartTour }: Props) {
             such days. After an unusually large daily move, another line says whether the company reported or the whole market
             moved, or shows the headlines of that day.
           </dd>
+          <dt>Company check</dt>
+          <dd>
+            Under the news, for US companies: profit on the money invested in it, debt, price against a year of profit, and nine
+            yes-or-no checks of its health (Piotroski score), from its own filings with the US authority SEC. It is background,
+            not a signal. The checks don't fit banks and insurers, so they get none.
+          </dd>
           <dt>Market mood</dt>
           <dd>
             On the Analysis tab: is the news tone, fear (VIX), policy uncertainty and war risk low, normal or high compared
@@ -213,7 +219,13 @@ export default function Guide({ onStartTour }: Props) {
             Enter what you own (symbol, quantity, buy price, date). Each position shows its value, profit or loss and
             what the daily rules say: keep it, don't add, or consider selling, with the close that would turn the rules
             negative. Totals are per currency. The dashboard shows the same line under the chart for a symbol you own.
-            Positions are stored only in your own database.
+            Positions are stored only in your own database. <b>You against the S&amp;P 500</b> shows what the same money would be
+            worth in an S&amp;P 500 fund bought on the same days; it needs the buy date.
+          </dd>
+          <dt>Model portfolios (test)</dt>
+          <dd>
+            On the Performance tab: four portfolios of well-known investors with pretend money, what each owns now and how it does
+            against the S&amp;P 500. Not advice.
           </dd>
           <dt>Signal feed</dt>
           <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: stop loss, TP1 (half sold there, rest back at entry), TP2 or not filled.</dd>

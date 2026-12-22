@@ -11,7 +11,7 @@ from app.pipeline import (
     ACTIONABLE, alert_text, record_combined, record_extreme_fear, record_test_signal, scan_strategies, scan_symbol, update_outcomes,
 )
 from app.realtime import broadcaster
-from app.services import market_scan, news_scores, smart_alerts, telegram_notifier
+from app.services import market_scan, model_portfolios, news_scores, smart_alerts, telegram_notifier
 from app.services import watchlist as wl_service
 from app.services.market_hours import stock_scan_due
 from app.services.market_provider import refresh
@@ -86,5 +86,8 @@ def start_scheduler():
     if market_scan.enabled():
         soon = datetime.now(timezone.utc) + timedelta(minutes=2)
         scheduler.add_job(market_scan.run, "cron", minute=40, max_instances=1, coalesce=True, next_run_time=soon)
+    if model_portfolios.enabled():
+        soon = datetime.now(timezone.utc) + timedelta(minutes=1)
+        scheduler.add_job(model_portfolios.run, "cron", minute=50, max_instances=1, coalesce=True, next_run_time=soon)
     scheduler.start()
     return scheduler

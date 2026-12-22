@@ -325,6 +325,20 @@ on their own daily scan instead of the watchlist scan.
 - Stored in `setups` and `market_scans`; the prices of the other stocks are not kept.
 - `MARKET_SCAN=false` turns it off. It is always off with `AUTH_MODE=on`: Yahoo prices are not licensed for customers.
 
+**Model portfolios on trial** (`core/model_portfolios.py`, `services/model_portfolios.py`, `/api/model-portfolios`): All
+Weather, Permanent Portfolio, dual momentum, Keller's hybrid and the S&P 500 with 10,000 USD of pretend money each.
+
+- The hourly job adds one row per portfolio and session to `model_portfolio_days`: value and share of each fund.
+- Monthly rules use the last close of the month and trade at the next close; fixed mixes are rebalanced in January.
+- Prices include dividends and come straight from Yahoo, so it follows `MARKET_SCAN` and is off with `AUTH_MODE=on`.
+
+**Company check** (`services/quality.py`, `/api/quality`): Piotroski checks, return on capital, debt and price against the
+profit of the last four quarters, from SEC company facts, kept in memory for a day. US companies only; no checks for banks and
+insurers, which report no current assets. The comparison values in the card are from about 670 US companies in 2026.
+
+**Comparison with the S&P 500** (`benchmark` in `/api/positions`): each position's cost put into SPY at the close of its buy
+date, in the base currency, without dividends on both sides.
+
 The 10/20-day light in `/api/regime` and the vertical-rise warning (`setups.vertical_rise`) are information only.
 
 ---

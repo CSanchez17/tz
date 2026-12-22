@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type Metrics, type Performance as Perf } from "../api";
+import ModelPortfolios from "./ModelPortfolios";
 import PaperRecord from "./PaperRecord";
 import StrategyBacktest from "./StrategyBacktest";
 
@@ -53,6 +54,7 @@ export default function Performance({ symbols }: { symbols: string[] }) {
   return (
     <main className="performance" aria-label="Performance">
       <PaperRecord />
+      <ModelPortfolios />
       <StrategyBacktest symbols={symbols} />
       <MetricsCard
         title="Signals"

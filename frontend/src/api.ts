@@ -275,8 +275,48 @@ export interface Portfolio {
   positions: PositionRow[];
   totals: { currency: string; cost: number; value: number; pnl: number; pnl_pct: number | null }[];
   allocation: { base_currency: string; band_pp: number; total: number; rows: AllocationRow[] } | null;
+  /** The same money in an S&P 500 fund bought on the same days; null without a position that has a buy date. */
+  benchmark: {
+    currency: string;
+    invested: number;
+    value: number;
+    index_value: number;
+    pct: number;
+    index_pct: number;
+    difference: number;
+    left_out: number;
+  } | null;
   /** false: keep/sell advice and exit plans are switched off (PERSONAL_ADVICE=false). */
   personal_advice: boolean;
+}
+
+/** Company health from its yearly SEC filing. Information only. */
+export interface CompanyQuality {
+  year_end: string;
+  passed: number;
+  known: number;
+  checks: { text: string; ok: boolean }[];
+  return_on_capital_pct: number | null;
+  debt_pct: number | null;
+  loss: boolean;
+  price_to_profit: number | null;
+}
+
+/** Well-known fund portfolios with pretend money, on trial. */
+export interface ModelPortfolios {
+  start: string | null;
+  day: string | null;
+  start_value: number;
+  portfolios: {
+    id: string;
+    name: string;
+    rule: string;
+    value: number;
+    return_pct: number;
+    worst_pct: number;
+    owns: { symbol: string; name: string; weight_pct: number }[];
+    tested: { per_year_pct: number; worst_pct: number };
+  }[];
 }
 
 export interface RegimeCheck {
@@ -737,6 +777,8 @@ export const api = {
   },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
   setups: () => request<Setups>("/api/setups"),
+  modelPortfolios: () => request<ModelPortfolios>("/api/model-portfolios"),
+  quality: (symbol: string) => request<{ company: CompanyQuality | null }>(`/api/quality?symbol=${encodeURIComponent(symbol)}`),
   regime: () => request<MarketRegime>("/api/regime"),
   mood: () => request<MarketMood>("/api/mood"),
   background: (symbol: string) => request<AssetBackground>(`/api/background?symbol=${encodeURIComponent(symbol)}`),

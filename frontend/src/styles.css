@@ -426,3 +426,12 @@ button.link:hover:not(:disabled) { text-decoration: underline; }
 .badge.paused { background: #2a2f3a; color: #94a3b8; }
 .admin-users { padding: 16px; }
 .admin-users select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font: inherit; }
+
+/* company check, model portfolios */
+.company-card { flex-shrink: 0; }
+.company-numbers { margin: 0 0 8px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.company-numbers dt { color: var(--muted); font-size: 12px; }
+.company-numbers dd { margin: 0; }
+.models-table td { vertical-align: top; }
+.models-table td:first-child { min-width: 220px; }
+.models-table th:nth-child(2), .models-table td:nth-child(2) { text-align: left; min-width: 240px; }

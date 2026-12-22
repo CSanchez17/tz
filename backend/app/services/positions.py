@@ -4,6 +4,8 @@ from collections import defaultdict
 
 import logging
 
+import pandas as pd
+
 from app.config import AssetClass, settings, symbol_info
 from app.core import exit_plan
 from app.core.strategies import sell_trigger
@@ -28,6 +30,7 @@ def advice(action: str, verdict: dict, currency: str) -> str:
 
 
 log = logging.getLogger(__name__)
+INDEX_FUND = "SPY"
 
 
 def position_plan(p: Position, asset_class: AssetClass, rule_exit: float | None) -> dict | None:
@@ -83,6 +86,36 @@ def allocation(rows: list[dict], targets: dict[str, float]) -> dict:
     return {"base_currency": base, "band_pp": band, "total": round(total, 2), "rows": out}
 
 
+def compare_with_index(rows: list[dict]) -> dict | None:
+    """What the same money would be worth in an S&P 500 fund (SPY) bought at the close of the same days, in the base
+    currency. Positions without a price or a buy day in the price history are left out. Dividends count on neither side."""
+    dated = [r for r in rows if r["opened_at"] and r["value"] is not None]
+    if not dated:
+        return None
+    base = settings.base_currency
+    close = get_bars(INDEX_FUND, "ETF", "1d", 1500)["close"]
+    quote = quotes({INDEX_FUND: "ETF"}).get(INDEX_FUND)
+    last = quote["last"] if quote else float(close.iloc[-1])
+    invested = own = index = 0.0
+    used = 0
+    for r in dated:
+        day = pd.Timestamp(r["opened_at"], tz="UTC")
+        after = close[close.index >= day]
+        value = to_base(r["value"], r["currency"])
+        if value is None or after.empty or close.index[0] > day:
+            continue
+        that_day = pd.DatetimeIndex([day])
+        cost = r["cost"] * float(fx.factors(that_day, r["currency"], base).iloc[0])
+        dollars = r["cost"] * float(fx.factors(that_day, r["currency"], "USD").iloc[0])
+        invested, own, used = invested + cost, own + value, used + 1
+        index += to_base(dollars * last / float(after.iloc[0]), "USD")
+    if not invested:
+        return None
+    return {"currency": base, "invested": round(invested, 2), "value": round(own, 2), "index_value": round(index, 2),
+            "pct": round((own / invested - 1) * 100, 2), "index_pct": round((index / invested - 1) * 100, 2),
+            "difference": round(own - index, 2), "left_out": len(rows) - used}
+
+
 def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict[str, float] | None = None) -> dict:
     """Positions with last price, value, profit/loss and what to do, plus totals per currency."""
     held = {p.symbol: watchlist[p.symbol] for p in rows if p.symbol in watchlist}
@@ -136,4 +169,10 @@ def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict
             alloc = allocation(out, targets or {})
         except Exception:
             log.warning("allocation failed", exc_info=True)
-    return {"positions": out, "totals": total_rows, "allocation": alloc, "personal_advice": settings.personal_advice}
+    try:
+        benchmark = compare_with_index(out)
+    except Exception:
+        log.warning("comparison with the S&P 500 failed", exc_info=True)
+        benchmark = None
+    return {"positions": out, "totals": total_rows, "allocation": alloc, "benchmark": benchmark,
+            "personal_advice": settings.personal_advice}

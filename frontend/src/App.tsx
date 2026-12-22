@@ -23,6 +23,7 @@ import SignalPanel from "./components/SignalPanel";
 import TechnicalAnalysis from "./components/TechnicalAnalysis";
 import TradingChart from "./components/TradingChart";
 import TodayBanner from "./components/TodayBanner";
+import CompanyCheck from "./components/CompanyCheck";
 import NewsCard from "./components/NewsCard";
 import BuyPlan from "./components/BuyPlan";
 import ChartReading from "./components/ChartReading";
@@ -274,6 +275,7 @@ export default function App({ account }: { account?: AppAccount }) {
               onOrdered={refresh}
             />
             {selected && <NewsCard key={`news-${reloads}`} symbol={selected} />}
+            {selected && <CompanyCheck key={`company-${reloads}`} symbol={selected} />}
           </aside>
         </main>
       ) : tab === "analysis" ? (

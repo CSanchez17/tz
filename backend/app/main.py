@@ -28,7 +28,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, background, regime, broker, events, fx, market_scan, mood, news_provider, news_scores, positions, source
+from app.services import analysis, background, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, positions, quality, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -45,6 +45,7 @@ async def lifespan(_: FastAPI):
     sched = scanner.start_scheduler() if settings.scheduler_enabled else None
     if settings.data_mode == "demo":
         market_scan.run()
+        model_portfolios.run()
     if settings.data_mode == "live":
         threading.Thread(target=analysis.warm_up, args=(wl_service.all_symbols,), daemon=True).start()
         threading.Thread(target=mood.market_mood, daemon=True).start()
@@ -521,6 +522,13 @@ def asset_background(symbol: str, uid: int = UserId) -> dict:
     return background.background(symbol, asset_class, wl_service.names(uid).get(symbol))
 
 
+@app.get("/api/quality")
+def company_quality(symbol: str, uid: int = UserId) -> dict:
+    """Company health from its SEC filings. Not part of the advice. `company` is None for anything but US companies."""
+    asset_class = wl_service.current(uid)[_known(symbol, uid)]
+    return {"company": quality.check(symbol) if asset_class == "STOCK" else None}
+
+
 @app.get("/api/mood")
 def market_mood(db: Session = Depends(get_db)) -> dict:
     """News tone, fear, policy uncertainty and war risk against their last three years. Not part of the advice."""
@@ -533,6 +541,14 @@ def list_setups(db: Session = Depends(get_db)) -> dict:
     if not market_scan.enabled():
         raise HTTPException(404, "The market scan is off")
     return market_scan.overview(db)
+
+
+@app.get("/api/model-portfolios")
+def list_model_portfolios(db: Session = Depends(get_db)) -> dict:
+    """Well-known fund portfolios with pretend money next to the S&P 500. On trial, not part of the advice."""
+    if not model_portfolios.enabled():
+        raise HTTPException(404, "The model portfolios are off")
+    return model_portfolios.overview(db)
 
 
 @app.get("/api/smart-alerts")

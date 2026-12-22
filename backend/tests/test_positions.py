@@ -42,3 +42,28 @@ def test_personal_advice_can_be_switched_off(monkeypatch):
     assert (row["action"], row["advice"], row["stop"], row["plan"]) == (None, "", None, None)
     assert off["allocation"] is None  # it says how much to sell or buy
     assert row["pnl"] == 20.0  # numbers the user typed in stay
+
+
+def test_same_money_in_an_index_fund(monkeypatch):
+    import pandas as pd
+
+    from app.services import positions
+
+    days = pd.date_range("2026-11-02", periods=5, freq="D", tz="UTC")
+    monkeypatch.setattr(positions, "get_bars", lambda *a: pd.DataFrame({"close": [100.0, 105, 110, 115, 118]}, index=days))
+    monkeypatch.setattr(positions, "quotes", lambda held: {"SPY": {"last": 120.0}})
+    monkeypatch.setattr(positions.settings, "base_currency", "EUR")
+    rates = pd.Series([1.0, 1.0, 1.0, 1.0, 1.25], index=days)  # USD per EUR
+    monkeypatch.setattr(positions.fx, "eurusd", lambda: rates)
+
+    def row(day, cost, value, currency="USD"):
+        return {"opened_at": day, "cost": cost, "value": value, "currency": currency}
+
+    out = positions.compare_with_index([
+        row("2026-11-02", 1000.0, 1500.0), row("2026-11-02", 1000.0, 1000.0, "EUR"),
+        row(None, 5.0, 5.0), row("2020-01-01", 5.0, 5.0), row("2026-11-20", 5.0, 5.0), row("2026-11-02", 5.0, None),
+    ])
+    assert out["invested"] == 2000.0 and out["value"] == 1500 / 1.25 + 1000
+    assert out["index_value"] == 2 * 1200 / 1.25 and out["difference"] == 280.0
+    assert (out["pct"], out["index_pct"], out["left_out"]) == (10.0, -4.0, 4)
+    assert positions.compare_with_index([row(None, 5.0, 5.0)]) is None

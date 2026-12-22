@@ -77,6 +77,7 @@ timeline
                : Deep-fall, combined and extreme-fear signals on trial
                : Market mood, results warning, reason for large moves
                : Setups tab on trial, 10/20-day light, vertical-rise warning
+               : Comparison with the S&P 500, company check, model portfolios on trial
 ```
 
 | Area | What it does | Docs |
@@ -87,14 +88,14 @@ timeline
 | Planning | Market regime, staged buy plan, exit plan, target weights and rebalance alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Chart | Levels, rule arrows, indicators, measure tool, USD/EUR, 1M/1Y/All views, full-size view, drawings saved per symbol | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened; optional week and month background | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
-| Background | Market mood (news tone, fear, policy, war), results date with the usual move, reason for a large move; not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
-| Portfolio | Positions, profit/loss, keep/sell advice | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
+| Background | Market mood (news tone, fear, policy, war), results date with the usual move, reason for a large move, company check from SEC filings; not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| Portfolio | Positions, profit/loss, keep/sell advice, the same money in an S&P 500 fund | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Alerts | Strategy, stop, target, verdict change, earnings, gap, market events; browser notifications | [ARCHITECTURE §3](ARCHITECTURE.md#daily-strategies-and-alerts) |
-| Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts, public track-record page, three signals and two setups on trial | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts, public track-record page, three signals, two setups and four model portfolios on trial | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (92), pytest (129) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (97), pytest (141) | [README](../README.md#tests) |
 
 ## In progress
 
@@ -107,6 +108,7 @@ timeline
 | Extreme-fear trial | See whether buying after a VIX close above 40 pays with new prices | Started 2026-12-22; only 11 cases since 1998, so it can stay empty for years |
 | Setups trial | Judge breakouts and episodic pivots after 200 closed trades each: keep one only if it averages more than +0.10 R and beats random stocks of the same days | Started 2026-12-22; about 7 months for pivots and a year for breakouts. Opening-range alerts only after that |
 | News-score trial | Save each asset's headlines and their score every day, then test whether they say anything about later prices | Started 2026-12-22; judge after at least six months |
+| Model portfolios | See how four portfolios of well-known investors do against the S&P 500 with new prices | Starts with the first run; they differ most in a falling market, so expect years |
 
 ## Next
 
@@ -155,6 +157,9 @@ January 2000 to December 2026 for the 126 markets with prices for the whole time
 - On results days large US stocks moved 3.2% against the market, on other days 1.0%.
 - Setups of the trader Qullamaggie, 3,800 US stocks since 2005: breakouts lost 0.16 of the amount risked per trade, episodic
   pivots 0.02, about the same as random stocks. A green 10/20-day light made breakouts lose less. Both are on trial.
+- Portfolios of well-known investors, September 2000 to December 2026 (per year, worst loss): S&P 500 8.0%, 55%; All Weather
+  6.3%, 22%; Permanent 6.8%, 18%; dual momentum 9.5%, 32%; Keller's hybrid 9.4%, 21%. Since 2013 the S&P 500 beat all four.
+- Picking US stocks by quality, value or Piotroski score since 2010: no lead large enough to rule out luck.
 - All collected markets are used up as test data. Only new live trades can confirm a rule.
 
 ## Monetization path

@@ -20,6 +20,11 @@ test.describe("portfolio", () => {
     await expect(row.locator("td.up")).toContainText(/\+1\d\d\.\d+ \(\+1\d\.\d+%\)/); // bought at 100, now ~115
     await expect(main.getByRole("table", { name: "Positions" })).toContainText("Total USD");
 
+    const index = main.getByRole("region", { name: "You against the S&P 500" });
+    await expect(index).toContainText(/You are [\d,.]+ EUR (ahead of|behind) an S&P 500 fund bought with the same money/);
+    await expect(index).toContainText("Your positions now");
+    await expect(index).not.toContainText("Left out");
+
     await row.getByRole("button", { name: "DEMO", exact: true }).click(); // opens the chart
     await expect(page.getByTestId("holding")).toContainText(/You own 10 at 100\.00 \(\+1\d\.\d%\): Keep it/);
 

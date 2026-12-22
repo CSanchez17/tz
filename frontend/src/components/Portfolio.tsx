@@ -12,6 +12,48 @@ interface Props {
 
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
+function AgainstIndex({ b }: { b: NonNullable<Data["benchmark"]> }) {
+  const ahead = b.difference >= 0;
+  return (
+    <section className="card wide-card" aria-label="You against the S&P 500">
+      <div className="card-title">
+        <h2>You against the S&amp;P 500</h2>
+      </div>
+      <p>
+        You are{" "}
+        <b className={ahead ? "up" : "down"}>
+          {price(Math.abs(b.difference))} {b.currency} {ahead ? "ahead of" : "behind"}
+        </b>{" "}
+        an S&amp;P 500 fund bought with the same money on the same days.
+      </p>
+      <div className="regime-stats">
+        <div>
+          <span className="muted small">You put in</span>
+          <b>{price(b.invested)}</b>
+        </div>
+        <div>
+          <span className="muted small">Your positions now</span>
+          <b>
+            {price(b.value)} ({signed(b.pct)}%)
+          </b>
+        </div>
+        <div>
+          <span className="muted small">The S&amp;P 500 fund now</span>
+          <b>
+            {price(b.index_value)} ({signed(b.index_pct)}%)
+          </b>
+        </div>
+      </div>
+      <p className="muted small">
+        In {b.currency}, with the exchange rate of each day. Without dividends and fees on both sides. Only what you still
+        own counts, not what you sold.
+        {b.left_out > 0 &&
+          ` Left out: ${b.left_out} position${b.left_out > 1 ? "s" : ""} without a price or a usable buy date.`}
+      </p>
+    </section>
+  );
+}
+
 export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }: Props) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -211,6 +253,7 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
           </div>
         )}
       </div>
+      {data?.benchmark && <AgainstIndex b={data.benchmark} />}
       {data?.allocation && data.positions.length > 0 && (
         <div className="card wide-card">
           <div className="card-title">

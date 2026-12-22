@@ -33,6 +33,16 @@ def _submissions(ticker: str) -> dict | None:
         return c.get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json").raise_for_status().json() | {"cik": cik}
 
 
+def company_facts(ticker: str) -> dict | None:
+    """Every number the company reported in its yearly and quarterly filings (a few MB). None for tickers without filings."""
+    cik = _ticker_map().get(ticker.upper().replace(".", "-"))
+    if cik is None:
+        return None
+    with _client() as c:
+        r = c.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json")
+        return None if r.status_code == 404 else r.raise_for_status().json()
+
+
 def results_times(ticker: str) -> list[pd.Timestamp]:
     """When the company published its results (form 8-K, item 2.02), New York time."""
     data = _submissions(ticker)

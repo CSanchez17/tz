@@ -316,3 +316,14 @@ class Setup(Base):
     def to_dict(self) -> dict:
         out = {c.name: getattr(self, c.name) for c in self.__table__.columns}
         return {k: v.isoformat() if isinstance(v, date) else v for k, v in out.items()}
+
+
+class ModelPortfolioDay(Base):
+    """Pretend money in a model portfolio (core/model_portfolios.py) and the share of each fund after a close."""
+
+    __tablename__ = "model_portfolio_days"
+
+    portfolio: Mapped[str] = mapped_column(String(20), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    value: Mapped[float] = mapped_column(Float)
+    weights: Mapped[dict] = mapped_column(JSON)
