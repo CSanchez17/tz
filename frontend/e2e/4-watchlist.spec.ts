@@ -165,4 +165,5 @@ test("analysis marks a same-day signal next to an unchanged verdict", async ({ p
   const row = page.getByTestId("analysis-DEMO");
   await expect(row).toContainText("HOLD");
   await expect(row.locator(".today-marker")).toHaveText("SELL today · RSI(2) pullback");
+  await page.unrouteAll({ behavior: "ignoreErrors" }); // a refresh may still be loading when the test ends
 });
