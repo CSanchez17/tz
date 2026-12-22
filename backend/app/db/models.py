@@ -81,8 +81,9 @@ class StrategyAlert(Base):
     symbol: Mapped[str] = mapped_column(String(32), index=True)
     asset_class: Mapped[str] = mapped_column(String(8))
     bar_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    action: Mapped[str] = mapped_column(String(4))  # BUY | SELL
+    action: Mapped[str] = mapped_column(String(4))  # BUY | SELL | SIZE (new share of an open trade)
     price: Mapped[float] = mapped_column(Float)
+    share: Mapped[float | None] = mapped_column(Float)  # part of the planned amount owned from here on; None = all of it
     guidance: Mapped[str] = mapped_column(String(400))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 

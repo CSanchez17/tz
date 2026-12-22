@@ -7,8 +7,10 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
+import pandas as pd
+
 from app.config import BROAD_INDEX, AssetClass, symbol_info
-from app.core import young_listing
+from app.core import combined, young_listing
 from app.core.strategies import STRATEGIES, by_holding_time, current_states, deep_fall_state, events, verdict
 from app.services.market_hours import session_after
 from app.services.market_provider import get_bars, is_current
@@ -47,8 +49,19 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "ready_count": sum(s["ready"] for s in states),
         "strategies": states,
         "test_signal": deep_fall_state(daily, asset_class),
+        "combined_test": _combined_test(symbol, daily),
         "events": events(daily),
     }
+
+
+def _combined_test(symbol: str, daily: pd.DataFrame) -> dict | None:
+    if symbol not in BROAD_INDEX:
+        return None
+    try:
+        return combined.state(daily, get_bars("^GSPC", "INDEX", "1d", DAILY_BARS))
+    except Exception:  # the trial must not hide the advice
+        log.warning("combined signal failed for %s", symbol, exc_info=True)
+        return None
 
 
 def _row(symbol: str, asset_class: AssetClass) -> dict:

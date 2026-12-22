@@ -25,8 +25,9 @@ export default function PaperRecord() {
       <p className="muted small">
         Every BUY and SELL alert the app gives is recorded here as a pretend trade at that day's close, with costs. No
         money is used. After a few months this shows whether following the alerts would really have made money. Aim for
-        at least 200 closed trades or 3 months before trusting it with real money. "Deep fall (test)" is a signal on
-        trial for stocks and ETFs: it is only recorded here and does not change the advice.
+        at least 200 closed trades or 3 months before trusting it with real money. Two signals are
+        on trial, only recorded here, and do not change the advice: "Deep fall (test)" for stocks and ETFs, and "Combined
+        signal (test)" for broad index funds, which often buys only part of the planned amount.
       </p>
       {error && <p className="error">{error}</p>}
       {!r && !error && <p className="muted">Loading…</p>}

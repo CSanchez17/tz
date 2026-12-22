@@ -330,6 +330,23 @@ test.describe("dashboard", () => {
     await expect(list).toContainText("not part of the advice above");
   });
 
+  test("the combined signal on trial is a separate test line and leaves the advice alone", async ({ page }) => {
+    await page.route("**/api/analysis", async (route) => {
+      const rows = await (await route.fetch()).json();
+      const row = rows.find((r: { symbol: string }) => r.symbol === "DEMO");
+      row.combined_test = { share: 0.75, text: "Would own 75% of the planned amount: the long-term trend is up." };
+      await route.fulfill({ json: rows });
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Analysis" }).click();
+    await page.getByTestId("analysis-DEMO").click();
+    const list = page.getByRole("list", { name: "What to do: DEMO" });
+    await expect(list).toContainText("Combined signal: Would own 75% of the planned amount");
+    await expect(list).toContainText("not part of the advice above");
+    await page.getByTestId("analysis-DEMOCOIN/USD").click();
+    await expect(page.getByRole("list", { name: "What to do: DEMOCOIN/USD" })).not.toContainText("Combined signal");
+  });
+
   test("public track record shows every alert and setup, and nothing personal", async ({ page, request }) => {
     await request.post("/api/scan", { data: {} });
     const rec = await (await request.get("/api/track-record")).json();

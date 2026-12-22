@@ -293,6 +293,15 @@ No line for weeks: no rule was reliable there. Alerts and position advice still 
 stores its trades in `strategy_alerts` as `test_deep_fall` for the paper record, and the Analysis tab marks it as a test.
 It never counts in the verdict, sends no alert and is left out of `/api/alerts` and the public track record.
 
+The combined signal (`core/combined.py`, `test_combined`, symbols in `BROAD_INDEX` only) is on trial in the same way:
+
+- buy when the last 12 months and months 12 to 7 are both up at a month end, sell when both are down;
+- stay invested anyway while the S&P 500 closes above its 200-day average;
+- own less, in steps of a quarter and checked weekly, when the 20-day price swings are larger than normal for the asset.
+
+`strategy_alerts.share` holds the part of the planned amount; a `SIZE` record changes it while the trade stays open. The
+paper record starts at the first scan, also when the signal has been long for a while, because its trades last for years.
+
 ---
 
 ## 6. Contracts

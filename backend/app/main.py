@@ -18,7 +18,7 @@ from app import auth, scanner
 from app.agents import news_check
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
-from app.core import brief, buy_plan, chart_commentary, chart_read, paper, strategies
+from app.core import brief, buy_plan, chart_commentary, chart_read, combined, paper, strategies
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
@@ -521,9 +521,12 @@ def list_smart_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_
     return [r.to_dict() for r in rows]
 
 
+ON_TRIAL = {strategies.DEEP_FALL.id: strategies.DEEP_FALL.name, combined.ID: combined.NAME}  # paper record only
+
+
 @app.get("/api/alerts")
 def list_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
-    q = select(StrategyAlert).where(StrategyAlert.strategy != strategies.DEEP_FALL.id)
+    q = select(StrategyAlert).where(StrategyAlert.strategy.not_in(ON_TRIAL))
     q = q.order_by(desc(StrategyAlert.bar_ts), desc(StrategyAlert.id)).limit(limit)
     if (visible := _visible_symbols(uid)) is not None:
         q = q.where(StrategyAlert.symbol.in_(visible))
@@ -583,7 +586,7 @@ def performance(db: Session = Depends(get_db)) -> dict:
 def _paper(db: Session, with_test: bool = False) -> dict:
     q = select(StrategyAlert).order_by(StrategyAlert.bar_ts, StrategyAlert.id)
     if not with_test:
-        q = q.where(StrategyAlert.strategy != strategies.DEEP_FALL.id)
+        q = q.where(StrategyAlert.strategy.not_in(ON_TRIAL))
     alerts = [a.to_dict() for a in db.scalars(q)]
     for a in alerts:
         a["bar_ts"], a["created_at"] = a["bar_ts"].isoformat(), a["created_at"].isoformat()
@@ -596,13 +599,13 @@ def _paper(db: Session, with_test: bool = False) -> dict:
         except Exception:
             log.warning("no last price for %s", symbol, exc_info=True)
             last[symbol] = None
-    return paper.record(alerts, last, {s.id: s.name for s in (*strategies.STRATEGIES, strategies.DEEP_FALL)})
+    return paper.record(alerts, last, {s.id: s.name for s in strategies.STRATEGIES} | ON_TRIAL)
 
 
 @app.get("/api/paper")
 def paper_record(db: Session = Depends(get_db)) -> dict:
     """Every live strategy BUY/SELL alert replayed as a pretend trade, to see whether following them makes money.
-    Includes the rule on trial; the public track record does not."""
+    Includes the rules on trial; the public track record does not."""
     return _paper(db, with_test=True)
 
 

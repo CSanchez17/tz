@@ -176,6 +176,12 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                                   </span>
                                 </li>
                               )}
+                              {r.combined_test && (
+                                <li>
+                                  <span className="badge">TEST</span> <strong>Combined signal:</strong>{" "}
+                                  <span className="num">{r.combined_test.text} On trial, not part of the advice above.</span>
+                                </li>
+                              )}
                             </ul>
                           </td>
                         </tr>

@@ -203,6 +203,8 @@ export interface AnalysisRow {
   strategies?: Pick<StrategyState, "id" | "name" | "action" | "in_position" | "guidance" | "ready">[];
   /** Rule on trial (deep fall); not part of the advice. Null for crypto, indices and short histories. */
   test_signal?: { in_position: boolean; started: boolean; since: string | null; rsi: number } | null;
+  /** Combined signal on trial, broad index funds only; not part of the advice. `share` of the planned amount, 0 to 1. */
+  combined_test?: { share: number; text: string } | null;
 }
 
 export interface BacktestStats {

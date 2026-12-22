@@ -4,13 +4,15 @@ import logging
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
+import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.agents import forensic_auditor
 from app.agents.triage import triage
-from app.config import AssetClass, settings
+from app.config import BROAD_INDEX, AssetClass, settings
+from app.core import combined
 from app.core.indicators import add_features
 from app.core.outcome import simulate
 from app.core.playbook import EventContext, build_signal
@@ -19,7 +21,7 @@ from app.core.risk_engine import evaluate
 from app.db.models import SignalRecord, StrategyAlert
 from app.schemas.trade_signal import TradeSignal
 from app.services import news_provider, sec_collector
-from app.services.market_provider import get_bars
+from app.services.market_provider import get_bars, is_current
 
 log = logging.getLogger(__name__)
 ACTIONABLE = {"LONG", "SHORT"}
@@ -71,12 +73,7 @@ def record_test_signal(db: Session, symbol: str, asset_class: AssetClass) -> Non
     st = deep_fall_state(daily, asset_class)
     if st is None:
         return
-    last = db.scalar(
-        select(StrategyAlert)
-        .where(StrategyAlert.strategy == DEEP_FALL.id, StrategyAlert.symbol == symbol)
-        .order_by(StrategyAlert.bar_ts.desc())
-        .limit(1)
-    )
+    last = _last_record(db, DEEP_FALL.id, symbol)
     is_open = last is not None and last.action == "BUY"
     if st["started"] and not is_open:
         action = "BUY"
@@ -84,15 +81,47 @@ def record_test_signal(db: Session, symbol: str, asset_class: AssetClass) -> Non
         action = "SELL"
     else:
         return
+    _record(db, DEEP_FALL.id, symbol, asset_class, daily, action, f"Test signal, not advice. 14-day RSI {st['rsi']:.0f}.")
+
+
+def record_combined(db: Session, symbol: str, asset_class: AssetClass) -> None:
+    """Record the combined signal on trial for the paper record; it sends no alert.
+
+    The first record starts at the latest close, also when the signal has been long for a while: its trades last for
+    years, so waiting for a new one would leave the record empty.
+    """
+    if symbol not in BROAD_INDEX:
+        return
+    daily, market = get_bars(symbol, asset_class, "1d", 1500), get_bars("^GSPC", "INDEX", "1d", 1500)
+    if not is_current("^GSPC", "1d") or (st := combined.state(daily, market)) is None:
+        return
+    last = _last_record(db, combined.ID, symbol)
+    owned = last.share if last is not None and last.action != "SELL" else 0.0
+    if st["share"] == owned:
+        return
+    action = "BUY" if not owned else "SIZE" if st["share"] else "SELL"
+    _record(db, combined.ID, symbol, asset_class, daily, action, f"Test signal, not advice. {st['text']}", st["share"])
+
+
+def _last_record(db: Session, strategy: str, symbol: str) -> StrategyAlert | None:
+    q = select(StrategyAlert).where(StrategyAlert.strategy == strategy, StrategyAlert.symbol == symbol)
+    return db.scalar(q.order_by(StrategyAlert.bar_ts.desc()).limit(1))
+
+
+def _record(
+    db: Session, strategy: str, symbol: str, asset_class: AssetClass, daily: pd.DataFrame, action: str, guidance: str,
+    share: float | None = None,
+) -> None:
     db.add(
         StrategyAlert(
-            strategy=DEEP_FALL.id,
+            strategy=strategy,
             symbol=symbol,
             asset_class=asset_class,
             bar_ts=daily.index[-1].to_pydatetime(),
             action=action,
             price=float(daily["close"].iloc[-1]),
-            guidance=f"Test signal, not advice. 14-day RSI {st['rsi']:.0f}.",
+            share=share,
+            guidance=guidance,
         )
     )
     try:

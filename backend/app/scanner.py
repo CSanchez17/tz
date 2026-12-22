@@ -6,7 +6,7 @@ import threading
 from app import auth
 from app.config import settings
 from app.db.session import SessionLocal
-from app.pipeline import ACTIONABLE, alert_text, record_test_signal, scan_strategies, scan_symbol, update_outcomes
+from app.pipeline import ACTIONABLE, alert_text, record_combined, record_test_signal, scan_strategies, scan_symbol, update_outcomes
 from app.realtime import broadcaster
 from app.services import smart_alerts, telegram_notifier
 from app.services import watchlist as wl_service
@@ -50,10 +50,11 @@ def _scan(symbols: list[str] | None, respect_market_hours: bool) -> list[dict]:
                     telegram_notifier.send(f"{alert_text(alert)}\n\n{telegram_notifier.DISCLAIMER}")
             except Exception:
                 log.exception("strategy scan failed for %s", symbol)
-            try:
-                record_test_signal(db, symbol, asset_class)
-            except Exception:
-                log.exception("test signal failed for %s", symbol)
+            for record_trial in (record_test_signal, record_combined):
+                try:
+                    record_trial(db, symbol, asset_class)
+                except Exception:
+                    log.exception("%s failed for %s", record_trial.__name__, symbol)
             data = rec.to_dict()
             results.append(data)
             if created:

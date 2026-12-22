@@ -74,7 +74,7 @@ timeline
                : 1M, 1Y and All chart views, levels row
                : Spoken summary for day, week and month
                : Signal audit, sell only at STAY OUT
-               : Deep-fall signal on trial
+               : Deep-fall and combined signals on trial
 ```
 
 | Area | What it does | Docs |
@@ -87,11 +87,11 @@ timeline
 | Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened; optional week and month background | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Portfolio | Positions, profit/loss, keep/sell advice | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Alerts | Strategy, stop, target, verdict change, earnings, gap, market events; browser notifications | [ARCHITECTURE §3](ARCHITECTURE.md#daily-strategies-and-alerts) |
-| Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts, public track-record page, deep-fall signal on trial | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts, public track-record page, deep-fall and combined signals on trial | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (83), pytest (103) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (84), pytest (108) | [README](../README.md#tests) |
 
 ## In progress
 
@@ -100,6 +100,7 @@ timeline
 | Shadow mode run | 4+ weeks of scheduled scans on the PC without manual fixes | Counts from the last deploy that needed no fix |
 | Paper record | Collect ≥ 200 paper trades or 3+ months of live alerts | Started 2026-12-20; nothing to build, only time |
 | Deep-fall trial | Enough live trades to judge the signal before it can become part of the advice | Started 2026-12-22; one or two trades per stock and year, so a longer watchlist gives an answer sooner |
+| Combined-signal trial | See whether it also beats the verdict on broad index funds with new prices | Started 2026-12-22; it trades rarely, so expect years, not months, for a clear answer |
 
 ## Next
 
@@ -138,6 +139,9 @@ January 2000 to December 2026 for the 126 markets with prices for the whole time
 - Holding times need different rules: buying weakness for days, the trend for months. Nothing was reliable for weeks.
 - MACD, Supertrend, Ichimoku, golden cross, candle patterns, fundamentals and machine learning gave no reliable advantage.
 - The stock list holds only companies that still exist, so all stock results look better than they would have been.
+- Combining signals: 1,984 combinations were chosen on 2000-2012 and checked on 2013-2026. The best one earned 9.9% a year on
+  broad indices in the check years (verdict 8.5%, holding 11.8%). It is on trial for those only: on other funds it did
+  worse than the verdict, and on stocks its losses were larger. The lead is small enough that it could be luck.
 - All collected markets are used up as test data. Only new live trades can confirm a rule.
 
 ## Monetization path
