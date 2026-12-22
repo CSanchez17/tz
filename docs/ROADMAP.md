@@ -148,11 +148,11 @@ unblocks the next:
 | # | Step | What it takes | Status |
 | :--- | :--- | :--- | :--- |
 | 1 | Track record | Paper record of every live alert, ≥ 200 trades or 3+ months, losses included | Running since 2026-12-20 |
-| 2 | No personal advice in the sold edition | `PERSONAL_ADVICE=false` hides keep/sell advice, exit plans and position alerts | Done |
+| 2 | No personal advice in the sold edition | `PERSONAL_ADVICE=false` hides keep/sell advice, exit plans, rebalancing amounts and alerts about own holdings | Done |
 | 3 | News check without running costs | Rule-based headline check (warnings, good news, hype) instead of a paid AI call; AI audit stays optional | Done |
 | 4 | Public track-record page | `/track-record`: every alert and setup with the time it was given and its result, losses included, nothing personal. To make it public it needs hosting on the internet | Done (page); hosting open |
-| 5 | Legal check | Lawyer for banking and capital markets law; BaFin notification before publishing signals | Needs a lawyer |
-| 6 | Data licences | Quotes for commercial market data and news; yfinance is personal use only | Needs quotes |
+| 5 | Legal check | Research done 2026-12-22 ([MONETIZATION](MONETIZATION.md)). Open: lawyer's answers, BaFin notification, disclosures on every recommendation, legal pages | Needs a lawyer |
+| 6 | Data licences | Compared 2026-12-22: Twelve Data Venture, from $149/month. Open: written answer on add-ons and Xetra, then a provider in `market_provider.py` | Needs the provider's answer |
 | 7 | Accounts and payments | Sign-in, one watchlist per user, subscription billing (Free / Pro / Premium); plan in [USER_MANAGEMENT.md](USER_MANAGEMENT.md) | Accounts, per-user data, plans and limits (phases 1–3 of 6) done behind `AUTH_MODE=on`; next: Stripe in test mode. Live payments after 5 and 6 |
 | 8 | Closed beta, then launch | 20–50 free beta users, then Pro; Premium signal feed only if the track record holds | After 7 |
 

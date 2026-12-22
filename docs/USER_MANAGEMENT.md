@@ -68,8 +68,8 @@ flowchart LR
 | Lemon Squeezy | **Not usable:** Stripe shuts it down on 2027-03-31 and moves sellers to Managed Payments. |
 
 Stripe lists investment and brokerage services as *restricted* (needs approval); trading signals are not named.
-Describe Traderz to Stripe as **analysis software where the user sets the rules**, which is also the product the
-legal plan in MONETIZATION.md recommends, and ask for written confirmation before launch.
+Describe Traderz to Stripe as it is: **software that publishes the same rule-based buy and sell signals to every
+customer**, no brokerage and no personal advice, and ask for written confirmation before launch.
 
 ---
 
@@ -145,7 +145,7 @@ erDiagram
     consents {
         int id PK
         int user_id FK
-        string document "terms | privacy | withdrawal_waiver"
+        string document "terms | privacy | immediate_start"
         string version
         datetime accepted_at
     }
@@ -254,9 +254,10 @@ stateDiagram-v2
 - Webhook route reads the raw body and checks the signature with `STRIPE_WEBHOOK_SECRET`; no session cookie there.
 - Prices (EUR, monthly + yearly) are created in the Stripe dashboard; their ids go into settings, not code.
 - Products get a SaaS tax code (`txcd_10103000`, SaaS personal use) as Managed Payments requires.
-- German "Kündigungsbutton" (§ 312k BGB): a visible "Cancel subscription" button in the account page that opens the
-  portal's cancel flow. 14-day withdrawal right: Stripe applies cooling-off rules; the waiver text for immediate
-  access still needs the lawyer check.
+- German "Kündigungsbutton" (§ 312k BGB): must work **without signing in** and lead to our own confirmation page with
+  "jetzt kündigen" and an email receipt, so a link to the portal is not enough. Withdrawal button (§ 356a BGB, since
+  2026-06-19) the same way: "Vertrag widerrufen", confirm step, email receipt. The 14-day right does not end when access
+  starts (CJEU C-234/25), so there is no waiver to collect; ask for consent to an immediate start instead.
 - All of this runs first in Stripe test mode with the Stripe CLI forwarding webhooks.
 
 ---
@@ -338,7 +339,7 @@ flowchart LR
 | 2. Per-user data | Two users never see each other's watchlist, positions or drawings (e2e). **Done 2026-12-22** (`e2e/12-per-user-data.spec.ts`) |
 | 3. Plans and limits | Free user blocked at symbol 4 with an upgrade hint; admin user list. **Done 2026-12-22** (`e2e/13-plans.spec.ts`) |
 | 4. Stripe test mode | Test checkout upgrades the plan; cancel and failed payment downgrade it; replayed webhooks are ignored |
-| 5. GDPR and legal | Export and delete work end to end; privacy policy, Impressum, AGB, waiver text reviewed |
+| 5. GDPR and legal | Export and delete work end to end; privacy policy, Impressum, AGB, withdrawal and cancel buttons reviewed |
 | 6. Live payments | ROADMAP monetization steps 5 (legal check) and 6 (data licences) done |
 
 Phases 1–5 can be built now; only phase 6 waits on the legal and data-licence steps in [ROADMAP.md](ROADMAP.md#monetization-path).

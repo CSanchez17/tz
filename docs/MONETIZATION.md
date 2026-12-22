@@ -1,6 +1,6 @@
 # Traderz — Monetization Plan
 
-> Not legal advice. Regulatory notes are a research summary (checked 2026-12-17) to prepare a meeting with a
+> Not legal advice. Regulatory notes are a research summary (checked 2026-12-22) to prepare a meeting with a
 > lawyer specialised in banking and capital markets law (Fachanwalt für Bank- und Kapitalmarktrecht).
 > Get that check **before** taking the first paying customer.
 
@@ -20,15 +20,18 @@
 
 ## 1. Recommendation
 
-Sell **software**, not **recommendations**. Start as a self-directed analysis tool (screener + playbook engine +
-narrative audit) where the user chooses watchlist, rules and risk settings. Add a published signal feed only after
-a verified track record and a legal opinion. Never run copy trading or execute trades for customers.
+Sell the **same rule-based recommendations to every customer**, with the MAR disclosures and a BaFin notification
+(§ 86 WpHG) **before the first paying customer**. The app sets the rules and names a verdict per asset, so it is not a
+tool where the user sets the rules, and "not investment advice" does not change that. Nothing personal: no licence is
+expected as long as no output depends on the customer's situation. Never run copy trading or execute trades for
+customers. The lawyer has to confirm this reading.
 
-Order: build and use privately (3–6 months) → public track record → legal check → paid tool → optional signal feed.
+Order: build and use privately (3–6 months) → public track record → legal check and BaFin notification → licensed data →
+closed beta → paid product.
 
 ```mermaid
 flowchart LR
-    A["Private use<br/>3–6 months"] --> B["Public track record"] --> C["Legal check"] --> D["Paid tool"] --> E["Signal feed<br/>(optional)"]
+    A["Private use<br/>3–6 months"] --> B["Public track record"] --> C["Legal check<br/>BaFin notification"] --> D["Licensed data<br/>closed beta"] --> E["Paid product"]
 ```
 
 ---
@@ -37,7 +40,7 @@ flowchart LR
 
 | What you offer | Likely classification | Consequence |
 | :--- | :--- | :--- |
-| Tool where the user sets own rules and gets computed results | Software / information tool | Lowest risk. Still needs disclaimers, consumer-law basics, data licences. |
+| Tool where the user sets own rules and gets computed results | Software / information tool | Lowest risk, but **not what the app does today** (fixed rules). Still needs disclaimers, consumer-law basics, data licences. |
 | Same signals published to all subscribers (newsletter, Telegram channel, dashboard feed) naming specific stocks/ETFs | **Investment recommendation** under MAR Art. 20 | Disclosures per Delegated Reg. (EU) 2016/958 on every signal: who produced it, date/time, facts vs opinion, method, time horizon, risk warning, conflicts of interest (own positions). BaFin says signal providers must also **notify BaFin under § 86 WpHG**. |
 | Signal tailored to the user's situation or presented as suitable for them (e.g. "buy 37 shares" computed from their account and risk profile) | **Investment advice** (Anlageberatung) | Needs a BaFin licence (§ 32 KWG / WpIG). Unlicensed advice is a criminal offence (§ 54 KWG, § 82 WpIG). |
 | Auto-execution or copy trading on customer accounts | Portfolio management / investment brokerage | Licence required. BaFin attributes the signal provider's decisions to the platform. **Out of scope.** |
@@ -58,21 +61,27 @@ flowchart TD
 
 1. **No personalisation in the paid product** until licensed: same signal for everyone, no account-based share
    counts in signals. The position-size calculator stays a generic tool where the user enters their own numbers.
-   Set `PERSONAL_ADVICE=false` in such an edition: it hides keep/sell advice, exit plans and position alerts, and the
+   Set `PERSONAL_ADVICE=false` in such an edition: it hides keep/sell advice, exit plans, rebalancing amounts and
+   all alerts about the user's own holdings, and the
    spoken summary says "the rules say …" without the user's position. Ask the lawyer whether a spoken buy or sell on a
    named asset is an investment recommendation.
 2. **MAR disclosure block** auto-appended to every published signal (template in section 6).
-3. **Disclose own positions** in recommended symbols (conflict of interest).
+3. **Disclose own positions** in recommended symbols (conflict of interest). For crypto too: profiting from a published
+   opinion on a coin you hold without disclosing it is market manipulation (MiCA Art. 91(3)(c)).
 4. **No broker execution for users.** Alpaca paper trading stays a personal feature.
 5. **No performance promises.** Show the full, unedited track record including losses. BaFin actively warns about
    "AI trading" scams, so radical transparency is also the main sales argument.
 
 ### Other obligations
 
-- **Data licences:** Finnhub free tier is non-commercial. Exchange data shown to paying users usually needs a
-  redistribution/display licence from the vendor. Get written quotes from Alpaca, Massive, Finnhub before pricing.
-- **Consumer law (B2C, EU):** Impressum, AGB, 14-day withdrawal right for digital subscriptions (waiver flow at checkout),
-  "Kündigungsbutton" for online subscriptions in Germany.
+- **Data licences:** yfinance, Kraken, Alpaca and Finnhub's self-serve plans may not be shown to customers, beta testers
+  included. Best plan found (2026-12-22): **Twelve Data Venture, from $149/month**, external display with attribution, US
+  stocks, funds and crypto. Open: US equities display add-on ($2,400/year), approval for Xetra prices. Alternative:
+  Massive Stocks Business, $2,499/month, US only. Leave out Xetra funds, `^GSPC` (S&P licence) and headlines at first.
+- **Consumer law (B2C, EU):** Impressum, AGB, 14-day withdrawal right. A subscription is a digital service, so the right
+  does **not** end when access starts (CJEU C-234/25, 2026-07-09): no waiver, but a pro-rata charge if the customer asked
+  for an immediate start. Withdrawal button (§ 356a BGB, since 2026-06-19) and cancel button (§ 312k BGB), the latter
+  usable without signing in.
 - **GDPR:** privacy policy, DPA with hosting/payment/LLM providers; don't send user data to the cloud LLM (it only needs public filings and news).
 - **Tax:** business registration (Gewerbe), VAT; EU B2C digital services → VAT of the customer's country via OSS.
 - **Trademark:** check "Traderz" availability before branding spend.
@@ -83,10 +92,10 @@ flowchart TD
 
 | # | Stream | Model | Regulatory risk |
 | :--- | :--- | :--- | :--- |
-| 1 | **Traderz Tool (SaaS)** | Monthly subscription for screener, playbook engine, alerts, narrative audits on user's own watchlist | Low |
+| 1 | **Traderz Tool (SaaS)** | Monthly subscription for screener, playbook engine, alerts, narrative audits on user's own watchlist | Medium: its verdicts are recommendations (after legal check + BaFin notification) |
 | 2 | **Narrative-audit reports** | Per-report or credit packs: "10-K / earnings call forensic audit" for any ticker | Low–medium (analysis, not a buy/sell call) |
 | 3 | **Education** | Course/e-book on the playbook + backtest results | Low |
-| 4 | **Published signal feed** | Premium tier with MAR-compliant signals | Medium (after legal check + BaFin notification) |
+| 4 | **Published signal feed** | Premium tier with the same MAR disclosures | Medium (after legal check + BaFin notification) |
 | 5 | **Affiliate** | Broker / data-vendor referral links | Low (disclose as conflict of interest) |
 | — | Copy trading, managed accounts, personalised advice | — | Licence required → not offered |
 
@@ -118,7 +127,8 @@ Break-even example (assumption: €600/month fixed for data + hosting + tools): 
 
 1. **Private phase (now → +3–6 months):** run shadow mode + paper trading; publish weekly results publicly (X/Reddit/blog) as education, no paid offer.
 2. **Track record page:** every signal timestamped before the move, auto-graded by the outcome tracker. This is the moat.
-3. **Legal check** (budget assumption: €1.5–4k for an initial opinion) → then BaFin § 86 WpHG notification if publishing signals.
+3. **Legal check** (budget assumption: €1.5–4k for an initial opinion) → then the BaFin § 86 WpHG notification,
+   before the beta if the lawyer says a free beta counts.
 4. **Closed beta:** 20–50 users, free, collect feedback on pricing.
 5. **Launch Pro**, add Premium signal feed only if track record holds.
 6. **Channels:** content on the narrative-audit feature (unique angle: "what management said vs what the filing shows"), German-speaking trading communities, YouTube walkthroughs.
@@ -148,3 +158,10 @@ Update policy: <...>. Full methodology and track record: <URL>.
 - ESMA MiCA Q&A on crypto advice vs MiFID II: https://www.esma.europa.eu/node/217075
 - Germany MiCA transition end: https://cryptoticker.io/en/crypto-license-germany-mica-bafin/
 - Finnhub terms summary: https://apicostcalc.com/finnhub.html (third-party; confirm on finnhub.io/pricing)
+- § 86 WpHG notification: https://www.gesetze-im-internet.de/wphg/__86.html
+- Delegated Regulation (EU) 2016/958, disclosures: https://eur-lex.europa.eu/eli/reg_del/2016/958/oj/eng
+- MiCA Art. 91: https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mica/article-91-prohibition-market-manipulation
+- CJEU C-234/25, withdrawal from streaming subscriptions: https://itmr-legal.de/urteile/eugh-2026-07-09-c-234-25
+- Withdrawal button: https://www.ihk.de/osnabrueck/recht-und-fair-play/recht/internetrecht/widerrufsbutton-ab-juni-2026-6975440
+- Twelve Data business plans and usage rules: https://twelvedata.com/pricing-business, https://support.twelvedata.com/en/articles/18932660-how-you-can-use-the-data
+- Massive business plan: https://massive.com/business-stocks
