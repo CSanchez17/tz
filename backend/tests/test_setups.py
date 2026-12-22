@@ -95,6 +95,23 @@ def test_scan_records_trades_once_and_updates_them(sessions, monkeypatch):
             ("breakout", False, 1), ("breakout", True, 3), ("pivot", False, 1), ("pivot", True, 3)]
 
 
+def test_note_is_asked_again_when_the_news_source_did_not_answer(sessions, monkeypatch):
+    monkeypatch.setattr(settings, "data_mode", "demo")
+    monkeypatch.setattr(settings, "demo_now", datetime(2026, 12, 8, 15, tzinfo=timezone.utc))
+    monkeypatch.setattr(market_scan, "demo_market", lambda until, make=market_scan.demo_market: make(UNTIL))
+    monkeypatch.setattr(market_scan, "_why", lambda *a: None)
+    assert market_scan.run() is True  # GAPPER gapped on this day
+
+    def note():
+        with sessions() as db:
+            return db.scalar(select(Setup.note).where(Setup.symbol == "GAPPER"))
+
+    assert note() is None
+    monkeypatch.setattr(market_scan, "_why", lambda *a: "Wins a large order")
+    assert market_scan.run() is False
+    assert note() == "Wins a large order"
+
+
 def test_delisted_stock_ends_at_its_last_known_result(sessions, monkeypatch):
     panel, names = market_scan.demo_market(UNTIL)
     with sessions() as db:

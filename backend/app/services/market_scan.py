@@ -118,6 +118,7 @@ def run() -> bool:
             done = db.scalar(select(func.max(MarketScan.day)))
             still_open = set(db.scalars(select(Setup.symbol).where(Setup.kind != "base", Setup.closed.is_(False))))
         if done and done >= until:
+            _retry_notes(done)
             return False
         t = time.monotonic()
         if demo:
@@ -173,8 +174,17 @@ def _light(index_close: pd.Series) -> dict[date, bool]:
     return {d.date(): bool(x) for d, x in setups.light(index_close).items()}
 
 
+def _retry_notes(last: date) -> None:
+    """Ask again about the gaps of the last scan for which the news source did not answer."""
+    with SessionLocal() as db:
+        q = select(Setup).where(Setup.kind == setups.PIVOT, Setup.control.is_(False), Setup.day == last, Setup.note.is_(None))
+        for s in db.scalars(q):
+            s.note = _why(s.symbol, s.day, get_bars(s.symbol, "STOCK", "1d", 30))
+        db.commit()
+
+
 def _why(symbol: str, day: date, bars: pd.DataFrame) -> str | None:
-    """What was known on the day of the gap: company results, and the latest headline."""
+    """What was known on the day of the gap: company results, and the latest headline. None: no answer, ask again later."""
     parts = []
     try:
         if any(bars.index[i].date() == day for i in background.reaction_bars(background.results_times(symbol), bars.index)):
@@ -187,7 +197,8 @@ def _why(symbol: str, day: date, bars: pd.DataFrame) -> str | None:
         parts += near[:1]
     except Exception as e:
         log.warning("news failed for %s: %s", symbol, e)
-    return " ".join(parts)[:300] or None
+        return None
+    return " ".join(parts)[:300]
 
 
 # --- what the tab shows -----------------------------------------------------------------------------------------------
