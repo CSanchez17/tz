@@ -24,7 +24,8 @@ from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
 from app.db.models import Drawing, Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
 from app.db.session import get_db, init_db
-from app.auth import current_user_id
+from app import admin, plans
+from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
 from app.services import analysis, regime, broker, events, fx, news_provider, positions, source
@@ -51,6 +52,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Traderz", lifespan=lifespan)
 app.include_router(auth.router)
+app.include_router(admin.router)
 
 
 @app.exception_handler(source.SourceDown)
@@ -74,7 +76,7 @@ async def require_sign_in(request, call_next):
             user = await run_in_threadpool(auth.user_for_token, request.cookies.get(auth.COOKIE))
             if user is None:
                 return JSONResponse({"detail": "Sign in to continue"}, status_code=401)
-            request.state.user_id = user.id
+            request.state.user = user
     return await call_next(request)
 
 
@@ -105,6 +107,7 @@ class TradingViewAlert(BaseModel):
 
 
 UserId = Depends(current_user_id)
+Plan = Depends(current_plan)
 
 
 def _known(symbol: str, uid: int) -> str:
@@ -135,10 +138,11 @@ def public_config(uid: int = UserId) -> dict:
 
 
 @app.get("/api/watchlist")
-def watchlist(db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
+def watchlist(db: Session = Depends(get_db), uid: int = UserId, plan: str | None = Plan) -> list[dict]:
     out = []
     wl = wl_service.current(uid)
     names = wl_service.names(uid)
+    active = plans.active(wl, plan) if plan else set(wl)
     prices = quotes(wl)
     for symbol, asset_class in wl.items():
         last = db.scalar(select(SignalRecord).where(SignalRecord.symbol == symbol).order_by(desc(SignalRecord.bar_ts)).limit(1))
@@ -152,6 +156,7 @@ def watchlist(db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
                 "currency": info["currency"],
                 "quote": prices[symbol],
                 "last": last.to_dict() if last else None,
+                "paused": symbol not in active,  # over the plan's limit: kept, not scanned
             }
         )
     return out
@@ -182,9 +187,9 @@ class WatchlistAdd(BaseModel):
 
 
 @app.post("/api/watchlist", status_code=201)
-def watchlist_add(req: WatchlistAdd, uid: int = UserId) -> dict:
+def watchlist_add(req: WatchlistAdd, uid: int = UserId, plan: str | None = Plan) -> dict:
     try:
-        item = wl_service.add(uid, req.symbol, req.asset_class, req.name)
+        item = wl_service.add(uid, req.symbol, req.asset_class, req.name, plan)
     except wl_service.WatchlistError as e:
         raise HTTPException(e.status, str(e)) from e
     broadcaster.publish({"type": "watchlist"}, user_id=uid)

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db.models import OWNER_EMAIL, AuthSession, Consent, EmailToken, User
+from app import plans
 from app.db.session import SessionLocal, get_db
 from app.services import mailer
 
@@ -100,8 +101,24 @@ def owner_id() -> int:
 
 def current_user_id(request: Request) -> int:
     """FastAPI dependency: the signed-in user (set by the sign-in middleware), or the owner when AUTH_MODE=off."""
-    uid = getattr(request.state, "user_id", None)
-    return uid if uid is not None else owner_id()
+    user = getattr(request.state, "user", None)
+    return user.id if user is not None else owner_id()
+
+
+def current_plan(request: Request) -> str | None:
+    """FastAPI dependency: the signed-in user's plan, or None (no limits) when AUTH_MODE=off."""
+    user = getattr(request.state, "user", None)
+    return user.plan if user is not None else None
+
+
+def require_admin(request: Request) -> User:
+    """FastAPI dependency for /api/admin: a signed-in admin. The single-user install has no admin pages."""
+    user = getattr(request.state, "user", None)
+    if settings.auth_mode == "off":
+        raise HTTPException(404, "Not available without sign-in (AUTH_MODE=off)")
+    if user is None or user.role != "admin":
+        raise HTTPException(403, "Admins only")
+    return user
 
 
 # --- sessions ------------------------------------------------------------------------------------------------
@@ -210,7 +227,8 @@ def me(request: Request) -> dict:
     user = user_for_token(request.cookies.get(COOKIE))
     if user is None:
         raise HTTPException(401, "Sign in to continue")
-    return {"auth_mode": "on", "email": user.email, "role": user.role, "plan": user.plan}
+    return {"auth_mode": "on", "email": user.email, "role": user.role, "plan": user.plan,
+            "limits": plans.as_dict(user.plan)}
 
 
 @router.post("/register", status_code=202)
@@ -261,6 +279,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
         _send_link(db, user, "verify")
         raise HTTPException(403, "Confirm your email first. We sent you a new link.")
     user.last_login_at = _now()
+    user.role = "admin" if email in {e.strip().lower() for e in settings.admin_emails} else "user"
     _start_session(db, user, response)
     db.commit()
 

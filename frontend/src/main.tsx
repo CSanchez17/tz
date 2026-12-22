@@ -12,7 +12,15 @@ createRoot(document.getElementById("root")!).render(
       <TrackRecord />
     ) : (
       <AuthGate>
-        {(account, signOut) => <App account={account.email ? { email: account.email, onSignOut: signOut } : undefined} />}
+        {(account, signOut) => (
+          <App
+            account={
+              account.email
+                ? { email: account.email, role: account.role, limits: account.limits, onSignOut: signOut }
+                : undefined
+            }
+          />
+        )}
       </AuthGate>
     )}
   </StrictMode>,

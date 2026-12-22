@@ -121,7 +121,7 @@ unblocks the next:
 | 4 | Public track-record page | `/track-record`: every alert and setup with the time it was given and its result, losses included, nothing personal. To make it public it needs hosting on the internet | Done (page); hosting open |
 | 5 | Legal check | Lawyer for banking and capital markets law; BaFin notification before publishing signals | Needs a lawyer |
 | 6 | Data licences | Quotes for commercial market data and news; yfinance is personal use only | Needs quotes |
-| 7 | Accounts and payments | Sign-in, one watchlist per user, subscription billing (Free / Pro / Premium); plan in [USER_MANAGEMENT.md](USER_MANAGEMENT.md) | Accounts and per-user data (phases 1–2 of 6) done behind `AUTH_MODE=on`; next: plans and limits. Live payments after 5 and 6 |
+| 7 | Accounts and payments | Sign-in, one watchlist per user, subscription billing (Free / Pro / Premium); plan in [USER_MANAGEMENT.md](USER_MANAGEMENT.md) | Accounts, per-user data, plans and limits (phases 1–3 of 6) done behind `AUTH_MODE=on`; next: Stripe in test mode. Live payments after 5 and 6 |
 | 8 | Closed beta, then launch | 20–50 free beta users, then Pro; Premium signal feed only if the track record holds | After 7 |
 
 ## Later

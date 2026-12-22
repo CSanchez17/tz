@@ -12,8 +12,9 @@ from dataclasses import dataclass
 
 from sqlalchemy import func, select
 
+from app import plans
 from app.config import SYMBOL_NAMES, AssetClass, settings
-from app.db.models import WatchlistItem
+from app.db.models import User, WatchlistItem
 from app.db.session import SessionLocal
 from app.services.market_provider import get_bars
 from app.services.source import SourceDown
@@ -64,7 +65,11 @@ def _load(user_id: int) -> list[Entry]:
             with SessionLocal() as db:
                 mine = select(WatchlistItem).where(WatchlistItem.user_id == user_id)
                 if not db.scalar(select(func.count()).select_from(mine.subquery())):
-                    for pos, (symbol, asset_class) in enumerate(settings.watchlist().items()):
+                    defaults = settings.watchlist()
+                    if settings.auth_mode == "on":  # a new account gets the defaults its plan covers
+                        plan = db.scalar(select(User.plan).where(User.id == user_id)) or "free"
+                        defaults = {s: ac for s, ac in defaults.items() if s in plans.active(defaults, plan)}
+                    for pos, (symbol, asset_class) in enumerate(defaults.items()):
                         db.add(WatchlistItem(user_id=user_id, symbol=symbol, asset_class=asset_class,
                                              name=SYMBOL_NAMES.get(symbol, symbol), position=pos))
                     db.commit()
@@ -89,16 +94,26 @@ def names(user_id: int) -> dict[str, str]:
 
 
 def all_symbols() -> dict[str, AssetClass]:
-    """Every symbol on any user's list: what the scanner and the warm-up fetch."""
+    """Every symbol on any user's list that their plan covers: what the scanner and the warm-up fetch."""
     global _all
     with _lock:
         if _all is None:
             with SessionLocal() as db:
-                rows = db.execute(select(WatchlistItem.symbol, WatchlistItem.asset_class)
+                rows = db.execute(select(WatchlistItem.user_id, WatchlistItem.symbol, WatchlistItem.asset_class, User.plan)
+                                  .join(User, User.id == WatchlistItem.user_id)
+                                  .where(User.disabled.is_(False))
                                   .order_by(WatchlistItem.position, WatchlistItem.added_at))
+                lists: dict[int, dict[str, AssetClass]] = {}
+                plan_of: dict[int, str] = {}
+                for user_id, symbol, asset_class, plan in rows:
+                    lists.setdefault(user_id, {})[symbol] = asset_class
+                    plan_of[user_id] = plan
                 _all = {}
-                for symbol, asset_class in rows:
-                    _all.setdefault(symbol, asset_class)
+                for user_id, wl in lists.items():
+                    covered = plans.active(wl, plan_of[user_id]) if settings.auth_mode == "on" else set(wl)
+                    for symbol, asset_class in wl.items():
+                        if symbol in covered:
+                            _all.setdefault(symbol, asset_class)
         return dict(_all)
 
 
@@ -121,7 +136,9 @@ def infer_asset_class(symbol: str) -> AssetClass | None:
     return None
 
 
-def add(user_id: int, symbol: str, asset_class: str | None = None, name: str | None = None) -> Entry:
+def add(user_id: int, symbol: str, asset_class: str | None = None, name: str | None = None,
+        plan: str | None = None) -> Entry:
+    """Add a symbol to one user's list. `plan` set (AUTH_MODE=on): refused with 403 beyond the plan's limits."""
     symbol = symbol.strip().upper()
     if not SYMBOL_RE.match(symbol):
         raise WatchlistError(400, f"'{symbol}' is not a valid ticker (examples: AAPL, EUNL.DE, ^GSPC, BTC/USD)")
@@ -134,6 +151,8 @@ def add(user_id: int, symbol: str, asset_class: str | None = None, name: str | N
         raise WatchlistError(400, "choose STOCK or ETF for this symbol")
     if symbol in current(user_id):
         raise WatchlistError(409, f"{symbol} is already on the watchlist")
+    if plan and (why := plans.check_add(current(user_id), asset_class, plan)):
+        raise WatchlistError(403, why)
     try:  # outside the lock: a download can take seconds
         daily = get_bars(symbol, asset_class, "1d", 30)  # type: ignore[arg-type]
     except SourceDown as e:

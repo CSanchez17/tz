@@ -61,6 +61,7 @@ export default defineConfig({
       DATABASE_URL: `sqlite:///${dbFile("e2e-auth")}`,
       AUTH_MODE: "on",
       PUBLIC_URL: `http://127.0.0.1:${AUTH_PORT}`,
+      ADMIN_EMAILS: '["admin@example.com"]',
     }),
   ],
 });

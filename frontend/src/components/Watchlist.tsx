@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { api, type WatchlistItem } from "../api";
+import { api, type PlanLimits, type WatchlistItem } from "../api";
 import { price } from "../format";
 import StatusBadge from "./StatusBadge";
 
@@ -8,6 +8,7 @@ interface Props {
   selected: string | null;
   onSelect: (symbol: string) => void;
   onChanged: () => void;
+  limits?: PlanLimits; // with sign-in: the plan's symbol limit
 }
 
 function subline(w: WatchlistItem): string {
@@ -78,7 +79,7 @@ function AddSymbol({ onAdded }: { onAdded: (symbol: string) => void }) {
   );
 }
 
-export default function Watchlist({ items, selected, onSelect, onChanged }: Props) {
+export default function Watchlist({ items, selected, onSelect, onChanged, limits }: Props) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,7 +98,9 @@ export default function Watchlist({ items, selected, onSelect, onChanged }: Prop
       <div className="card-title">
         <h2>Watchlist</h2>
         <span className="title-actions">
-          <span className="chip">{items.length}</span>
+          <span className="chip" title={limits ? `${limits.label} plan: up to ${limits.symbols} symbols` : undefined}>
+            {limits ? `${items.length} / ${limits.symbols}` : items.length}
+          </span>
           <button
             className="link"
             onClick={() => {
@@ -111,6 +114,12 @@ export default function Watchlist({ items, selected, onSelect, onChanged }: Prop
           </button>
         </span>
       </div>
+      {editing && limits && (
+        <p className="muted small" data-testid="plan-hint">
+          {limits.label} plan: up to {limits.symbols} symbols{limits.crypto ? ", crypto included" : ", no crypto"}.
+          {items.length >= limits.symbols && " The list is full: remove one or upgrade."}
+        </p>
+      )}
       {editing ? (
         <AddSymbol
           onAdded={(s) => {
@@ -138,7 +147,13 @@ export default function Watchlist({ items, selected, onSelect, onChanged }: Prop
                 <span className="symbol">{w.symbol}</span> <span className="chip">{w.asset_class}</span>
                 {w.exchange !== "US" && w.exchange !== "Crypto" && <span className="chip">{w.exchange}</span>}
               </span>
-              <StatusBadge status={w.last?.status ?? null} />
+              {w.paused ? (
+                <span className="badge paused" title="Over your plan's limit: kept on the list but not scanned">
+                  paused
+                </span>
+              ) : (
+                <StatusBadge status={w.last?.status ?? null} />
+              )}
               {w.quote && (
                 <span className="quote num" data-testid={`quote-${w.symbol}`}>
                   {price(w.quote.last)} {w.currency !== "USD" && <small className="muted">{w.currency} </small>}

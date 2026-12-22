@@ -75,6 +75,7 @@ export interface WatchlistItem {
   currency: string;
   quote: Quote | null;
   last: SignalRecord | null;
+  paused?: boolean; // over the plan's limit: kept on the list, not scanned
 }
 
 export type Timeframe = "1h" | "1d" | "1w";
@@ -550,11 +551,31 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
+export interface PlanLimits {
+  plan: string;
+  label: string;
+  symbols: number;
+  crypto: boolean;
+}
+
 export interface Account {
   auth_mode: "off" | "on";
   email?: string;
   role?: string;
   plan?: string;
+  limits?: PlanLimits;
+}
+
+export interface AdminUser {
+  id: number;
+  email: string;
+  role: string;
+  plan: string;
+  disabled: boolean;
+  verified: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  symbols: number;
 }
 
 async function send(path: string, body?: unknown): Promise<string> {
@@ -586,6 +607,12 @@ export const auth = {
   logout: () => send("/api/auth/logout"),
   resetRequest: (email: string) => send("/api/auth/reset-request", { email }),
   reset: (token: string, password: string) => send("/api/auth/reset", { token, password }),
+};
+
+export const admin = {
+  users: () => request<AdminUser[]>("/api/admin/users"),
+  update: (id: number, change: { plan?: string; disabled?: boolean }) =>
+    request<AdminUser>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(change) }),
 };
 
 export const api = {

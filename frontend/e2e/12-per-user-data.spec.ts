@@ -1,33 +1,18 @@
-import { expect, test, type APIRequestContext, type Browser } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { account, adminAccount, AUTH_BASE, AUTH_STORAGE, setPlan, symbols } from "./accounts";
 
 // AUTH_MODE=on server: every account has its own watchlist, positions, targets and drawings.
-const BASE = "http://127.0.0.1:8504";
-test.use({ baseURL: BASE, storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [{ name: "traderz.tourDone", value: "1" }] }] } });
-
-const PASSWORD = "correct horse battery";
-
-/** A confirmed, signed-in account in its own browser context. */
-async function account(browser: Browser, name: string) {
-  const context = await browser.newContext({ baseURL: BASE });
-  const api: APIRequestContext = context.request;
-  const email = `${name}-${Date.now()}@example.com`;
-  expect((await api.post("/api/auth/register", { data: { email, password: PASSWORD, accept_terms: true } })).status()).toBe(202);
-  const mails: { to: string; body: string }[] = await (await api.get("/api/auth/dev-outbox")).json();
-  const token = mails.filter((m) => m.to === email).at(-1)!.body.match(/verify=(\S+)/)![1];
-  expect((await api.post("/api/auth/verify", { data: { token } })).ok()).toBeTruthy();
-  expect((await api.post("/api/auth/login", { data: { email, password: PASSWORD } })).status()).toBe(204);
-  return { context, api, email };
-}
-
-const symbols = async (api: APIRequestContext) =>
-  ((await (await api.get("/api/watchlist")).json()) as { symbol: string }[]).map((w) => w.symbol);
+test.use({ baseURL: AUTH_BASE, storageState: AUTH_STORAGE });
 
 test("two accounts never see each other's watchlist, holdings or drawings", async ({ browser }) => {
   const a = await account(browser, "ana");
   const b = await account(browser, "ben");
-  const defaults = ["DEMO", "CHOP", "BREAKOUT", "DEMOCOIN/USD"];
+  const defaults = ["DEMO", "CHOP", "BREAKOUT"]; // the defaults a Free plan covers (no crypto)
   expect(await symbols(a.api)).toEqual(defaults); // a new account starts with the default list
   expect(await symbols(b.api)).toEqual(defaults);
+  const boss = await adminAccount(browser);
+  await setPlan(boss.api, a.email, "pro"); // room for a fourth symbol
+  await boss.context.close();
 
   // Ana: own symbol, position, target and drawing.
   expect((await a.api.post("/api/watchlist", { data: { symbol: "ANACO", asset_class: "ETF" } })).status()).toBe(201);
@@ -64,7 +49,7 @@ test("two accounts never see each other's watchlist, holdings or drawings", asyn
   await expect(page.getByLabel("Watchlist", { exact: true }).getByText("ANACO", { exact: true })).toBeVisible();
   const pageB = await b.context.newPage();
   await pageB.goto("/");
-  await expect(pageB.getByLabel("Watchlist", { exact: true }).getByRole("listitem")).toHaveCount(3);
+  await expect(pageB.getByLabel("Watchlist", { exact: true }).getByRole("listitem")).toHaveCount(2);
   await expect(pageB.getByLabel("Watchlist", { exact: true }).getByText("ANACO", { exact: true })).toHaveCount(0);
 
   await a.context.close();

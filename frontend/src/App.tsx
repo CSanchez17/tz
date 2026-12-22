@@ -6,6 +6,7 @@ import {
   type SmartAlert,
   type PositionRow,
   type DataStatus,
+  type PlanLimits,
   type PublicConfig,
   type SignalRecord,
   type WatchlistItem,
@@ -26,6 +27,7 @@ import BuyPlan from "./components/BuyPlan";
 import ChartReading from "./components/ChartReading";
 import Tour, { TOUR_DONE_KEY } from "./components/Tour";
 import Watchlist from "./components/Watchlist";
+import AdminUsers from "./components/AdminUsers";
 import { notifyAlert, notifySmartAlert, notifyState, toggleNotify, type NotifyState } from "./notify";
 
 const NOTIFY_LABEL: Record<NotifyState, string> = {
@@ -44,7 +46,7 @@ const NOTIFY_TITLE: Record<NotifyState, string> = {
 const STATUS_POLL_MS = 30_000;
 const SOURCE_NAME: Record<string, string> = { stock: "Stocks and funds", crypto: "Crypto" };
 
-type Tab = "dashboard" | "analysis" | "portfolio" | "performance" | "guide";
+type Tab = "dashboard" | "analysis" | "portfolio" | "performance" | "guide" | "users";
 
 const TABS: [Tab, string][] = [
   ["dashboard", "Dashboard"],
@@ -56,6 +58,8 @@ const TABS: [Tab, string][] = [
 
 export interface AppAccount {
   email: string;
+  role?: string;
+  limits?: PlanLimits;
   onSignOut: () => void;
 }
 
@@ -173,7 +177,7 @@ export default function App({ account }: { account?: AppAccount }) {
           Trader<span>z</span>
         </div>
         <nav className="tabs" data-tour="tabs">
-          {TABS.map(([id, label]) => (
+          {[...TABS, ...(account?.role === "admin" ? ([["users", "Users"]] as [Tab, string][]) : [])].map(([id, label]) => (
             <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -206,6 +210,7 @@ export default function App({ account }: { account?: AppAccount }) {
             <span className="muted" title="Signed in">
               {account.email}
             </span>
+            {account.limits && <span className="badge plan">{account.limits.label}</span>}
             <button onClick={account.onSignOut}>Sign out</button>
           </div>
         )}
@@ -227,7 +232,13 @@ export default function App({ account }: { account?: AppAccount }) {
       {tab === "dashboard" ? (
         <main className="grid">
           <aside className="col left">
-            <Watchlist items={watchlist} selected={selected} onSelect={setSelected} onChanged={refresh} />
+            <Watchlist
+              items={watchlist}
+              selected={selected}
+              onSelect={setSelected}
+              onChanged={refresh}
+              limits={account?.limits}
+            />
             <AlertFeed alerts={alerts} smart={smart} onSelect={setSelected} />
             <SignalFeed signals={signals} onSelect={setSelected} />
           </aside>
@@ -274,6 +285,8 @@ export default function App({ account }: { account?: AppAccount }) {
         />
       ) : tab === "performance" ? (
         <Performance symbols={watchlist.map((w) => w.symbol)} />
+      ) : tab === "users" ? (
+        <AdminUsers me={account?.email ?? ""} />
       ) : (
         <Guide onStartTour={startTour} />
       )}

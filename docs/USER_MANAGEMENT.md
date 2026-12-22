@@ -1,6 +1,6 @@
 # Traderz — User Management Plan
 
-> Status: **phases 1 (accounts) and 2 (per-user data) done**, phases 3–6 planned. Research checked 2026-12-21. Payments and legal points are prepared for the
+> Status: **phases 1–3 done** (accounts, per-user data, plans and limits), phases 4–6 planned. Research checked 2026-12-21. Payments and legal points are prepared for the
 > lawyer and tax-advisor check in [MONETIZATION.md](MONETIZATION.md); they are not legal advice.
 
 ---
@@ -201,6 +201,17 @@ readable by JavaScript. The websocket (`/api/ws`) reads the same cookie at the h
 
 - **Downgrade:** symbols above the new limit stay visible but stop being scanned until the user removes some.
 
+Done in phase 3 (`app/plans.py`, `app/admin.py`):
+
+- Enforced now: watchlist size and crypto (403 with the reason and the upgrade path). A new account gets the
+  default symbols its plan covers. Over-limit symbols show "paused" and the scanner skips them.
+- Not enforced yet: scan frequency, Telegram and AI audits. Market data is shared and Telegram is still the
+  owner's chat, so these limits come with per-user alerts and payments.
+- Admins are the emails in `ADMIN_EMAILS` (role set at each sign-in). The Users tab lists every account (email,
+  plan, symbol count, confirmed, joined, last sign-in), changes a plan by hand (beta users) and disables or
+  enables an account; disabling signs it out at once. Admins cannot disable themselves. Limits apply only with
+  `AUTH_MODE=on`.
+
 ---
 
 ## 6. Payments hook
@@ -325,7 +336,7 @@ flowchart LR
 | :--- | :--- |
 | 1. Accounts | e2e: register, verify, login, logout, reset; `AUTH_MODE=off` suite unchanged and green. **Done 2026-12-21** (`e2e/11-auth.spec.ts` on a second test server with `AUTH_MODE=on`) |
 | 2. Per-user data | Two users never see each other's watchlist, positions or drawings (e2e). **Done 2026-12-22** (`e2e/12-per-user-data.spec.ts`) |
-| 3. Plans and limits | Free user blocked at symbol 4 with an upgrade hint; admin user list |
+| 3. Plans and limits | Free user blocked at symbol 4 with an upgrade hint; admin user list. **Done 2026-12-22** (`e2e/13-plans.spec.ts`) |
 | 4. Stripe test mode | Test checkout upgrades the plan; cancel and failed payment downgrade it; replayed webhooks are ignored |
 | 5. GDPR and legal | Export and delete work end to end; privacy policy, Impressum, AGB, waiver text reviewed |
 | 6. Live payments | ROADMAP monetization steps 5 (legal check) and 6 (data licences) done |
