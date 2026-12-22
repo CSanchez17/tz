@@ -3,7 +3,7 @@ services:
     image: postgres:17
     environment:
       POSTGRES_USER: traderz
-      POSTGRES_PASSWORD: traderz
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-traderz}   # set in .env next to this file
       POSTGRES_DB: traderz
     ports:
       - "127.0.0.1:${DB_PORT:-8502}:5432"   # local access only (psql, running the backend outside Docker)
@@ -23,7 +23,7 @@ services:
       - path: backend/.env
         required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://traderz:traderz@db:5432/traderz
+      DATABASE_URL: postgresql+psycopg://traderz:${DB_PASSWORD:-traderz}@db:5432/traderz
       SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
     ports:
       - "${APP_PORT:-8500}:8000"

@@ -76,9 +76,12 @@ flowchart LR
 ```
 
 - One image: the dashboard is built in a Node stage and served by FastAPI; the app runs as a non-root user with a health check.
-- `DATABASE_URL` is set by compose to the `db` service; everything else comes from `backend/.env`.
+- `DATABASE_URL` is set by compose to the `db` service; app settings come from `backend/.env`.
 - Ports (range 8500-8599 reserved for this stack): app 8500, PostgreSQL 8502 (localhost only), Vite dev server 8501,
   Playwright test server 8503. Override with `APP_PORT` / `DB_PORT`.
+- Database password: `powershell -ExecutionPolicy Bypass -File set-db-password.ps1` sets a new random one, saves it as
+  `DB_PASSWORD` in `.env` next to `docker-compose.yml` and in `credentials.txt` (both ignored by git), and redeploys.
+  Without it the password is `traderz`.
 - `redeploy.bat` rebuilds the image, recreates changed containers, waits until they are healthy and prunes old images.
   Data in the `pgdata` volume is kept.
 - Docker runs as Docker Engine inside WSL (Ubuntu), no Docker Desktop. `redeploy.bat` uses `docker.exe` if it is on
