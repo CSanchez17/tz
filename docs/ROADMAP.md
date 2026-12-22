@@ -1,6 +1,6 @@
 # Roadmap
 
-Status of Traderz as of 2026-12-20. Architecture details are in [ARCHITECTURE.md](ARCHITECTURE.md), the business
+Status of Traderz as of 2026-12-22. Architecture details are in [ARCHITECTURE.md](ARCHITECTURE.md), the business
 side in [MONETIZATION.md](MONETIZATION.md).
 
 ## Contents
@@ -10,6 +10,7 @@ side in [MONETIZATION.md](MONETIZATION.md).
 - [Done](#done)
 - [In progress](#in-progress)
 - [Next](#next)
+- [Signal findings](#signal-findings)
 - [Monetization path](#monetization-path)
 - [Later](#later)
 - [Known limits](#known-limits)
@@ -37,7 +38,7 @@ Green = done, yellow = in progress, red = waiting on an external step, grey = no
 | Phase | Scope | Exit criterion | Status |
 | :--- | :--- | :--- | :--- |
 | 1. Data and math | Providers, indicators, playbook, risk engine, tests | Indicators match a reference (e.g. TradingView) on 3 symbols; tests green | Done |
-| 2. Backtest | Playbook and daily strategies over years of history, walk-forward, fees and slippage | Positive expectancy out of sample vs buy-and-hold. If not, fix rules before adding any LLM | Tools done. Criterion **not met** yet: on SPY no daily rule beats buy-and-hold on Sharpe out of sample except RSI(2), with too few trades to trust |
+| 2. Backtest | Playbook and daily strategies over years of history, walk-forward, fees and slippage | Positive expectancy out of sample vs buy-and-hold. If not, fix rules before adding any LLM | Tools done. Audit over 204 markets done 2026-12-22. Criterion **not met**: since 2000 the verdict earned less than holding, with smaller worst losses ([findings](#signal-findings)) |
 | 3. Shadow mode | Live scheduler, Postgres logging, local triage model, Telegram alerts | 4+ weeks running without manual fixes | In progress: scheduler and Postgres run on the PC; local model off (GPUs busy); Telegram not configured |
 | 4. Narrative audit | Cloud audit behind triggers and a monthly budget | Vetoed trades perform worse than non-vetoed ones, otherwise drop the veto | Rule-based news check live (`AUDIT_PROVIDER=simulated`, no cost); AI audit optional with a key |
 | 5. Dashboard and paper trading | React UI, paper record, Alpaca paper orders | **≥ 200 paper trades** or 3+ months before any live money | Dashboard done; paper record started 2026-12-20 |
@@ -64,6 +65,16 @@ timeline
                : Paper record of live alerts
                : Price-bar cache in the database
                : WSL deploy scripts
+    2026-12-21 : Rule-based news check
+               : Public track-record page
+               : Sign-in for the multi-user edition
+               : CPI, jobs and Fed dates
+    2026-12-22 : Per-account data, plan limits, admin Users tab
+               : Saved prices without internet
+               : 1M, 1Y and All chart views, levels row
+               : Spoken summary for day, week and month
+               : Signal audit, sell only at STAY OUT
+               : Deep-fall signal on trial
 ```
 
 | Area | What it does | Docs |
@@ -72,14 +83,15 @@ timeline
 | Signals | Deterministic hourly playbook + four daily strategies with alerts | [PLAYBOOK.md](PLAYBOOK.md), [ARCHITECTURE §5](ARCHITECTURE.md#5-playbook-implemented-in-coreplaybookpy) |
 | "What to do" | Verdict per symbol, next buy/sell close, what the next close can change | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Planning | Market regime, staged buy plan, exit plan, target weights and rebalance alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
-| Chart | Levels, rule arrows, indicators, measure tool, USD/EUR, full-size view, drawings saved per symbol | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
+| Chart | Levels, rule arrows, indicators, measure tool, USD/EUR, 1M/1Y/All views, full-size view, drawings saved per symbol | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened; optional week and month background | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Portfolio | Positions, profit/loss, keep/sell advice | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Alerts | Strategy, stop, target, verdict change, earnings, gap, market events; browser notifications | [ARCHITECTURE §3](ARCHITECTURE.md#daily-strategies-and-alerts) |
-| Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts, public track-record page, deep-fall signal on trial | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
+| Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (63), pytest (61) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (82), pytest (100) | [README](../README.md#tests) |
 
 ## In progress
 
@@ -87,6 +99,7 @@ timeline
 | :--- | :--- | :--- |
 | Shadow mode run | 4+ weeks of scheduled scans on the PC without manual fixes | Counts from the last deploy that needed no fix |
 | Paper record | Collect ≥ 200 paper trades or 3+ months of live alerts | Started 2026-12-20; nothing to build, only time |
+| Deep-fall trial | Enough live trades to judge the signal before it can become part of the advice | Started 2026-12-22; one or two trades per stock and year, so a longer watchlist gives an answer sooner |
 
 ## Next
 
@@ -94,19 +107,39 @@ Ordered by what unblocks the most.
 
 ```mermaid
 flowchart TD
-    B["Docker on the second PC"]
+    A["Decisions: momentum alert,<br/>advice per holding time"] --> R["Better live record"]
     C["Telegram bot token + chat id"] --> D["Shadow mode with alerts on the phone"]
-    E["Audit API key"] --> F["Real narrative audit"]
-    F --> G["Measure the veto (phase 4 criterion)"]
+    S["Stripe account"] --> P["Payments in test mode"]
+    H["Hosting"] --> T["Track-record page public"]
 ```
 
 | # | Item | What is needed | Owner |
 | :--- | :--- | :--- | :--- |
-| 1 | Docker on the second PC | Install Docker Engine in WSL there, clone the repo, run the redeploy script | Needs the PC |
-| 2 | Telegram alerts | Create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`, redeploy. The sender already exists | Needs the token |
-| 3 | Real narrative audit (optional) | Default is now the free rule-based news check. For an AI audit: `AUDIT_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (or `openai` + `OPENAI_API_KEY`), keep `MONTHLY_CLOUD_BUDGET_USD` low | Optional, needs a key |
-| 4 | Local tests on the PC | Done: `test.bat` / `./test.sh` run pytest + Playwright in a container (`tests.Dockerfile`), so the PC needs only Docker | Done |
-| 5 | Keep/sell advice in a sold edition | Done: `PERSONAL_ADVICE=false` hides keep/sell advice, exit plans and stop/target alerts per position ([MONETIZATION §2](MONETIZATION.md#2-regulatory-map-eu--germany)). Default `true` for private use | Done |
+| 1 | Momentum alert | The 12-month momentum rule changes at month end, but the app sees the change one bar later and sends no alert. Repair it | Needs a decision |
+| 2 | Advice per holding time | Show separate lines for days, months and long term; the audit found that different rules fit each ([findings](#signal-findings)) | Needs a decision |
+| 3 | Telegram alerts | Create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`, redeploy. The sender already exists | Needs the token |
+| 4 | Payments in test mode | Stripe account and test keys (phase 4 in [USER_MANAGEMENT.md](USER_MANAGEMENT.md)) | Needs the account |
+| 5 | Hosting for the track-record page | Server and domain; the page is finished | Needs a decision |
+| 6 | Docker on the second PC | Install Docker Engine in WSL there, clone the repo, run the redeploy script | Needs the PC |
+| 7 | Real narrative audit (optional) | Default is the free rule-based news check. For an AI audit: `AUDIT_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (or `openai` + `OPENAI_API_KEY`), keep `MONTHLY_CLOUD_BUDGET_USD` low | Optional, needs a key |
+
+## Signal findings
+
+Audit of 2026-12-22: 45 rules and 21 ways to choose between assets, up to 204 markets, fees included. The table covers
+January 2000 to December 2026 for the 126 markets with prices for the whole time (return per year, average worst loss).
+
+| | Stocks | Funds | Broad indices |
+| :--- | :--- | :--- | :--- |
+| Holding | 7.9%, 70% | 6.5%, 62% | 6.7%, 59% |
+| Verdict plus deep falls (on trial) | 6.6%, 59% | 6.5%, 47% | 6.8%, 37% |
+| Verdict, sell only at STAY OUT (now) | 5.8%, 52% | 5.5%, 42% | 6.4%, 34% |
+| Verdict, sell at WAIT (before) | 4.0%, 44% | 4.2%, 31% | 4.8%, 24% |
+
+- The verdict makes big losses smaller; it does not earn more than holding.
+- Holding times need different rules: buying weakness for days, the trend for months. Nothing was reliable for weeks.
+- MACD, Supertrend, Ichimoku, golden cross, candle patterns, fundamentals and machine learning gave no reliable advantage.
+- The stock list holds only companies that still exist, so all stock results look better than they would have been.
+- All collected markets are used up as test data. Only new live trades can confirm a rule.
 
 ## Monetization path
 
