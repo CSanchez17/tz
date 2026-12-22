@@ -18,7 +18,7 @@ from app import auth, scanner
 from app.agents import news_check
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
-from app.core import brief, buy_plan, chart_commentary, chart_read, combined, paper, strategies
+from app.core import brief, buy_plan, chart_commentary, chart_read, combined, extreme_fear, paper, strategies
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
@@ -28,7 +28,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, regime, broker, events, fx, news_provider, positions, source
+from app.services import analysis, background, regime, broker, events, fx, mood, news_provider, news_scores, positions, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -45,6 +45,7 @@ async def lifespan(_: FastAPI):
     sched = scanner.start_scheduler() if settings.scheduler_enabled else None
     if settings.data_mode == "live":
         threading.Thread(target=analysis.warm_up, args=(wl_service.all_symbols,), daemon=True).start()
+        threading.Thread(target=mood.market_mood, daemon=True).start()
     yield
     if sched:
         sched.shutdown(wait=False)
@@ -510,6 +511,19 @@ def news(symbol: str, uid: int = UserId) -> list[dict]:
         return []
 
 
+@app.get("/api/background")
+def asset_background(symbol: str, uid: int = UserId) -> dict:
+    """Next results with the usual move, and what is known about a large recent move. Not part of the advice."""
+    asset_class = wl_service.current(uid)[_known(symbol, uid)]
+    return background.background(symbol, asset_class, wl_service.names(uid).get(symbol))
+
+
+@app.get("/api/mood")
+def market_mood(db: Session = Depends(get_db)) -> dict:
+    """News tone, fear, policy uncertainty and war risk against their last three years. Not part of the advice."""
+    return mood.market_mood() | {"news_score": news_scores.progress(db)}
+
+
 @app.get("/api/smart-alerts")
 def list_smart_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
     """This user's holding alerts plus shared alerts (calendar, and verdict changes of symbols they can see)."""
@@ -521,7 +535,8 @@ def list_smart_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_
     return [r.to_dict() for r in rows]
 
 
-ON_TRIAL = {strategies.DEEP_FALL.id: strategies.DEEP_FALL.name, combined.ID: combined.NAME}  # paper record only
+# paper record only
+ON_TRIAL = {strategies.DEEP_FALL.id: strategies.DEEP_FALL.name, combined.ID: combined.NAME, extreme_fear.ID: extreme_fear.NAME}
 
 
 @app.get("/api/alerts")

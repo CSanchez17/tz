@@ -254,3 +254,18 @@ class Consent(Base):
     document: Mapped[str] = mapped_column(String(24))  # terms | privacy
     version: Mapped[str] = mapped_column(String(32))
     accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class NewsScore(Base):
+    """On trial: the tone of one asset's headlines on one day, saved to test it later. Nothing in the app uses it."""
+
+    __tablename__ = "news_scores"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)  # -1 (all warnings) to 1 (all good); None: no headlines
+    good: Mapped[int] = mapped_column(Integer)
+    warnings: Mapped[int] = mapped_column(Integer)
+    hype: Mapped[int] = mapped_column(Integer)
+    headlines: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

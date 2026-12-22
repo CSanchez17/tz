@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.agents import forensic_auditor
 from app.agents.triage import triage
 from app.config import BROAD_INDEX, AssetClass, settings
-from app.core import combined
+from app.core import combined, extreme_fear
 from app.core.indicators import add_features
 from app.core.outcome import simulate
 from app.core.playbook import EventContext, build_signal
@@ -21,6 +21,7 @@ from app.core.risk_engine import evaluate
 from app.db.models import SignalRecord, StrategyAlert
 from app.schemas.trade_signal import TradeSignal
 from app.services import news_provider, sec_collector
+from app.services.market_hours import calendar_code
 from app.services.market_provider import get_bars, is_current
 
 log = logging.getLogger(__name__)
@@ -101,6 +102,24 @@ def record_combined(db: Session, symbol: str, asset_class: AssetClass) -> None:
         return
     action = "BUY" if not owned else "SIZE" if st["share"] else "SELL"
     _record(db, combined.ID, symbol, asset_class, daily, action, f"Test signal, not advice. {st['text']}", st["share"])
+
+
+def record_extreme_fear(db: Session, symbol: str, asset_class: AssetClass) -> None:
+    """Record the extreme-fear signal on trial for the paper record; it sends no alert."""
+    if asset_class == "CRYPTO" or symbol == "^VIX":
+        return
+    daily, vix = get_bars(symbol, asset_class, "1d", 5), get_bars("^VIX", "INDEX", "1d", 1500)["close"]
+    if not is_current("^VIX", "1d"):
+        return
+    # Only VIX closes known at this asset's close: exchanges outside the US close before the VIX does.
+    known = daily.index[-1].date() - timedelta(days=int(calendar_code(symbol) != "XNYS"))
+    if (st := extreme_fear.state(vix[vix.index.date <= known])) is None:
+        return
+    last = _last_record(db, extreme_fear.ID, symbol)
+    is_open = last is not None and last.action == "BUY"
+    if st["in_position"] == is_open or (st["in_position"] and st["bars"] > extreme_fear.LATE_BARS):
+        return
+    _record(db, extreme_fear.ID, symbol, asset_class, daily, "SELL" if is_open else "BUY", f"Test signal, not advice. VIX {st['vix']}.")
 
 
 def _last_record(db: Session, strategy: str, symbol: str) -> StrategyAlert | None:

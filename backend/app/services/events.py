@@ -210,6 +210,8 @@ def earnings_dates(symbol: str) -> list[date]:
 
 
 def earnings(symbols: dict[str, str], start: date, end: date, held: set[str] = frozenset()) -> list[dict]:
+    from app.services.background import usual_move_text  # background uses this module
+
     out = []
     for symbol, asset_class in symbols.items():
         if asset_class != "STOCK":
@@ -217,10 +219,11 @@ def earnings(symbols: dict[str, str], start: date, end: date, held: set[str] = f
         for day in earnings_dates(symbol):
             if start <= day <= end:
                 own = symbol in held
+                usual = usual_move_text(symbol) or "The price often gaps 5-10% the next session."
                 out.append(_event(
                     day, "earnings", f"{symbol} reports earnings", "high" if own else "medium", symbol,
-                    "Quarterly results are published before the open or after the close. The price often gaps "
-                    "5-10% the next session, past any stop.",
+                    "Quarterly results are published before the open or after the close. "
+                    f"{usual} A stop does not hold in a gap.",
                     "You own it: decide before the report whether to keep the full position, reduce it or hedge. "
                     "A stop does not protect against an overnight gap." if own else
                     "Don't buy right before the report unless you accept a large gap either way.",

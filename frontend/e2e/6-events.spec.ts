@@ -25,6 +25,30 @@ test.describe("events, news and exit alerts", () => {
     await expect(news.getByRole("listitem").filter({ hasText: "share offering" })).toContainText("Dilution risk");
   });
 
+  test("results warning and the reason for a large move", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-DEMO").click();
+    const news = page.getByRole("region", { name: "News" });
+    await expect(news.getByTestId("results-warning")).toContainText("Company results on Dec 17");
+    await expect(news.getByTestId("results-warning")).toContainText(/last 8 results days DEMO moved [\d.]+% on average/);
+    await page.getByTestId("watch-BREAKOUT").click();
+    await expect(news.getByTestId("why-moved")).toContainText(/Why did it move\? \+[\d.]+% on Dec 1\d/);
+    await expect(news.getByTestId("why-moved")).toContainText("Headlines around that day");
+    await expect(news.getByTestId("results-warning")).toHaveCount(0);
+  });
+
+  test("analysis tab shows the market mood as background", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Analysis" }).click();
+    const mood = page.getByRole("region", { name: "Market mood" });
+    await expect(mood).toContainText("Background, not a signal");
+    await expect(mood.getByTestId("mood-news")).toContainText("Low");
+    await expect(mood.getByTestId("mood-war")).toContainText("High");
+    await expect(mood.getByTestId("mood-policy")).toContainText("Normal");
+    await expect(mood.getByTestId("mood-fear")).toContainText(/Low|Normal|High/);
+    await expect(mood.getByTestId("mood-trials")).toContainText("waiting for a VIX close above 40");
+  });
+
   test("analysis tab shows the market calendar", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Analysis" }).click();

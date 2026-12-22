@@ -51,9 +51,9 @@ _news_cache: dict[str, tuple[float, list[dict]]] = {}
 NEWS_TTL = 900.0
 
 
-def headlines(symbol: str, limit: int = 8) -> list[dict]:
+def headlines(symbol: str, limit: int = 8, fresh: bool = False) -> list[dict]:
     """Latest headlines for a symbol: Finnhub when a key is set, otherwise Yahoo Finance via yfinance (unofficial,
-    personal use). Each item: headline, source, url, datetime (UTC ISO)."""
+    personal use). Each item: headline, source, url, datetime (UTC ISO). `fresh`: fail instead of returning an old copy."""
     import time
 
     if settings.data_mode == "demo":
@@ -82,7 +82,7 @@ def headlines(symbol: str, limit: int = 8) -> list[dict]:
     try:
         return source.call("news", symbol, fetch, wait=8)
     except source.SourceDown:
-        if hit:
+        if hit and not fresh:
             return hit[1]
         raise
 

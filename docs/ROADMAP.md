@@ -74,7 +74,8 @@ timeline
                : 1M, 1Y and All chart views, levels row
                : Spoken summary for day, week and month
                : Signal audit, sell only at STAY OUT
-               : Deep-fall and combined signals on trial
+               : Deep-fall, combined and extreme-fear signals on trial
+               : Market mood, results warning, reason for large moves
 ```
 
 | Area | What it does | Docs |
@@ -85,13 +86,14 @@ timeline
 | Planning | Market regime, staged buy plan, exit plan, target weights and rebalance alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Chart | Levels, rule arrows, indicators, measure tool, USD/EUR, 1M/1Y/All views, full-size view, drawings saved per symbol | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened; optional week and month background | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| Background | Market mood (news tone, fear, policy, war), results date with the usual move, reason for a large move; not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Portfolio | Positions, profit/loss, keep/sell advice | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Alerts | Strategy, stop, target, verdict change, earnings, gap, market events; browser notifications | [ARCHITECTURE §3](ARCHITECTURE.md#daily-strategies-and-alerts) |
-| Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts, public track-record page, deep-fall and combined signals on trial | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts, public track-record page, three signals on trial | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (84), pytest (108) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (86), pytest (118) | [README](../README.md#tests) |
 
 ## In progress
 
@@ -101,6 +103,8 @@ timeline
 | Paper record | Collect ≥ 200 paper trades or 3+ months of live alerts | Started 2026-12-20; nothing to build, only time |
 | Deep-fall trial | Enough live trades to judge the signal before it can become part of the advice | Started 2026-12-22; one or two trades per stock and year, so a longer watchlist gives an answer sooner |
 | Combined-signal trial | See whether it also beats the verdict on broad index funds with new prices | Started 2026-12-22; it trades rarely, so expect years, not months, for a clear answer |
+| Extreme-fear trial | See whether buying after a VIX close above 40 pays with new prices | Started 2026-12-22; only 11 cases since 1998, so it can stay empty for years |
+| News-score trial | Save each asset's headlines and their score every day, then test whether they say anything about later prices | Started 2026-12-22; judge after at least six months |
 
 ## Next
 
@@ -142,6 +146,11 @@ January 2000 to December 2026 for the 126 markets with prices for the whole time
 - Combining signals: 1,984 combinations were chosen on 2000-2012 and checked on 2013-2026. The best one earned 9.9% a year on
   broad indices in the check years (verdict 8.5%, holding 11.8%). It is on trial for those only: on other funds it did
   worse than the verdict, and on stocks its losses were larger. The lead is small enough that it could be luck.
+- News tone, policy uncertainty and war risk: 110 rules on 204 markets, none helped to time trades. News mostly follows prices.
+- Buying after a VIX close above 40 and selling below 25, added to the verdict, gave a better return for the risk in both
+  halves (2000-2012, 2013-2026), but with larger losses: broad indices 9.9% a year with a worst loss of 37% since 2013 (verdict
+  8.5%, 30%). In 11 cases since 1998 it gained 10 times; in 2008 it lost 15% and was down 39% in between. On trial.
+- On results days large US stocks moved 3.2% against the market, on other days 1.0%.
 - All collected markets are used up as test data. Only new live trades can confirm a rule.
 
 ## Monetization path

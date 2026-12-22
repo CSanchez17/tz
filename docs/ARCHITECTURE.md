@@ -302,6 +302,13 @@ The combined signal (`core/combined.py`, `test_combined`, symbols in `BROAD_INDE
 `strategy_alerts.share` holds the part of the planned amount; a `SIZE` record changes it while the trade stays open. The
 paper record starts at the first scan, also when the signal has been long for a while, because its trades last for years.
 
+Extreme fear (`core/extreme_fear.py`, `test_extreme_fear`, everything except crypto): buy when the VIX closes above 40, sell
+when it closes below 25. Exchanges outside the US close before the VIX does, so their assets use its close of the day before.
+A buy missed while the app was off is still recorded for five trading days.
+
+The news score (`services/news_scores.py`, table `news_scores`) saves the headlines of the last 24 hours per symbol at the
+first scan of each day, with their good and warning counts from `news_check`. Nothing reads it yet; it is for a later test.
+
 ---
 
 ## 6. Contracts
@@ -405,6 +412,7 @@ Moved to [ROADMAP.md](ROADMAP.md) (phases, exit criteria, done / in progress / n
 | Narrative auditor with triggers + monthly budget | Done. Default `AUDIT_PROVIDER=simulated` = rule-based news check (`agents/news_check.py`: headline word lists for warnings such as offerings, probes, lawsuits and short-seller reports, good news and hype, combined with price/volume divergence; no API call). The News card tags each headline the same way; `anthropic` (Opus 5.5) or `openai` (GPT-6.3 Astra) for real audits |
 | Dashboard, performance tab, Alpaca paper bracket orders | Done |
 | Playwright UI + API tests (demo mode) | Done |
+| Market mood (`services/mood.py`, `/api/mood`), results date with the usual move and reason for a large move (`services/background.py`, `/api/background`) | Done. Information only. Mood compares the San Francisco Fed news index, the policy uncertainty index, the geopolitical risk index and the VIX with their last three years (beyond one standard deviation = low/high), downloaded at most twice a day. Past results days come from SEC 8-K forms (item 2.02), so US companies only. |
 | Market regime (`services/regime.py`, `/api/regime`), staged buy plan (`core/buy_plan.py`, `/api/buy-plan`), target weights + rebalance band (`target_weights`, `PUT /api/targets`, REBALANCE alerts) | Done. Levels are computed from prices daily, never typed in. Breadth = RSP/SPY vs its 50-day average (proxy for % of members above SMA50). |
 | Chart reading (`core/chart_read.py`, `core/chart_commentary.py`, `/api/chart-read`) | Done. Swing points (find_peaks, prominence ≥ 1 ATR) clustered within 0.5 ATR into support/resistance; structure; breakouts, false breakouts, liquidity sweeps judged only with swings confirmed before each day; RSI(14) divergences. The plain-English commentary is rule-based from those facts (simulated provider); an LLM rewrite can sit on top later. |
 | Honest backtests (`core/strategies.py` `backtest`) | Done. Published parameters, never tuned; fees + slippage per side; Sharpe and max drawdown for strategy and buy-and-hold; last 30% of bars reported as out of sample. Taxes not modelled. Guide has corrected indicator definitions and an "Evidence and limits" section with sources. |

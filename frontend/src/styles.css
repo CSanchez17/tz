@@ -315,6 +315,8 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .today-event summary { cursor: pointer; color: #fcd34d; }
 .today-event p { margin: 6px 0 2px; color: #e5e9f0; }
 .news-card { flex: none; }
+.news-note { margin: 0 0 10px; padding-left: 8px; border-left: 3px solid var(--amber); font-size: 13px; }
+.news-note ul { margin: 4px 0 0; padding-left: 18px; }
 .news { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .news a { color: #cbd5e1; text-decoration: none; }
 .news a:hover { text-decoration: underline; }
@@ -350,6 +352,7 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .regime-stats { display: flex; flex-wrap: wrap; gap: 24px; margin: 8px 0; }
 .regime-stats > div { display: flex; flex-direction: column; gap: 2px; }
 .regime-stats b { font-size: 1.2em; }
+.regime-stats.mood > div { flex: 1 1 200px; }
 .regime-checks, .plan-rules { margin: 8px 0; padding-left: 18px; }
 .regime-checks li, .plan-rules li { margin: 4px 0; }
 .regime-checks li.ok::marker { content: "✓  "; color: var(--green); }

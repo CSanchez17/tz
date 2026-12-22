@@ -103,7 +103,18 @@ export default function Guide({ onStartTour }: Props) {
             Fed's published schedule; earnings dates from Yahoo Finance (or Finnhub with a key).
           </dd>
           <dt>News</dt>
-          <dd>The latest headlines for the selected symbol, under the decision panel (Yahoo Finance, or Finnhub with a key).</dd>
+          <dd>
+            The latest headlines for the selected symbol, under the decision panel (Yahoo Finance, or Finnhub with a key).
+            Within 14 days of a US company's results, a line above them shows the date and how much the stock usually moves on
+            such days. After an unusually large daily move, another line says whether the company reported or the whole market
+            moved, or shows the headlines of that day.
+          </dd>
+          <dt>Market mood</dt>
+          <dd>
+            On the Analysis tab: is the news tone, fear (VIX), policy uncertainty and war risk low, normal or high compared
+            with the last three years? It is background, not a signal: in tests since 2000 the news, policy and war levels did not
+            help to time buys or sells.
+          </dd>
           <dt>Market regime</dt>
           <dd>
             On the Analysis tab: is the broad market a tailwind or a headwind for new buys? Four checks on daily closes:

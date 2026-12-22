@@ -411,6 +411,24 @@ export interface MarketEvent {
   todo: string;
 }
 
+export interface MarketMood {
+  parts: { key: string; name: string; level: "low" | "normal" | "high" | null; text: string; date: string | null }[];
+  extreme_fear: { in_position: boolean; bars: number; vix: number } | null;
+  news_score: { days: number; since: string | null };
+}
+
+/** Next company results and what is known about a large recent move of one asset. */
+export interface AssetBackground {
+  results: { date: string; text: string } | null;
+  move: {
+    date: string;
+    move_pct: number;
+    times_normal: number;
+    text: string;
+    headlines: { headline: string; url: string | null }[];
+  } | null;
+}
+
 export interface NewsItem {
   headline: string;
   source: string | null;
@@ -672,6 +690,8 @@ export const api = {
   },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
   regime: () => request<MarketRegime>("/api/regime"),
+  mood: () => request<MarketMood>("/api/mood"),
+  background: (symbol: string) => request<AssetBackground>(`/api/background?symbol=${encodeURIComponent(symbol)}`),
   chartRead: (symbol: string) => request<ChartRead>(`/api/chart-read?symbol=${encodeURIComponent(symbol)}`),
   brief: (symbol: string) => request<Brief>(`/api/brief?symbol=${encodeURIComponent(symbol)}`),
   buyPlan: (symbol: string) => request<BuyPlan>(`/api/buy-plan?symbol=${encodeURIComponent(symbol)}`),
