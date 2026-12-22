@@ -1,0 +1,142 @@
+"""Short spoken summary of one asset: what to do now, why, what would change it, what is coming up.
+
+Only words what the verdict, the calendar and the user's positions already say; it adds no judgement or forecast of its
+own. One list entry per sentence, because browsers cut off long speech.
+"""
+
+from datetime import date, datetime
+
+CURRENCY_WORDS = {"EUR": "euros"}  # US dollar prices are read without a unit
+BLOCKS_BUYS = {"fed", "cpi", "jobs", "earnings"}
+EVENT_WORDS = {
+    "fed": "the Fed rate decision",
+    "cpi": "the US inflation report",
+    "jobs": "the US jobs report",
+    "earnings": "earnings",
+    "quad_witching": "a big options expiry. Avoid market orders near the close",
+}
+DO = {
+    "BUY / HOLD": "The trend is up: holding, or buying with a stop, fits the rules.",
+    "HOLD": "Keep what you own, no new buy.",
+    "WAIT": "Don't buy yet.",
+    "STAY OUT": "Don't buy until the rules turn.",
+}
+HOLDING = {
+    "BUY / HOLD": "Keep it.",
+    "HOLD": "Keep it.",
+    "WAIT": "Don't add to it, and protect it with a stop.",
+    "STAY OUT": "Consider selling, or protect it with a stop.",
+}
+
+
+def _say(action: str) -> str:
+    return action.lower().replace(" / ", " or ")
+
+
+def _price(p: float, currency: str) -> str:
+    text = f"{p:,.0f}" if p >= 10_000 else f"{p:,.2f}" if p >= 1 else f"{p:.4g}"
+    return f"{text} {CURRENCY_WORDS[currency]}" if currency in CURRENCY_WORDS else text
+
+
+def _day(d: date, today: date) -> str:
+    diff = (d - today).days
+    if diff in (0, 1):
+        return ("today", "tomorrow")[diff]
+    return d.strftime("%A") if abs(diff) < 7 else f"{d:%B} {d.day}"
+
+
+def _level(trigger: dict, side: str, currency: str) -> str:
+    move = trigger["change"]
+    return (f"A daily close {side} {_price(trigger['price'], currency)}, {move.strip('+-%')} percent "
+            f"{'lower' if move.startswith('-') else 'higher'},")
+
+
+def _change(verdict: dict, currency: str) -> str | None:
+    """The nearest price level and the verdict after it."""
+    steps = [s for s in verdict["scenarios"] if s["price"] is not None]
+    if steps:
+        s = min(steps, key=lambda s: abs(float(s["change"].rstrip("%"))))
+        level, after = _level(s, s["case"], currency), s["action_after"]
+        if after == verdict["action"]:
+            signal = "buy" if s["case"] == "above" else "sell"
+            return f"{level} would be a {signal} signal, but the verdict would stay {_say(after)}."
+        not_yet = ", not yet to buy" if s["case"] == "above" and after != "BUY / HOLD" else ""
+        return f"{level} would change it to {_say(after)}{not_yet}."
+    # New listings have levels but no scenarios.
+    if verdict["next_buy"]:
+        return f"{_level(verdict['next_buy'], 'above', currency)} is the next level to watch."
+    if verdict["next_sell"]:
+        return f"{_level(verdict['next_sell'], 'below', currency)} would end the uptrend."
+    return None
+
+
+def _why(verdict: dict, long_count: int, ready_count: int) -> list[str]:
+    if verdict.get("young"):
+        return [f"{verdict['headline']}."]
+    out = [f"{long_count} of {ready_count} rules {'is' if long_count == 1 else 'are'} positive."]
+    for side in ("BUY", "SELL"):
+        if n := sum(t.startswith(f"{side}:") for t in verdict["today"]):
+            out.append(f"The last close gave {f'a {side.lower()} signal' if n == 1 else f'{n} {side.lower()} signals'}.")
+    return out
+
+
+def next_event(events: list[dict], symbol: str, asset_class: str, now: datetime) -> dict | None:
+    """The event worth saying: the asset's own earnings first, then high impact before medium, then the nearest."""
+    home = "Xetra" if symbol.endswith(".DE") else "US"
+
+    def relevant(e: dict) -> bool:
+        if e["time"] and datetime.fromisoformat(e["time"]) <= now:
+            return False
+        if e["kind"] in ("fed", "cpi", "jobs"):
+            return e["impact"] == "high"
+        if e["kind"] == "earnings":
+            return e["symbol"] == symbol
+        return e["kind"] in ("holiday", "quad_witching") and asset_class != "CRYPTO" and e["scope"] == home
+
+    found = [e for e in events if relevant(e)]
+    return min(found, key=lambda e: (e["kind"] != "earnings", e["impact"] != "high", e["date"]), default=None)
+
+
+def _coming_up(event: dict, action: str, today: date) -> list[str]:
+    what = EVENT_WORDS.get(event["kind"], event["title"])
+    out = [f"Coming up {_day(date.fromisoformat(event['date']), today)}: {what}."]
+    if event["kind"] in BLOCKS_BUYS and action == "BUY / HOLD":
+        out.append("Wait with new buys until it has passed.")
+    return out
+
+
+def _holding(action: str, pnl_pct: float) -> str:
+    result = f"{'up' if pnl_pct > 0 else 'down'} {abs(pnl_pct):.1f} percent" if abs(pnl_pct) >= 0.05 else "at your entry price"
+    return f"You own it, {result}. {HOLDING.get(action, '')}".strip()
+
+
+def brief(name: str, asset_class: str, currency: str, state: dict, today: date, event: dict | None = None,
+          pnl_pct: float | None = None, headwind: bool = False, personal: bool = True) -> dict:
+    """`state` is the result of analysis.strategy_states. `short` is for an asset already heard today; `key` changes
+    when the full summary is worth hearing again."""
+    v, action = state["verdict"], state["verdict"]["action"]
+    name = name.split(" (")[0]
+    key = f"{action}{' saved' if state['stale'] else ''}"
+    if state["stale"]:
+        day = _day(datetime.fromisoformat(state["bar_ts"]).date(), today)
+        first = f"{name}: the prices are saved ones from {day}, not current."
+        verdict = "There was not enough price history." if action == "N/A" else f"The verdict then was {_say(action)}."
+        return {"key": key, "short": f"{first} {verdict}",
+                "sentences": [first, verdict, "Don't buy or sell on it until the connection is back."]}
+    if action == "N/A":
+        text = f"{name}: not enough price history yet, nothing to act on."
+        return {"key": key, "short": text, "sentences": [text]}
+
+    out = [f"{name}: {_say(action)}." if personal else f"{name}: the rules say {_say(action)}."]
+    out += _why(v, state["long_count"], state["ready_count"])
+    out.append(DO[action])
+    if action == "BUY / HOLD" and asset_class == "INDEX":
+        out.append("An index can't be bought directly, only a fund that tracks it.")
+    if action == "BUY / HOLD" and headwind:
+        out.append("The broad market is weak, so the buy plan holds off on the first part.")
+    out.append(_change(v, currency))
+    if event:
+        out += _coming_up(event, action, today)
+    if personal and pnl_pct is not None:
+        out.append(_holding(action, pnl_pct))
+    return {"key": key, "short": f"{name}: still {_say(action)}.", "sentences": [s for s in out if s]}

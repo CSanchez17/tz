@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type PositionRow, type Strategies, type YoungListing } from "../api";
 import { day, price } from "../format";
+import SpokenSummary from "./SpokenSummary";
 import VerdictBox from "./VerdictBox";
 
 interface Props {
@@ -71,6 +72,7 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
         </h2>
         <span className="muted small">daily, last close</span>
       </div>
+      <SpokenSummary symbol={symbol} />
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Loading…</p>}
       {data && <VerdictBox verdict={data.verdict} currency={currency} asOf={`${day(data.bar_ts)} close`} saved={data.stale} />}

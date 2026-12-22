@@ -149,6 +149,14 @@ export interface YoungListing {
   rules_ready: { id: string; name: string; bars: number; date: string | null }[];
 }
 
+/** Summary to read aloud, one entry per sentence. */
+export interface Brief {
+  symbol: string;
+  key: string; // changes when the full summary is worth hearing again
+  short: string;
+  sentences: string[];
+}
+
 export interface Strategies {
   bar_ts: string;
   stale: boolean; // from saved bars: the source did not answer
@@ -620,6 +628,7 @@ export const api = {
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
   regime: () => request<MarketRegime>("/api/regime"),
   chartRead: (symbol: string) => request<ChartRead>(`/api/chart-read?symbol=${encodeURIComponent(symbol)}`),
+  brief: (symbol: string) => request<Brief>(`/api/brief?symbol=${encodeURIComponent(symbol)}`),
   buyPlan: (symbol: string) => request<BuyPlan>(`/api/buy-plan?symbol=${encodeURIComponent(symbol)}`),
   setTarget: (symbol: string, weight_pct: number | null) =>
     request<{ symbol: string; weight_pct: number | null }>("/api/targets", {

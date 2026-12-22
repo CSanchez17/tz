@@ -223,7 +223,7 @@ Traderz/
 │   └── tests/                    # pytest: core math and API checks
 └── frontend/
     ├── src/
-    │   ├── App.tsx · api.ts · format.ts · notify.ts
+    │   ├── App.tsx · api.ts · format.ts · notify.ts · speak.ts
     │   ├── components/           # one file per card / tab
     │   └── chart/                # drawing tools (series primitive + hook)
     ├── e2e/                      # Playwright UI and API tests (demo mode)
@@ -390,6 +390,7 @@ Moved to [ROADMAP.md](ROADMAP.md) (phases, exit criteria, done / in progress / n
 | Market regime (`services/regime.py`, `/api/regime`), staged buy plan (`core/buy_plan.py`, `/api/buy-plan`), target weights + rebalance band (`target_weights`, `PUT /api/targets`, REBALANCE alerts) | Done. Levels are computed from prices daily, never typed in. Breadth = RSP/SPY vs its 50-day average (proxy for % of members above SMA50). |
 | Chart reading (`core/chart_read.py`, `core/chart_commentary.py`, `/api/chart-read`) | Done. Swing points (find_peaks, prominence ≥ 1 ATR) clustered within 0.5 ATR into support/resistance; structure; breakouts, false breakouts, liquidity sweeps judged only with swings confirmed before each day; RSI(14) divergences. The plain-English commentary is rule-based from those facts (simulated provider); an LLM rewrite can sit on top later. |
 | Honest backtests (`core/strategies.py` `backtest`) | Done. Published parameters, never tuned; fees + slippage per side; Sharpe and max drawdown for strategy and buy-and-hold; last 30% of bars reported as out of sample. Taxes not modelled. Guide has corrected indicator definitions and an "Evidence and limits" section with sources. |
+| Spoken summary (`core/brief.py`, `/api/brief`, `speak.ts`, `SpokenSummary.tsx`) | Done. Off by default. Words the verdict, nearest level, next event and own position; read by the browser's voice (an installed one first), sentence by sentence. Full once a day per asset and verdict, then one line. Saved prices: says so and gives no action. `PERSONAL_ADVICE=false`: "the rules say …" and no position. |
 | New listings (`core/young_listing.py`) | Done. Below 253 sessions `/api/strategies` adds `young` (first-day range, range since listing, EMA 10/20, extension, `rules_ready` dates from the exchange calendar); below 200 sessions it gives the verdict. Buy plan from 20 sessions (two halves, stop = low since listing − 1 ATR); chart reading from 15 sessions (first-day high/low as levels). EMAs stay empty until their span is filled. Demo symbol NEWIPO (not in the demo watchlist; the e2e adds it). |
 | Paper record (`core/paper.py`, `/api/paper`, Performance tab) | Done. Every live strategy BUY alert opens a pretend trade at that close, the next SELL of the same strategy and symbol closes it; fees + slippage per side; open trades marked at the latest close. Built from `strategy_alerts`, so it only holds live alerts (forward test, not a backtest). |
 | Price cache (`price_bars`, `services/bar_store.py`) | Done. Stored bars plus an incremental fetch from the last stored bar; full refetch on a gap or a split; stored bars served when the source fails. Migration `0002`. |

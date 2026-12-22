@@ -18,7 +18,7 @@ from app import auth, scanner
 from app.agents import news_check
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
-from app.core import buy_plan, chart_commentary, chart_read, paper, strategies
+from app.core import brief, buy_plan, chart_commentary, chart_read, paper, strategies
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
@@ -336,16 +336,19 @@ def get_chart_read(symbol: str, uid: int = UserId) -> dict:
             "commentary": chart_commentary.commentary(symbol, r) if r else []}
 
 
+def _headwind() -> bool:
+    try:
+        return regime.market_regime()["regime"] == "HEADWIND"
+    except Exception:
+        log.warning("market regime unavailable", exc_info=True)
+        return False
+
+
 @app.get("/api/buy-plan")
 def get_buy_plan(symbol: str, uid: int = UserId) -> dict:
     """Staged buy plan for one symbol: three tranches, breakout level, structural stop, size and currency risk."""
     ac = wl_service.current(uid)[_known(symbol, uid)]
-    try:
-        headwind = regime.market_regime()["regime"] == "HEADWIND"
-    except Exception:
-        log.warning("regime unavailable for the buy plan", exc_info=True)
-        headwind = False
-    p = buy_plan.plan(get_bars(symbol, ac, "1d", 1500), settings.plan_risk_pct, headwind)
+    p = buy_plan.plan(get_bars(symbol, ac, "1d", 1500), settings.plan_risk_pct, _headwind())
     info = symbol_info(symbol, ac)
     out = {"symbol": symbol, "currency": info["currency"], "index_only": ac == "INDEX", "plan": p, "currency_risk": None}
     base = settings.base_currency
@@ -364,6 +367,32 @@ def get_buy_plan(symbol: str, uid: int = UserId) -> dict:
         except Exception:
             log.warning("currency risk failed for %s", symbol, exc_info=True)
     return out
+
+
+@app.get("/api/brief")
+def get_brief(symbol: str, db: Session = Depends(get_db), uid: int = UserId) -> dict:
+    """Short summary to read aloud: what to do now, why, what would change it, what is coming up."""
+    ac = wl_service.current(uid)[_known(symbol, uid)]
+    state = analysis.strategy_states(symbol, ac)
+    now = settings.demo_now or datetime.now(timezone.utc)
+    today = now.date()
+    event = pnl_pct = None
+    headwind = False
+    if not state["stale"]:
+        upcoming = events.calendar({symbol: ac}, today, today + timedelta(days=3))
+        event = brief.next_event(upcoming, symbol, ac, now)
+        if state["verdict"]["action"] == "BUY / HOLD":
+            headwind = _headwind()
+        if settings.personal_advice:
+            rows = db.scalars(select(Position).where(Position.user_id == uid, Position.symbol == symbol)).all()
+            if cost := sum(p.quantity * p.entry_price for p in rows):
+                quote = quotes({symbol: ac})[symbol]
+                last = quote["last"] if quote else state["close"]
+                pnl_pct = (sum(p.quantity for p in rows) * last / cost - 1) * 100
+    info = symbol_info(symbol, ac)
+    name = wl_service.names(uid).get(symbol, info["name"])
+    return {"symbol": symbol} | brief.brief(name, ac, info["currency"], state, today, event, pnl_pct, headwind,
+                                            settings.personal_advice)
 
 
 @app.post("/api/positions", status_code=201)

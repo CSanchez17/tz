@@ -196,6 +196,13 @@ export default function Guide({ onStartTour }: Props) {
             <b>Alerts: off</b> in the header to get a desktop notification for each new alert in this browser (the tab
             must stay open; your browser asks for permission once).
           </dd>
+          <dt>Read aloud</dt>
+          <dd>
+            Tick <b>Read aloud</b> in the Technical analysis card and each asset you open is summed up by voice: what to
+            do now, why, which price would change it and what is coming up. In full once a day or when the verdict
+            changes, otherwise in one line. <b>Play summary</b> works at any time. The voice belongs to your browser or
+            device; it repeats what the rules say and is not a forecast.
+          </dd>
           <dt>Scan now</dt>
           <dd>
             Runs the whole pipeline immediately. Otherwise it runs every 15 minutes: stocks, ETFs and indices while
