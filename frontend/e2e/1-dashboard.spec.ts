@@ -192,6 +192,22 @@ test.describe("dashboard", () => {
     expect(chart!.height).toBeGreaterThanOrEqual(900 * 0.45);
   });
 
+  test("separate advice for days, months and long term, also readable on a phone", async ({ page, request }) => {
+    const { holding_times: times, verdict } = await (await request.get("/api/strategies?symbol=DEMO")).json();
+    expect(times.map((t: { period: string }) => t.period)).toEqual(["Days", "Months", "Long term"]);
+    expect(times[0].action).toBe("N/A"); // DEMO is a single stock
+    expect(times[2].action).toBe(verdict.action);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const list = page.getByRole("region", { name: "Technical analysis" }).getByRole("list", { name: "Advice by holding time" });
+    await expect(list.getByRole("listitem")).toHaveCount(3);
+    await expect(list).toContainText("only worked on broad index funds");
+    await expect(list.getByRole("listitem").nth(1)).toContainText("12-month trend was up");
+    for (const li of await list.getByRole("listitem").all()) {
+      expect(await li.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    }
+  });
+
   test("switching symbols clears the old chart and shows the new one", async ({ page }) => {
     await page.goto("/");
     const chart = page.getByTestId("chart");

@@ -20,6 +20,10 @@ SYMBOL_NAMES = {
     "BTC/USD": "Bitcoin",
     "ETH/USD": "Ether",
 }
+# Broad indices and funds that track them. The pullback rule was reliable only on these, so only they get day-trade advice.
+BROAD_INDEX = {
+    "^GSPC", "SPY", "VOO", "IVV", "SXR8.DE", "QQQ", "DIA", "IWM", "VTI", "VT", "URTH", "EUNL.DE", "EFA", "EEM", "^GDAXI",
+}
 # yfinance suffix -> (exchange calendar, display exchange, quote currency)
 EXCHANGES = {
     ".DE": ("XETR", "Xetra", "EUR"),

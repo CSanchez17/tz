@@ -115,3 +115,25 @@ def test_backtest_reports_sharpe_and_out_of_sample():
     assert oos["period"][0] > r["period"][0] and oos["period"][1] == r["period"][1]
     for k in ("return_pct", "max_drawdown_pct", "sharpe", "buy_hold_return_pct", "buy_hold_max_drawdown_pct", "buy_hold_sharpe"):
         assert k in oos
+
+
+def test_advice_by_holding_time():
+    from app.core.strategies import by_holding_time
+
+    def lines(closes, action, broad=True):
+        return {r["period"]: r for r in by_holding_time(current_states(daily(closes)), action, broad)}
+
+    up = list(np.linspace(100, 200, 400))
+    calm = lines(up, "HOLD")
+    assert [calm[p]["action"] for p in ("Days", "Months", "Long term")] == ["WAIT", "BUY / HOLD", "HOLD"]
+    dip = up + [197.0, 194.0]
+    assert lines(dip, "HOLD")["Days"]["action"] in ("BUY", "HOLD")
+    assert lines(dip, "HOLD", broad=False)["Days"]["action"] == "N/A"
+    assert lines(list(np.linspace(200, 100, 400)), "STAY OUT")["Months"]["action"] == "STAY OUT"
+
+
+def test_advice_by_holding_time_without_history():
+    from app.core.strategies import by_holding_time
+
+    rows = by_holding_time(current_states(daily(np.linspace(80, 90, 25))), "N/A", True)
+    assert [r["action"] for r in rows] == ["N/A"] * 3 and "200 days" in rows[0]["text"] and "253 days" in rows[1]["text"]

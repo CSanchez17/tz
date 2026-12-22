@@ -1,4 +1,4 @@
-import type { Verdict } from "../api";
+import type { HoldingTime, Verdict } from "../api";
 import { price } from "../format";
 
 export const verdictClass = (a: Verdict["action"]) =>
@@ -10,12 +10,13 @@ export function VerdictBadge({ action }: { action: Verdict["action"] }) {
 
 interface Props {
   verdict: Verdict;
+  holdingTimes?: HoldingTime[];
   currency?: string;
   asOf?: string;
   saved?: boolean; // from saved prices, the source does not answer
 }
 
-export default function VerdictBox({ verdict: v, currency, asOf, saved }: Props) {
+export default function VerdictBox({ verdict: v, holdingTimes = [], currency, asOf, saved }: Props) {
   const cur = currency && currency !== "USD" ? ` ${currency}` : "";
   return (
     <div className={`verdict-box ${verdictClass(v.action)}`} aria-label={saved ? "What the saved prices said" : "What to do now"}>
@@ -25,6 +26,26 @@ export default function VerdictBox({ verdict: v, currency, asOf, saved }: Props)
       </div>
       <strong>{v.headline}.</strong> {v.detail}
       {v.today.length > 0 && <p className="verdict-today">Signal today: {v.today.join(", ")}.</p>}
+      {holdingTimes.length > 0 && (
+        <div className="scenarios">
+          <small>How long do you want to hold? Pick one line and follow it until it says sell or stay out</small>
+          <ul aria-label="Advice by holding time" className="holding-times">
+            {holdingTimes.map((h) => (
+              <li key={h.period}>
+                <b>{h.period}</b>
+                <span>
+                  {h.action === "BUY" || h.action === "SELL" ? (
+                    <span className={`badge action-${h.action.toLowerCase()}`}>{h.action}</span>
+                  ) : (
+                    <VerdictBadge action={h.action} />
+                  )}
+                </span>
+                <span>{h.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {v.scenarios.length > 1 && (
         <div className="scenarios">
           <small>What the next daily close can change</small>

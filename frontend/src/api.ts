@@ -115,6 +115,13 @@ export interface Verdict {
   scenarios: Scenario[];
 }
 
+/** Advice for one holding time; each line follows its own rule. */
+export interface HoldingTime {
+  period: "Days" | "Months" | "Long term";
+  action: Verdict["action"] | "BUY" | "SELL";
+  text: string;
+}
+
 export interface Scenario {
   case: "above" | "between" | "otherwise" | "below";
   price: number | null;
@@ -168,6 +175,7 @@ export interface Strategies {
   stale: boolean; // from saved bars: the source did not answer
   close: number;
   verdict: Verdict;
+  holding_times: HoldingTime[];
   young: YoungListing | null; // fewer sessions than the slowest rule needs (e.g. a recent IPO)
   history_bars: number;
   long_count: number;
@@ -187,6 +195,7 @@ export interface AnalysisRow {
   stale?: boolean;
   close?: number;
   verdict?: Verdict;
+  holding_times?: HoldingTime[];
   spark?: number[];
   history_bars?: number;
   long_count?: number;

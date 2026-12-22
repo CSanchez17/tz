@@ -367,6 +367,35 @@ MEANING = {
 }
 
 
+def by_holding_time(states: list[dict], verdict_action: str, broad_index: bool) -> list[dict]:
+    """One line of advice per holding time. Each uses the rule that fitted that holding time in the signal audit."""
+    by_id = {s["id"]: s for s in states}
+    dip, trend = by_id["rsi2_meanrev"], by_id["tsmom_12m"]
+
+    if not broad_index:
+        days = ("N/A", "No reliable rule for this asset. The pullback rule only worked on broad index funds.")
+    elif not dip["ready"]:
+        days = ("N/A", f"Needs {BY_ID[dip['id']].min_bars} days of prices.")
+    else:
+        days = {
+            "BUY": ("BUY", "Pullback in an uptrend. Sell at the first close above the 5-day average."),
+            "HOLD": ("HOLD", "Pullback trade is open. Sell at the first close above the 5-day average."),
+            "SELL": ("SELL", "The pullback trade ended at the last close."),
+            "WAIT": ("WAIT", "No pullback signal now."),
+        }[dip["action"]]
+
+    if not trend["ready"]:
+        months = ("N/A", f"Needs {BY_ID[trend['id']].min_bars} days of prices.")
+    elif trend["in_position"]:
+        months = ("BUY / HOLD", "The 12-month trend was up at the last month end. Next check: this month's end.")
+    else:
+        months = ("STAY OUT", "The 12-month trend was down at the last month end. Next check: this month's end.")
+
+    long = "The advice above, from all rules together." if verdict_action != "N/A" else "Not enough price history yet."
+    rows = (("Days", *days), ("Months", *months), ("Long term", verdict_action, long))
+    return [{"period": p, "action": a, "text": t} for p, a, t in rows]
+
+
 def sell_trigger(v: dict) -> dict | None:
     """The close that turns the verdict into a sale; None while another rule would still be long below it."""
     after = next((s["action_after"] for s in v.get("scenarios", []) if s["case"] == "below"), "STAY OUT")

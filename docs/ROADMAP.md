@@ -81,7 +81,7 @@ timeline
 | :--- | :--- | :--- |
 | Data | Stocks/ETFs via Alpaca, Massive or yfinance; crypto via ccxt; demo mode for tests | [ARCHITECTURE §2](ARCHITECTURE.md#2-technology-stack) |
 | Signals | Deterministic hourly playbook + four daily strategies with alerts | [PLAYBOOK.md](PLAYBOOK.md), [ARCHITECTURE §5](ARCHITECTURE.md#5-playbook-implemented-in-coreplaybookpy) |
-| "What to do" | Verdict per symbol, next buy/sell close, what the next close can change | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
+| "What to do" | Verdict per symbol, separate advice for days, months and long term, next buy/sell close, what the next close can change | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Planning | Market regime, staged buy plan, exit plan, target weights and rebalance alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Chart | Levels, rule arrows, indicators, measure tool, USD/EUR, 1M/1Y/All views, full-size view, drawings saved per symbol | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened; optional week and month background | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
@@ -91,7 +91,7 @@ timeline
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (82), pytest (101) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (83), pytest (103) | [README](../README.md#tests) |
 
 ## In progress
 
@@ -107,7 +107,6 @@ Ordered by what unblocks the most.
 
 ```mermaid
 flowchart TD
-    A["Decision: advice<br/>per holding time"] --> R["Clearer advice"]
     C["Telegram bot token + chat id"] --> D["Shadow mode with alerts on the phone"]
     S["Stripe account"] --> P["Payments in test mode"]
     H["Hosting"] --> T["Track-record page public"]
@@ -116,7 +115,7 @@ flowchart TD
 | # | Item | What is needed | Owner |
 | :--- | :--- | :--- | :--- |
 | 1 | Momentum alert | Done 2026-12-22: a month-end change of the 12-month momentum rule now gives its alert on the first close of the new month | Done |
-| 2 | Advice per holding time | Show separate lines for days, months and long term; the audit found that different rules fit each ([findings](#signal-findings)) | Needs a decision |
+| 2 | Advice per holding time | Done 2026-12-22: separate lines for days, months and long term, because different rules fit each ([findings](#signal-findings)) | Done |
 | 3 | Telegram alerts | Create a bot with BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`, redeploy. The sender already exists | Needs the token |
 | 4 | Payments in test mode | Stripe account and test keys (phase 4 in [USER_MANAGEMENT.md](USER_MANAGEMENT.md)) | Needs the account |
 | 5 | Hosting for the track-record page | Server and domain; the page is finished | Needs a decision |

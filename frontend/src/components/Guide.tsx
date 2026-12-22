@@ -90,7 +90,10 @@ export default function Guide({ onStartTour }: Props) {
             add), <b>WAIT</b> (1 long: don't buy more, keep what you own), <b>STAY OUT</b> (none long: sell). A sell signal
             of a single rule is not yet a reason to sell. It also names the exact daily close
             that would trigger the next sell or buy signal. It is based on the last closed day and changes at most once
-            a day.
+            a day. Three lines below it give advice for one holding time each: <b>Days</b> (the pullback rule, only for broad
+            index funds, where it was reliable), <b>Months</b> (the 12-month trend, checked at month end) and <b>Long term</b>{" "}
+            (all rules together). Weeks are missing because no rule was reliable there. Pick one line per trade and follow
+            it until that line says SELL or STAY OUT.
           </dd>
           <dt>Market days banner and calendar</dt>
           <dd>
