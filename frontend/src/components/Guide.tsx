@@ -87,7 +87,8 @@ export default function Guide({ onStartTour }: Props) {
           <dd>
             The box on top of the technical analysis sums up the four rules in one action: <b>BUY / HOLD</b> (3-4 rules
             long, trend up: holding or buying with a stop fits the rules), <b>HOLD</b> (2 long: keep what you own, don't
-            add), <b>WAIT</b> (1 long: don't buy yet), <b>STAY OUT</b> (none long). It also names the exact daily close
+            add), <b>WAIT</b> (1 long: don't buy more, keep what you own), <b>STAY OUT</b> (none long: sell). A sell signal
+            of a single rule is not yet a reason to sell. It also names the exact daily close
             that would trigger the next sell or buy signal. It is based on the last closed day and changes at most once
             a day.
           </dd>

@@ -21,14 +21,14 @@ EVENT_WORDS = {
 DO = {
     "BUY / HOLD": "The trend is up: holding, or buying with a stop, fits the rules.",
     "HOLD": "Keep what you own, no new buy.",
-    "WAIT": "Don't buy yet.",
+    "WAIT": "Don't buy more, keep what you own.",
     "STAY OUT": "Don't buy until the rules turn.",
 }
 HOLDING = {
     "BUY / HOLD": "Keep it.",
     "HOLD": "Keep it.",
-    "WAIT": "Don't add to it, and protect it with a stop.",
-    "STAY OUT": "Consider selling, or protect it with a stop.",
+    "WAIT": "Keep it, but don't add to it.",
+    "STAY OUT": "Consider selling.",
 }
 
 

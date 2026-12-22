@@ -6,6 +6,7 @@ import logging
 
 from app.config import AssetClass, settings, symbol_info
 from app.core import exit_plan
+from app.core.strategies import sell_trigger
 from app.db.models import Position
 from app.services import analysis, fx
 from app.services.market_provider import get_bars
@@ -14,15 +15,15 @@ from app.services.quotes import quotes
 
 def advice(action: str, verdict: dict, currency: str) -> str:
     cur = "" if currency == "USD" else f" {currency}"
-    sell, buy = verdict.get("next_sell"), verdict.get("next_buy")
-    stop = f" Sell if a day closes below {sell['price']:,.2f}{cur} ({sell['change']})." if sell else ""
+    sell, buy = sell_trigger(verdict), verdict.get("next_buy")
+    stop = f" Sell if a day closes below {sell['price']:,.2f}{cur} ({sell['change']})." if sell else " Sell only at STAY OUT."
     back = f" The rules turn positive above {buy['price']:,.2f}{cur} ({buy['change']})." if buy else ""
     if action in ("BUY / HOLD", "HOLD"):
         return "Keep it." + stop
     if action == "WAIT":
-        return "Don't add: the trend is weak. Consider reducing or a tight stop." + stop + back
+        return "Don't add, but keep what you own." + stop + back
     if action == "STAY OUT":
-        return "The rules are out of this market. Consider selling or protecting it with a stop." + back
+        return "The rules are out of this market. Consider selling." + back
     return "Not enough price history for advice yet."
 
 
@@ -117,7 +118,8 @@ def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict
         verdict = st.get("verdict")
         if verdict:
             row |= {"action": verdict["action"], "advice": advice(verdict["action"], verdict, info["currency"])}
-            row["stop"] = verdict["next_sell"]["price"] if verdict.get("next_sell") else None
+            sell = sell_trigger(verdict)
+            row["stop"] = sell["price"] if sell else None
         if asset_class is not None:
             row["plan"] = position_plan(p, asset_class, row["stop"])
         if not settings.personal_advice:

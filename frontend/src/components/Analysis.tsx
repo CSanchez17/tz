@@ -60,8 +60,8 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
         </div>
         <p className="muted">
           <b>What to do</b> sums up four researched daily strategies on the last closed day: <b>BUY / HOLD</b> (3-4
-          rules long, trend up), <b>HOLD</b> (2 long: keep, don't add), <b>WAIT</b> (1 long: don't buy yet),{" "}
-          <b>STAY OUT</b> (none long). Click a row for the reason and the exact prices that would trigger the next buy or
+          rules long, trend up), <b>HOLD</b> (2 long: keep, don't add), <b>WAIT</b> (1 long: don't buy more, keep what you own),{" "}
+          <b>STAY OUT</b> (none long: sell). Click a row for the reason and the exact prices that would trigger the next buy or
           sell, or "Chart" for the full chart. Updated once a day after the close. Not investment advice; compare each symbol on the Performance tab.
         </p>
         {error && <p className="error">{error}</p>}

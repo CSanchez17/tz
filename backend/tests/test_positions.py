@@ -6,8 +6,18 @@ VERDICT = {"next_sell": {"price": 95.0, "change": "-5.0%"}, "next_buy": {"price"
 def test_advice_follows_the_verdict():
     assert advice("HOLD", VERDICT, "USD") == "Keep it. Sell if a day closes below 95.00 (-5.0%)."
     assert "Consider selling" in advice("STAY OUT", VERDICT, "EUR") and "110.00 EUR" in advice("STAY OUT", VERDICT, "EUR")
-    assert advice("WAIT", VERDICT, "USD").startswith("Don't add")
+    assert advice("WAIT", VERDICT, "USD").startswith("Don't add, but keep what you own. Sell if a day closes below 95.00")
     assert advice("N/A", {}, "USD").startswith("Not enough")
+
+
+def test_sell_level_only_when_the_verdict_becomes_stay_out():
+    def verdict(after: str) -> dict:
+        return VERDICT | {"scenarios": [{"case": "below", "action_after": after}]}
+
+    assert "closes below 95.00" in advice("WAIT", verdict("STAY OUT"), "USD")
+    for action, after in (("HOLD", "WAIT"), ("BUY / HOLD", "HOLD")):
+        text = advice(action, verdict(after), "USD")
+        assert "95.00" not in text and "Sell only at STAY OUT" in text
 
 
 def test_personal_advice_can_be_switched_off(monkeypatch):

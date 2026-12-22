@@ -16,7 +16,7 @@ test.describe("portfolio", () => {
 
     const row = main.getByTestId("position-DEMO");
     await expect(row).toContainText("BUY / HOLD");
-    await expect(row).toContainText(/Keep it\. Sell if a day closes below [\d.]+/);
+    await expect(row).toContainText("Keep it. Sell only at STAY OUT.");
     await expect(row.locator("td.up")).toContainText(/\+1\d\d\.\d+ \(\+1\d\.\d+%\)/); // bought at 100, now ~115
     await expect(main.getByRole("table", { name: "Positions" })).toContainText("Total USD");
 

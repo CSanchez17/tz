@@ -31,7 +31,7 @@ def say(s: dict, **kw) -> str:
         "A daily close below 95.00, 5.0 percent lower, would be a sell signal, but the verdict would stay buy or hold."),
     (2, "Apple: hold. 2 of 4 rules are positive. Keep what you own, no new buy. "
         "A daily close above 110.00, 10.0 percent higher, would change it to buy or hold."),
-    (1, "Apple: wait. 1 of 4 rules is positive. Don't buy yet. "
+    (1, "Apple: wait. 1 of 4 rules is positive. Don't buy more, keep what you own. "
         "A daily close above 110.00, 10.0 percent higher, would change it to hold, not yet to buy."),
     (0, "Apple: stay out. 0 of 4 rules are positive. Don't buy until the rules turn. "
         "A daily close above 110.00, 10.0 percent higher, would change it to wait, not yet to buy."),
@@ -49,7 +49,7 @@ def test_saved_prices_give_no_action():
 def test_position_signals_and_sold_edition():
     text = say(state(1, today=["SELL: RSI2"]), pnl_pct=-3.21)
     assert "The last close gave a sell signal." in text
-    assert text.endswith("You own it, down 3.2 percent. Don't add to it, and protect it with a stop.")
+    assert text.endswith("You own it, down 3.2 percent. Keep it, but don't add to it.")
     sold = say(state(1), pnl_pct=-3.21, personal=False)
     assert sold.startswith("Apple: the rules say wait.") and "You own" not in sold
 

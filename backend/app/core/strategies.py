@@ -167,7 +167,7 @@ def _guidance(action: Action, close: float, p: Positions, entry_px: float | None
         level = f" Exit on a daily close below {exit_lvl:.2f} ({(exit_lvl / close - 1) * 100:+.1f}% away)." if exit_lvl == exit_lvl else ""
         return "Stay long." + level + gain
     if action == "SELL":
-        return f"Exit signal at the close ({close:.2f}). Close the position or tighten the stop."
+        return f"Exit signal of this rule at the close ({close:.2f}). Sell when no rule is long any more (STAY OUT)."
     trigger = f" A daily close above {entry_lvl:.2f} ({(entry_lvl / close - 1) * 100:+.1f}%) would trigger a buy." if entry_lvl == entry_lvl else ""
     return "Stay out." + trigger
 
@@ -307,6 +307,7 @@ def _pct(x: float) -> float:
 
 
 def _classify(longs: int, n: int) -> tuple[str, str, str]:
+    """Buy at BUY / HOLD, sell only at STAY OUT. Selling already at WAIT gave up more in missed rises than it saved."""
     share = longs / n
     if share >= 0.75:
         return (
@@ -317,16 +318,22 @@ def _classify(longs: int, n: int) -> tuple[str, str, str]:
     if share >= 0.5:
         return "HOLD", f"Mixed: {longs} of {n} rules are long", "Keep what you own. No new buy until more rules agree."
     if longs:
-        return "WAIT", f"Weak: only {longs} of {n} rules are long", "Don't buy yet. Wait for the trend rules to turn."
-    return "STAY OUT", f"No rule is long (0 of {n})", "Stay out. Buy only after a buy signal below."
+        return "WAIT", f"Weak: only {longs} of {n} rules are long", "Don't buy more. Keep what you own; sell only at STAY OUT."
+    return "STAY OUT", f"No rule is long (0 of {n})", "Sell what you own and stay out. Buy only at BUY / HOLD."
 
 
 MEANING = {
     "BUY / HOLD": "buying or holding is in line with the rules",
     "HOLD": "keep what you own, no new buy",
-    "WAIT": "don't buy, consider protecting what you own",
-    "STAY OUT": "stay out or sell",
+    "WAIT": "don't buy more, keep what you own",
+    "STAY OUT": "sell and stay out",
 }
+
+
+def sell_trigger(v: dict) -> dict | None:
+    """The close that turns the verdict into a sale; None while another rule would still be long below it."""
+    after = next((s["action_after"] for s in v.get("scenarios", []) if s["case"] == "below"), "STAY OUT")
+    return v.get("next_sell") if after == "STAY OUT" else None
 
 
 def _scenarios(action: str, longs: int, n: int, next_buy: dict | None, next_sell: dict | None) -> list[dict]:

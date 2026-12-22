@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import AssetClass, settings
+from app.core.strategies import sell_trigger
 from app.db.models import Position, SmartAlert, TargetWeight, VerdictState
 from app.services import analysis, events
 from app.services.market_provider import get_bars
@@ -70,7 +71,8 @@ def position_alerts(db: Session, watchlist: dict[str, AssetClass], rows: dict[st
         if ac is None:
             continue
         v = (rows.get(p.symbol) or {}).get("verdict") or {}
-        rule_exit = v["next_sell"]["price"] if v.get("next_sell") else None
+        sell = sell_trigger(v)
+        rule_exit = sell["price"] if sell else None
         plan = position_plan(p, ac, rule_exit)
         bar = (rows.get(p.symbol) or {}).get("bar_ts", today.isoformat())[:10]
         if plan:
