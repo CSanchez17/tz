@@ -147,21 +147,21 @@ test.describe("dashboard", () => {
     await expect(donchian).toContainText("55-day high");
   });
 
-  test("technical analysis is visible under the chart without scrolling", async ({ page }) => {
+  test("the chart takes most of the screen and what to do now is visible under it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await page.getByTestId("watch-BREAKOUT").click();
     const ta = page.getByRole("region", { name: "Technical analysis" });
     await expect(ta.getByRole("heading", { name: /Technical analysis · BREAKOUT/ })).toBeVisible();
-    await expect(ta.getByTestId("strategy-trend_sma200")).toBeInViewport();
     const todo = ta.getByLabel("What to do now");
+    await expect(todo.getByText("BUY / HOLD").first()).toBeInViewport();
     await expect(todo).toContainText("BUY / HOLD");
     await expect(todo).toContainText("Signal today: BUY: Trend filter");
     await expect(todo).toContainText(/Close below [\d.]+/);
     const chart = await page.getByTestId("chart").boundingBox();
     const box = await ta.boundingBox();
     expect(box!.y).toBeGreaterThan(chart!.y + chart!.height - 1);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+    expect(chart!.height).toBeGreaterThanOrEqual(900 * 0.45);
   });
 
   test("switching symbols clears the old chart and shows the new one", async ({ page }) => {

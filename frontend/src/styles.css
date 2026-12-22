@@ -127,7 +127,7 @@ summary { cursor: pointer; }
   .grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .col { min-width: 0; }
   .card.grow { flex: none; }
-  .chart, .chart-wrap { min-height: 340px; }
+  .chart, .chart-wrap { min-height: max(340px, 50vh); }
   .levels, .kpis, .tiles { grid-template-columns: 1fr 1fr; }
   .live span:last-child { display: none; }
   nav.tabs { max-width: 100%; overflow-x: auto; }
@@ -263,7 +263,8 @@ button.notify.denied { color: #f87171; }
 .ta-grid p.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ta-grid li { padding: 6px 9px; }
 .ta-card .verdict-box { margin-bottom: 8px; }
-.chart-card { min-height: 340px; }
+/* The centre column scrolls, so the chart takes most of the screen height; "What to do now" stays visible below it. */
+.chart-card { min-height: max(340px, 62vh); }
 
 /* portfolio */
 .position-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0 14px; }

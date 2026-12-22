@@ -13,7 +13,11 @@ async function openChart(page: Page) {
   const chart = page.getByTestId("chart");
   await expect(chart).not.toHaveAttribute("data-candles", "0");
   await expect(chart).toHaveAttribute("data-drawings", /\d+/);
-  await chart.scrollIntoViewIfNeeded(); // below the fold on a phone
+  // Below the fold on a phone. Bring the tools and the chart into view together, so that pressing a tool does not scroll.
+  await page.getByTestId("chart-card").evaluate((card) => {
+    const header = document.querySelector("header")!.getBoundingClientRect().height;
+    window.scrollBy(0, card.getBoundingClientRect().top - header);
+  });
   return { chart, box: (await chart.boundingBox())! };
 }
 
