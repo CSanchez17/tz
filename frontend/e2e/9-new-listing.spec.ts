@@ -21,6 +21,10 @@ test.describe("new listing (recent IPO)", () => {
 
       await page.goto("/");
       await page.getByTestId("watch-NEWIPO").click();
+      // The average that cannot exist yet says why instead of looking like a drawn line.
+      const levels = page.getByRole("list", { name: "Chart levels" });
+      await expect(levels).toContainText("EMA 200: needs 200 candles, only 21 so far");
+      await expect(levels).not.toContainText("EMA 20:");
       const ta = page.getByRole("region", { name: "Technical analysis" });
       await expect(ta.getByLabel("What to do now")).toContainText("New listing: new high since the listing, but stretched");
       await expect(ta.getByTestId("new-listing")).toContainText("21 sessions");

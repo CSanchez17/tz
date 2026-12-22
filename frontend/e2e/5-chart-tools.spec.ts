@@ -1,6 +1,52 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
+
+/** Share of the chart's width where a line of this color is really painted. */
+const painted = (chart: Locator, rgb: [number, number, number]) =>
+  chart.evaluate((el, [r, g, b]) => {
+    const columns = new Set<number>();
+    let width = 1;
+    for (const c of el.querySelectorAll("canvas")) {
+      if (c.width < 200) continue; // the price axis
+      width = c.width;
+      const px = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 0; i < px.length; i += 4)
+        if (px[i + 3] > 200 && Math.abs(px[i] - r) + Math.abs(px[i + 1] - g) + Math.abs(px[i + 2] - b) < 12) columns.add((i / 4) % c.width);
+    }
+    return columns.size / width;
+  }, rgb);
+const EMA200: [number, number, number] = [167, 139, 250];
 
 test.describe("chart tools", () => {
+  for (const [device, viewport] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 412, height: 839 }]] as const) {
+    test(`the EMA 200 line is clearly drawn in every view on a ${device}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      await page.getByTestId("watch-DEMOCOIN/USD").click(); // no setup, so no level labels over the line
+      const chart = page.getByTestId("chart");
+      for (const view of ["1h", "1d", "1M", "1Y", "All"]) {
+        await page.getByRole("group", { name: "Timeframe" }).getByRole("button", { name: view, exact: true }).click();
+        await expect(chart).not.toHaveAttribute("data-candles", "0");
+        // All starts before the average has its first 200 weeks
+        await expect.poll(() => painted(chart, EMA200), { message: view }).toBeGreaterThan(view === "All" ? 0.45 : 0.8);
+      }
+    });
+  }
+
+  test("a price axis stretched by hand does not hide the next symbol", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-DEMO").click();
+    const chart = page.getByTestId("chart");
+    await expect(chart).not.toHaveAttribute("data-candles", "0");
+    const box = (await chart.boundingBox())!;
+    const x = box.x + box.width - 20;
+    await page.mouse.move(x, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(x, box.y + 20, { steps: 5 });
+    await page.mouse.up();
+    await page.getByTestId("watch-DEMOCOIN/USD").click();
+    await expect.poll(() => painted(chart, EMA200)).toBeGreaterThan(0.8);
+  });
+
   test("measure tool shows the change between two clicked points", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("watch-DEMO").click();

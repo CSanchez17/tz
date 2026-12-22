@@ -10,6 +10,7 @@ import {
   type AutoscaleInfo,
   type IChartApi,
   type IPriceLine,
+  type LineWidth,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
   type Time,
@@ -36,24 +37,26 @@ interface Indicator {
   id: string;
   name: string;
   pane: "price" | "rsi" | "macd" | "volume";
-  lines: { key: Key; color: string; histogram?: boolean; dashed?: boolean }[];
+  bars?: number; // candles needed before the first value exists
+  lines: { key: Key; color: string; histogram?: boolean; dashed?: boolean; width?: LineWidth }[];
 }
 
 // Chart indicators the user can switch on; values come warmed up from /api/candles.
 const INDICATORS: Indicator[] = [
-  { id: "ema20", name: "EMA 20", pane: "price", lines: [{ key: "ema20", color: "#f59e0b" }] },
-  { id: "ema50", name: "EMA 50", pane: "price", lines: [{ key: "ema50", color: "#22d3ee" }] },
-  { id: "ema200", name: "EMA 200", pane: "price", lines: [{ key: "ema200", color: "#a78bfa" }] },
-  { id: "sma50", name: "SMA 50", pane: "price", lines: [{ key: "sma50", color: "#38bdf8", dashed: true }] },
-  { id: "sma200", name: "SMA 200", pane: "price", lines: [{ key: "sma200", color: "#f472b6", dashed: true }] },
+  { id: "ema20", name: "EMA 20", pane: "price", bars: 20, lines: [{ key: "ema20", color: "#f59e0b" }] },
+  { id: "ema50", name: "EMA 50", pane: "price", bars: 50, lines: [{ key: "ema50", color: "#22d3ee" }] },
+  { id: "ema200", name: "EMA 200", pane: "price", bars: 200, lines: [{ key: "ema200", color: "#a78bfa", width: 3 }] },
+  { id: "sma50", name: "SMA 50", pane: "price", bars: 50, lines: [{ key: "sma50", color: "#38bdf8", dashed: true }] },
+  { id: "sma200", name: "SMA 200", pane: "price", bars: 200, lines: [{ key: "sma200", color: "#f472b6", dashed: true }] },
   {
     id: "bb",
     name: "Bollinger Bands (20, 2)",
     pane: "price",
+    bars: 20,
     lines: [
-      { key: "bb_upper", color: "#64748b" },
-      { key: "bb_mid", color: "#475569", dashed: true },
-      { key: "bb_lower", color: "#64748b" },
+      { key: "bb_upper", color: "#94a3b8" },
+      { key: "bb_mid", color: "#94a3b8", dashed: true },
+      { key: "bb_lower", color: "#94a3b8" },
     ],
   },
   { id: "volume", name: "Volume (buy/sell estimate)", pane: "volume", lines: [] },
@@ -62,8 +65,9 @@ const INDICATORS: Indicator[] = [
     id: "macd",
     name: "MACD (12, 26, 9)",
     pane: "macd",
+    bars: 26,
     lines: [
-      { key: "macd_hist", color: "#334155", histogram: true },
+      { key: "macd_hist", color: "#64748b", histogram: true },
       { key: "macd", color: "#60a5fa" },
       { key: "macd_signal", color: "#f97316" },
     ],
@@ -293,6 +297,8 @@ export default function TradingChart({ symbol, name, record, currency: native = 
       from = data.findIndex((d) => d.time >= start);
     }
     setVisible(n - from);
+    // A price axis stretched by hand stays fixed: the next symbol's candles and averages would be out of view.
+    chart.current?.priceScale("right").applyOptions({ autoScale: true });
     chart.current?.timeScale().setVisibleLogicalRange({ from, to: n + (n - from) * 0.06 });
   }, [data, view]);
 
@@ -317,7 +323,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           ? c.addSeries(HistogramSeries, { ...common, color: l.color }, paneIndex)
           : c.addSeries(
               LineSeries,
-              { ...common, color: l.color, lineWidth: 1, lineStyle: l.dashed ? LineStyle.Dashed : LineStyle.Solid },
+              { ...common, color: l.color, lineWidth: l.width ?? 2, lineStyle: l.dashed ? LineStyle.Dashed : LineStyle.Solid },
               paneIndex,
             );
         series.setData(points);
@@ -721,6 +727,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           <li key={i.id}>
             <i style={{ background: i.lines[0].color }} />
             {i.name}
+            {i.bars && loaded > 0 && loaded < i.bars && `: needs ${i.bars} candles, only ${loaded} so far`}
           </li>
         ))}
       </ul>
