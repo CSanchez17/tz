@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from app.config import AssetClass, symbol_info
 from app.core import young_listing
-from app.core.strategies import STRATEGIES, current_states, events, verdict
+from app.core.strategies import STRATEGIES, current_states, deep_fall_state, events, verdict
 from app.services.market_hours import session_after
 from app.services.market_provider import get_bars, is_current
 
@@ -45,6 +45,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "long_count": sum(s["in_position"] for s in states),
         "ready_count": sum(s["ready"] for s in states),
         "strategies": states,
+        "test_signal": deep_fall_state(daily, asset_class),
         "events": events(daily),
     }
 

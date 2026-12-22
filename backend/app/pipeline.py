@@ -14,7 +14,7 @@ from app.config import AssetClass, settings
 from app.core.indicators import add_features
 from app.core.outcome import simulate
 from app.core.playbook import EventContext, build_signal
-from app.core.strategies import BY_ID, current_states
+from app.core.strategies import BY_ID, DEEP_FALL, current_states, deep_fall_state
 from app.core.risk_engine import evaluate
 from app.db.models import SignalRecord, StrategyAlert
 from app.schemas.trade_signal import TradeSignal
@@ -59,6 +59,46 @@ def scan_strategies(db: Session, symbol: str, asset_class: AssetClass) -> list[S
             continue
         new.append(alert)
     return new
+
+
+def record_test_signal(db: Session, symbol: str, asset_class: AssetClass) -> None:
+    """Record the rule on trial for the paper record; it sends no alert.
+
+    A buy counts only on the day it appears. A sale is also recorded late, at the latest close, if the app was off on
+    the day itself, so that no pretend trade stays open by mistake.
+    """
+    daily = get_bars(symbol, asset_class, "1d", 1500)
+    st = deep_fall_state(daily, asset_class)
+    if st is None:
+        return
+    last = db.scalar(
+        select(StrategyAlert)
+        .where(StrategyAlert.strategy == DEEP_FALL.id, StrategyAlert.symbol == symbol)
+        .order_by(StrategyAlert.bar_ts.desc())
+        .limit(1)
+    )
+    is_open = last is not None and last.action == "BUY"
+    if st["started"] and not is_open:
+        action = "BUY"
+    elif is_open and not st["in_position"]:
+        action = "SELL"
+    else:
+        return
+    db.add(
+        StrategyAlert(
+            strategy=DEEP_FALL.id,
+            symbol=symbol,
+            asset_class=asset_class,
+            bar_ts=daily.index[-1].to_pydatetime(),
+            action=action,
+            price=float(daily["close"].iloc[-1]),
+            guidance=f"Test signal, not advice. 14-day RSI {st['rsi']:.0f}.",
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError:  # this bar is already recorded
+        db.rollback()
 
 
 def alert_text(a: StrategyAlert) -> str:

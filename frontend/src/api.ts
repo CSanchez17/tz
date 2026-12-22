@@ -192,6 +192,8 @@ export interface AnalysisRow {
   long_count?: number;
   ready_count?: number;
   strategies?: Pick<StrategyState, "id" | "name" | "action" | "in_position" | "guidance" | "ready">[];
+  /** Rule on trial (deep fall); not part of the advice. Null for crypto, indices and short histories. */
+  test_signal?: { in_position: boolean; started: boolean; since: string | null; rsi: number } | null;
 }
 
 export interface BacktestStats {

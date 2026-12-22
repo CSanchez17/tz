@@ -296,6 +296,24 @@ test.describe("dashboard", () => {
     await expect(row).toContainText(/[+-]?\d+\.\d{2}% so far/);
   });
 
+  test("the deep-fall signal on trial is marked as a test and leaves the advice alone", async ({ page }) => {
+    await page.route("**/api/analysis", async (route) => {
+      const rows = await (await route.fetch()).json();
+      const row = rows.find((r: { symbol: string }) => r.symbol === "DEMO");
+      row.test_signal = { in_position: true, started: false, since: "2026-12-10T00:00:00+00:00", rsi: 38.2 };
+      await route.fulfill({ json: rows });
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Analysis" }).click();
+    const row = page.getByTestId("analysis-DEMO");
+    await expect(row).toContainText("Test: deep fall");
+    await expect(page.getByTestId("analysis-DEMOCOIN/USD")).not.toContainText("Test: deep fall");
+    await row.click();
+    const list = page.getByRole("list", { name: "What to do: DEMO" });
+    await expect(list).toContainText("14-day RSI closes above 50 (now 38)");
+    await expect(list).toContainText("not part of the advice above");
+  });
+
   test("public track record shows every alert and setup, and nothing personal", async ({ page, request }) => {
     await request.post("/api/scan", { data: {} });
     const rec = await (await request.get("/api/track-record")).json();

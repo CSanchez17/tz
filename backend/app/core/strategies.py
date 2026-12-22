@@ -155,6 +155,41 @@ STRATEGIES: list[Strategy] = [
 BY_ID = {s.id: s for s in STRATEGIES}
 
 
+def _deep_fall(df: pd.DataFrame) -> Positions:
+    r14 = rsi(df["close"], 14)
+    held = pd.Series(np.select([r14 < 30, r14 > 50], [1.0, 0.0], np.nan), index=df.index).ffill() == 1
+    nan = pd.Series(np.nan, index=df.index)
+    return Positions(held, nan, nan)
+
+
+# On trial: recorded as pretend trades only. Not in STRATEGIES, so it never counts in the verdict and never sends an alert.
+DEEP_FALL = Strategy(
+    "test_deep_fall",
+    "Deep fall (test)",
+    "Mean reversion",
+    "Buy when the 14-day RSI closes below 30, sell when it closes above 50. Stocks and ETFs only.",
+    "Own test on 204 markets: helped stocks and funds on average, with larger worst losses and about a 13% chance of being luck.",
+    "",
+    _deep_fall,
+)
+
+
+def deep_fall_state(daily: pd.DataFrame, asset_class: str) -> dict | None:
+    """State of the rule on trial, or None where it does not apply (crypto, indices, short history)."""
+    if asset_class not in ("STOCK", "ETF") or len(daily) < DEEP_FALL.min_bars:
+        return None
+    held = DEEP_FALL.positions(daily).held
+    now, before = bool(held.iloc[-1]), bool(held.iloc[-2])
+    since = held[~held].index.max() if now else None
+    first = held.index[held.index > since][0] if now and since is not None else None
+    return {
+        "in_position": now,
+        "started": now and not before,
+        "since": first.isoformat() if first is not None else None,
+        "rsi": round(float(rsi(daily["close"], 14).iloc[-1]), 1),
+    }
+
+
 def _guidance(action: Action, close: float, p: Positions, entry_px: float | None, since: str | None = None) -> str:
     exit_lvl, entry_lvl = p.exit_level.iloc[-1], p.entry_level.iloc[-1]
     if action == "BUY":

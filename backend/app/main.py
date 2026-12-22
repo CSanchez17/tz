@@ -523,7 +523,8 @@ def list_smart_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_
 
 @app.get("/api/alerts")
 def list_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
-    q = select(StrategyAlert).order_by(desc(StrategyAlert.bar_ts), desc(StrategyAlert.id)).limit(limit)
+    q = select(StrategyAlert).where(StrategyAlert.strategy != strategies.DEEP_FALL.id)
+    q = q.order_by(desc(StrategyAlert.bar_ts), desc(StrategyAlert.id)).limit(limit)
     if (visible := _visible_symbols(uid)) is not None:
         q = q.where(StrategyAlert.symbol.in_(visible))
     return [a.to_dict() for a in db.scalars(q)]
@@ -579,8 +580,11 @@ def performance(db: Session = Depends(get_db)) -> dict:
     }
 
 
-def _paper(db: Session) -> dict:
-    alerts = [a.to_dict() for a in db.scalars(select(StrategyAlert).order_by(StrategyAlert.bar_ts, StrategyAlert.id))]
+def _paper(db: Session, with_test: bool = False) -> dict:
+    q = select(StrategyAlert).order_by(StrategyAlert.bar_ts, StrategyAlert.id)
+    if not with_test:
+        q = q.where(StrategyAlert.strategy != strategies.DEEP_FALL.id)
+    alerts = [a.to_dict() for a in db.scalars(q)]
     for a in alerts:
         a["bar_ts"], a["created_at"] = a["bar_ts"].isoformat(), a["created_at"].isoformat()
     held = {a["symbol"]: a["asset_class"] for a in alerts}
@@ -592,13 +596,14 @@ def _paper(db: Session) -> dict:
         except Exception:
             log.warning("no last price for %s", symbol, exc_info=True)
             last[symbol] = None
-    return paper.record(alerts, last, {s.id: s.name for s in strategies.STRATEGIES})
+    return paper.record(alerts, last, {s.id: s.name for s in (*strategies.STRATEGIES, strategies.DEEP_FALL)})
 
 
 @app.get("/api/paper")
 def paper_record(db: Session = Depends(get_db)) -> dict:
-    """Every live strategy BUY/SELL alert replayed as a pretend trade, to see whether following them makes money."""
-    return _paper(db)
+    """Every live strategy BUY/SELL alert replayed as a pretend trade, to see whether following them makes money.
+    Includes the rule on trial; the public track record does not."""
+    return _paper(db, with_test=True)
 
 
 @app.get("/api/track-record")

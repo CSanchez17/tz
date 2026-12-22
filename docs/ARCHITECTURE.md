@@ -285,6 +285,10 @@ machine; the same code gives the live state (BUY / SELL / HOLD / WAIT with the p
 Data-snooping-corrected studies (Zarrabi et al. 2023, 6,406 rules, 41 indices) find no persistent edge for simple
 rules on stock indices after costs, so the UI shows each strategy's backtest per symbol and how many agree.
 
+**On trial:** `DEEP_FALL` (buy when RSI(14) closes below 30, sell when it closes above 50; stocks and ETFs only). The scan
+stores its trades in `strategy_alerts` as `test_deep_fall` for the paper record, and the Analysis tab marks it as a test.
+It never counts in the verdict, sends no alert and is left out of `/api/alerts` and the public track record.
+
 ---
 
 ## 6. Contracts

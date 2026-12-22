@@ -117,6 +117,11 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                               {r.verdict?.today.map((t) => (
                                 <TodayMarker key={t} text={t} />
                               ))}
+                              {r.test_signal?.in_position && (
+                                <span className="today-marker muted" title="A signal on trial. It is not part of the advice.">
+                                  Test: deep fall
+                                </span>
+                              )}
                             </td>
                             {COLUMNS.map(([id]) => {
                               const s = byId[id];
@@ -161,6 +166,16 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                                   <strong>{s.name}:</strong> <span className="num">{s.guidance}</span>
                                 </li>
                               ))}
+                              {r.test_signal?.in_position && (
+                                <li>
+                                  <span className="badge">TEST</span> <strong>Deep fall:</strong>{" "}
+                                  <span className="num">
+                                    Would own it{r.test_signal.since ? ` since ${day(r.test_signal.since)}` : ""}, until the
+                                    14-day RSI closes above 50 (now {r.test_signal.rsi.toFixed(0)}). On trial, not part of the
+                                    advice above.
+                                  </span>
+                                </li>
+                              )}
                             </ul>
                           </td>
                         </tr>
