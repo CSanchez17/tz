@@ -1,25 +1,38 @@
 /** Reads text aloud with the browser's own voice. Opt-in per browser; the choice is kept in localStorage. */
 const SPEAK_KEY = "traderz.speak";
-const HEARD_KEY = "traderz.heard";
+const HEARD_KEY = "traderz.heardParts";
+const PARTS_KEY = "traderz.speakParts";
 
 export const canSpeak = () => "speechSynthesis" in window;
 export const speakOn = () => localStorage.getItem(SPEAK_KEY) === "1";
 export const setSpeakOn = (on: boolean) => (on ? localStorage.setItem(SPEAK_KEY, "1") : localStorage.removeItem(SPEAK_KEY));
 
-const today = () => new Date().toDateString();
+/** Parts of the summary in the order they are spoken: from the big picture to what to do now. */
+export const PARTS = ["month", "week", "day"] as const;
+export type Part = (typeof PARTS)[number];
 
-/** Today's fully played summaries: symbol -> brief key. */
-function heard(): Record<string, string> {
+function read<T>(key: string, fallback: T): T {
   try {
-    const saved = JSON.parse(localStorage.getItem(HEARD_KEY) ?? "{}");
-    return saved.day === today() ? saved.keys : {};
+    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
   } catch {
-    return {};
+    return fallback;
   }
 }
-export const wasHeard = (symbol: string, key: string) => heard()[symbol] === key;
-export const markHeard = (symbol: string, key: string) =>
-  localStorage.setItem(HEARD_KEY, JSON.stringify({ day: today(), keys: { ...heard(), [symbol]: key } }));
+
+export const chosenParts = () => read<Part[]>(PARTS_KEY, ["day"]);
+export const setChosenParts = (parts: Part[]) => localStorage.setItem(PARTS_KEY, JSON.stringify(parts));
+
+/** What was already played to the end: symbol -> part -> key. The day part is due again every day. */
+type Heard = Record<string, Partial<Record<Part, string>>>;
+const stamp = (part: Part, key: string) => (part === "day" ? `${new Date().toDateString()} ${key}` : key);
+
+export const wasHeard = (symbol: string, part: Part, key: string) =>
+  read<Heard>(HEARD_KEY, {})[symbol]?.[part] === stamp(part, key);
+
+export function markHeard(symbol: string, part: Part, key: string) {
+  const all = read<Heard>(HEARD_KEY, {});
+  localStorage.setItem(HEARD_KEY, JSON.stringify({ ...all, [symbol]: { ...all[symbol], [part]: stamp(part, key) } }));
+}
 
 /** Browsers may load their voices only after the first request. */
 function voices(): Promise<SpeechSynthesisVoice[]> {

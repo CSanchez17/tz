@@ -248,6 +248,7 @@ button.notify.denied { color: #f87171; }
 .verdict-head small { color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; font-size: 11px; }
 .spoken { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; font-size: 13px; }
 .spoken label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.spoken-parts { display: flex; gap: 12px; padding: 0 12px; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
 .spoken p { flex-basis: 100%; margin: 0; }
 .verdict-today { margin: 6px 0 0; font-size: 13px; color: #fbbf24; }
 .scenarios { margin-top: 8px; border-top: 1px solid #1f2a3c; padding-top: 6px; }

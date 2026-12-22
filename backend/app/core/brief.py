@@ -4,8 +4,11 @@ Only words what the verdict, the calendar and the user's positions already say; 
 own. One list entry per sentence, because browsers cut off long speech.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
+import pandas as pd
+
+TREND_MONTHS = 10  # Faber's monthly trend rule: the month's close against the average of the last 10 month closes
 CURRENCY_WORDS = {"EUR": "euros"}  # US dollar prices are read without a unit
 BLOCKS_BUYS = {"fed", "cpi", "jobs", "earnings"}
 EVENT_WORDS = {
@@ -110,12 +113,15 @@ def _holding(action: str, pnl_pct: float) -> str:
     return f"You own it, {result}. {HOLDING.get(action, '')}".strip()
 
 
+def spoken_name(name: str) -> str:
+    return name.split(" (")[0]
+
+
 def brief(name: str, asset_class: str, currency: str, state: dict, today: date, event: dict | None = None,
           pnl_pct: float | None = None, headwind: bool = False, personal: bool = True) -> dict:
     """`state` is the result of analysis.strategy_states. `short` is for an asset already heard today; `key` changes
     when the full summary is worth hearing again."""
     v, action = state["verdict"], state["verdict"]["action"]
-    name = name.split(" (")[0]
     key = f"{action}{' saved' if state['stale'] else ''}"
     if state["stale"]:
         day = _day(datetime.fromisoformat(state["bar_ts"]).date(), today)
@@ -140,3 +146,49 @@ def brief(name: str, asset_class: str, currency: str, state: dict, today: date, 
     if personal and pnl_pct is not None:
         out.append(_holding(action, pnl_pct))
     return {"key": key, "short": f"{name}: still {_say(action)}.", "sentences": [s for s in out if s]}
+
+
+def _moved(change: float, up: str, down: str, flat: str) -> str:
+    return flat if abs(change) < 0.05 else f"{up if change > 0 else down} {abs(change):.1f} percent"
+
+
+def month_part(daily: pd.DataFrame, action: str, today: date) -> dict:
+    """Background from the last finished month: the long-term trend. `conflict` is said after the day part."""
+    months = daily.index.tz_localize(None).to_period("M")
+    closes = daily["close"].groupby(months).last()
+    closes = closes[closes.index < pd.Period(today, "M")]
+    if len(closes) < 2:
+        return {"key": "none", "conflict": None,
+                "sentences": ["Month: there are not enough finished months for a long-term trend yet."]}
+    last = closes.index[-1]
+    change = (closes.iloc[-1] / closes.iloc[-2] - 1) * 100
+    moved = f"{last:%B} closed " + _moved(change, "up", "down", "unchanged")
+    if len(closes) < TREND_MONTHS:
+        return {"key": str(last), "conflict": None,
+                "sentences": [f"Month: no long-term trend yet, that needs {TREND_MONTHS} finished months.", f"{moved}."]}
+    up = closes.iloc[-1] > closes.tail(TREND_MONTHS).mean()
+    conflict = None
+    if not up and action == "BUY / HOLD":
+        conflict = "But the long-term trend is down, so be careful with new buys."
+    elif up and action in ("WAIT", "STAY OUT"):
+        conflict = "The long-term trend is up, but most daily rules don't confirm it now."
+    return {"key": str(last), "conflict": conflict,
+            "sentences": [f"Month: the long-term trend is {'up' if up else 'down'}.",
+                          f"{moved}, {'above' if up else 'below'} its {TREND_MONTHS}-month average."]}
+
+
+def week_part(daily: pd.DataFrame, asset_class: str, currency: str, today: date) -> dict:
+    """Background from the last finished week: change, high and low. Stock weeks are finished on Saturday."""
+    weeks = daily.index.tz_localize(None).to_period("W-SUN")
+    table = daily.groupby(weeks).agg({"high": "max", "low": "min", "close": "last"})
+    current = today if asset_class == "CRYPTO" else today + timedelta(days=2)
+    table = table[table.index < pd.Period(current, "W-SUN")]
+    if len(table) < 2:
+        return {"key": "none", "sentences": ["Week: there are not enough finished weeks yet."]}
+    w = table.iloc[-1]
+    change = (w["close"] / table["close"].iloc[-2] - 1) * 100
+    place = (w["close"] - w["low"]) / (w["high"] - w["low"]) if w["high"] > w["low"] else 0.5
+    near = " and closed near its high" if place >= 0.75 else " and closed near its low" if place <= 0.25 else ""
+    return {"key": str(table.index[-1].start_time.date()),
+            "sentences": [f"Week: last week {_moved(change, 'rose', 'fell', 'ended unchanged')}{near}.",
+                          f"The high was {_price(w['high'], currency)}, the low {_price(w['low'], currency)}."]}

@@ -376,14 +376,19 @@ def get_buy_plan(symbol: str, uid: int = UserId) -> dict:
 
 @app.get("/api/brief")
 def get_brief(symbol: str, db: Session = Depends(get_db), uid: int = UserId) -> dict:
-    """Short summary to read aloud: what to do now, why, what would change it, what is coming up."""
+    """Short summary to read aloud: what to do now, why, what would change it, what is coming up. `week` and `month`
+    are the background from the last finished week and month (none while only saved prices are available)."""
     ac = wl_service.current(uid)[_known(symbol, uid)]
     state = analysis.strategy_states(symbol, ac)
     now = settings.demo_now or datetime.now(timezone.utc)
     today = now.date()
-    event = pnl_pct = None
+    info = symbol_info(symbol, ac)
+    event = pnl_pct = week = month = None
     headwind = False
     if not state["stale"]:
+        daily = get_bars(symbol, ac, "1d", analysis.DAILY_BARS)
+        week = brief.week_part(daily, ac, info["currency"], today)
+        month = brief.month_part(daily, state["verdict"]["action"], today)
         upcoming = events.calendar({symbol: ac}, today, today + timedelta(days=3))
         event = brief.next_event(upcoming, symbol, ac, now)
         if state["verdict"]["action"] == "BUY / HOLD":
@@ -394,10 +399,9 @@ def get_brief(symbol: str, db: Session = Depends(get_db), uid: int = UserId) -> 
                 quote = quotes({symbol: ac})[symbol]
                 last = quote["last"] if quote else state["close"]
                 pnl_pct = (sum(p.quantity for p in rows) * last / cost - 1) * 100
-    info = symbol_info(symbol, ac)
-    name = wl_service.names(uid).get(symbol, info["name"])
-    return {"symbol": symbol} | brief.brief(name, ac, info["currency"], state, today, event, pnl_pct, headwind,
-                                            settings.personal_advice)
+    name = brief.spoken_name(wl_service.names(uid).get(symbol, info["name"]))
+    day = brief.brief(name, ac, info["currency"], state, today, event, pnl_pct, headwind, settings.personal_advice)
+    return {"symbol": symbol, "name": name, "day": day, "week": week, "month": month}
 
 
 @app.post("/api/positions", status_code=201)

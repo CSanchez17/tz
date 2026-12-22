@@ -150,12 +150,17 @@ export interface YoungListing {
   rules_ready: { id: string; name: string; bars: number; date: string | null }[];
 }
 
-/** Summary to read aloud, one entry per sentence. */
+/** Summary to read aloud, one entry per sentence. A part's `key` changes when it is worth hearing again. */
+export interface BriefPart {
+  key: string;
+  sentences: string[];
+}
 export interface Brief {
   symbol: string;
-  key: string; // changes when the full summary is worth hearing again
-  short: string;
-  sentences: string[];
+  name: string; // the day part starts with "name: "
+  day: BriefPart & { short: string };
+  week: BriefPart | null; // null: only saved prices
+  month: (BriefPart & { conflict: string | null }) | null;
 }
 
 export interface Strategies {

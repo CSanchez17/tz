@@ -1,8 +1,9 @@
 from datetime import date, datetime, timedelta, timezone
 
+import pandas as pd
 import pytest
 
-from app.core.brief import brief, next_event
+from app.core.brief import brief, month_part, next_event, week_part
 from app.core.strategies import _classify, _scenarios
 from app.services import events
 
@@ -78,3 +79,46 @@ def test_new_listing_and_no_history():
                       "A daily close above 120.00, 4.0 percent higher, is the next level to watch.")
     s["verdict"] |= {"action": "N/A"}
     assert say(s) == "Apple: not enough price history yet, nothing to act on."
+
+
+def daily(closes: list[float], end: str, freq: str = "B") -> pd.DataFrame:
+    index = pd.date_range(end=end, periods=len(closes), freq=freq, tz="UTC")
+    return pd.DataFrame({"high": [c + 1 for c in closes], "low": [c - 1 for c in closes], "close": closes}, index=index)
+
+
+def test_month_part_uses_finished_months_only():
+    rising = daily([100 + i * 0.1 for i in range(300)], "2026-12-14")
+    m = month_part(rising, "BUY / HOLD", TODAY)
+    assert m["key"] == "2026-11" and m["conflict"] is None
+    assert m["sentences"][0] == "Month: the long-term trend is up."
+    assert m["sentences"][1].startswith("November closed up ") and m["sentences"][1].endswith("above its 10-month average.")
+    assert "daily rules don't confirm" in month_part(rising, "WAIT", TODAY)["conflict"]
+
+    crash = rising.copy()
+    crash.loc[crash.index >= "2026-12-01", "close"] = 1.0  # the running month does not count
+    assert month_part(crash, "BUY / HOLD", TODAY)["sentences"] == m["sentences"]
+
+    falling = daily([200 - i * 0.1 for i in range(300)], "2026-12-14")
+    down = month_part(falling, "BUY / HOLD", TODAY)
+    assert "trend is down" in down["sentences"][0] and "be careful with new buys" in down["conflict"]
+
+
+def test_month_and_week_of_a_new_listing():
+    y = daily([100.0] * 60, "2026-12-14")
+    assert month_part(y, "HOLD", TODAY)["sentences"] == [
+        "Month: no long-term trend yet, that needs 10 finished months.", "November closed unchanged."]
+    y = daily([100.0] * 3, "2026-12-14")
+    assert "not enough" in month_part(y, "WAIT", TODAY)["sentences"][0]
+    assert "not enough" in week_part(y, "STOCK", "USD", TODAY)["sentences"][0]
+
+
+def test_week_part_ends_on_friday_for_stocks_and_sunday_for_crypto():
+    closes = [100.0] * 5 + [101.0, 102.0, 103.0, 104.0, 105.0]  # two weeks, Friday 2026-12-11 last
+    stock = daily(closes, "2026-12-11")
+    w = week_part(stock, "STOCK", "EUR", date(2026, 12, 12))  # Saturday
+    assert w["key"] == "2026-12-07"
+    assert w["sentences"] == ["Week: last week rose 5.0 percent and closed near its high.",
+                              "The high was 106.00 euros, the low 100.00 euros."]
+    assert "not enough" in week_part(stock, "STOCK", "EUR", date(2026, 12, 11))["sentences"][0]  # Friday: still open
+    coin = daily([100.0] * 14 + [90.0] * 6, "2026-12-12", freq="D")
+    assert week_part(coin, "CRYPTO", "USD", date(2026, 12, 12))["key"] == "2026-11-30"  # Saturday: still open

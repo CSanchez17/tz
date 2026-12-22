@@ -73,7 +73,7 @@ timeline
 | "What to do" | Verdict per symbol, next buy/sell close, what the next close can change | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Planning | Market regime, staged buy plan, exit plan, target weights and rebalance alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Chart | Levels, rule arrows, indicators, measure tool, USD/EUR, full-size view, drawings saved per symbol | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
-| Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened; optional week and month background | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Portfolio | Positions, profit/loss, keep/sell advice | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Alerts | Strategy, stop, target, verdict change, earnings, gap, market events; browser notifications | [ARCHITECTURE §3](ARCHITECTURE.md#daily-strategies-and-alerts) |
 | Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |

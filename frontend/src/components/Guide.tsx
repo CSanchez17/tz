@@ -200,7 +200,10 @@ export default function Guide({ onStartTour }: Props) {
           <dd>
             Tick <b>Read aloud</b> in the Technical analysis card and each asset you open is summed up by voice: what to
             do now, why, which price would change it and what is coming up. In full once a day or when the verdict
-            changes, otherwise in one line. <b>Play summary</b> works at any time. The voice belongs to your browser or
+            changes, otherwise in one line. <b>Day</b>, <b>Week</b> and <b>Month</b> choose the parts: month is the long-term trend (last
+            finished month against its 10-month average), week is last week's change, high and low. Both are background,
+            only the day part says what to do, and each speaks by itself once per week or month. <b>Play summary</b>{" "}
+            reads every ticked part at any time. The voice belongs to your browser or
             device; it repeats what the rules say and is not a forecast.
           </dd>
           <dt>Scan now</dt>
