@@ -6,5 +6,5 @@ command -v docker >/dev/null || { echo "Docker is not installed or not on PATH."
 docker info >/dev/null 2>&1 || { echo "Docker is not running. Start it with: sudo systemctl start docker"; exit 1; }
 
 echo "Building the test image - slow the first time..."
-docker build -q -f tests.Dockerfile -t traderz-tests . >/dev/null
+docker build --network=host -q -f tests.Dockerfile -t traderz-tests . >/dev/null
 if docker run --rm traderz-tests; then echo; echo "ALL TESTS PASSED"; else echo; echo "SOME TESTS FAILED, see above"; exit 1; fi
