@@ -85,8 +85,8 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
           {data && <span className="chip">{data.positions.length}</span>}
         </div>
         <p className="muted">
-          Enter what you own. Each position gets its profit or loss and what the daily rules say to do with it: keep, sell
-          below a price, or consider selling. Stored only in your local database; nothing is sent to a broker.
+          Enter what you own. Each position gets its profit or loss
+          {personal && " and what the daily rules say to do with it: keep, sell below a price, or consider selling"}. Stored only in your local database; nothing is sent to a broker.
         </p>
         <form className="position-form" onSubmit={add} aria-label="Add position">
           <label>

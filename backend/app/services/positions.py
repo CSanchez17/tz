@@ -130,9 +130,10 @@ def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict
          "pnl_pct": round((t["value"] / t["cost"] - 1) * 100, 2) if t["cost"] else None}
         for c, t in sorted(totals.items())
     ]
-    try:
-        alloc = allocation(out, targets or {})
-    except Exception:
-        log.warning("allocation failed", exc_info=True)
-        alloc = None
+    alloc = None
+    if settings.personal_advice:  # "sell about 7,000 EUR" is computed from the user's own holdings
+        try:
+            alloc = allocation(out, targets or {})
+        except Exception:
+            log.warning("allocation failed", exc_info=True)
     return {"positions": out, "totals": total_rows, "allocation": alloc, "personal_advice": settings.personal_advice}
