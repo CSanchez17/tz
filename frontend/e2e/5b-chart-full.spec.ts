@@ -10,6 +10,18 @@ async function openChart(page: Page) {
 const canvasWidth = (page: Page) =>
   page.getByTestId("chart").locator("canvas").first().evaluate((c) => c.getBoundingClientRect().width);
 
+for (const [width, height] of [[390, 844], [390, 664], [1366, 768], [1920, 1080]]) {
+  test(`the chart does not cover the buttons under it at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openChart(page);
+    const chart = (await page.getByTestId("chart").boundingBox())!;
+    const rules = (await page.getByRole("group", { name: "Arrows for rule" }).boundingBox())!;
+    expect(rules.y).toBeGreaterThanOrEqual(chart.y + chart.height);
+    await page.getByRole("button", { name: "Momentum" }).click({ position: { x: 20, y: 3 } }); // its top edge
+    await expect(page.getByRole("button", { name: "Momentum" })).toHaveAttribute("aria-pressed", "true");
+  });
+}
+
 test.describe("full-size chart", () => {
   test("expands to fill the window and closes with Esc", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
