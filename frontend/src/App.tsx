@@ -256,6 +256,7 @@ export default function App({ account }: { account?: AppAccount }) {
                 currency={item?.currency}
                 saved={saved}
                 reloadKey={reloads}
+                newsKey={newsMarks}
               />
             )}
             {selected && <TechnicalAnalysis

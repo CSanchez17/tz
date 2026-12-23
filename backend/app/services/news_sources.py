@@ -45,6 +45,7 @@ FEED_DAYS = 7  # feeds of quiet sections go back months
 FILING_DAYS = 30
 FROM_FEEDS = 10  # headlines shown at most
 FILINGS = 3
+STORY_DAYS = timedelta(days=3)
 
 # What a headline must name when the asset's own name does not fit.
 US_MARKET = ["S&P 500", "Wall Street", "Dow", "US stocks", "stock market"]
@@ -135,13 +136,15 @@ def _time(n: dict) -> datetime:
 
 
 def merge(lists: list[list[dict]]) -> list[dict]:
-    """All headlines, newest first; the same story from two sources is shown once."""
+    """All headlines, newest first; the same story from two sources within three days is shown once."""
     out: list[dict] = []
-    seen: list[set[str]] = []
+    seen: list[tuple[datetime, set[str]]] = []
     for n in sorted((n for items in lists for n in items if n["headline"]), key=_time, reverse=True):
         words = set(re.findall(r"\w+", n["headline"].lower()))
-        if not any(len(words & s) >= 0.7 * len(words | s) for s in seen):
-            seen.append(words)
+        at = _time(n)
+        seen = [(t, s) for t, s in seen if t - at <= STORY_DAYS]
+        if not any(len(words & s) >= 0.7 * len(words | s) for _, s in seen):
+            seen.append((at, words))
             out.append(n)
     return out
 
@@ -185,8 +188,11 @@ def headlines(symbol: str, asset_class: AssetClass, name: str | None = None) -> 
 def marked(symbol: str, asset_class: AssetClass, name: str | None = None, own: dict[str, str] | None = None) -> list[dict]:
     """Headlines of all sources, each with its `tone`: good, bad or neutral for this asset. `own`: headline -> mark the
     user set by hand, which goes before the rules."""
+    return with_tone(headlines(symbol, asset_class, name), symbol, asset_class, name, own)
+
+
+def with_tone(news: list[dict], symbol: str, asset_class: AssetClass, name: str | None, own: dict[str, str] | None) -> list[dict]:
     own = own or {}
-    news = headlines(symbol, asset_class, name)
     names: list[str] = []
     if settings.data_mode != "demo":
         try:

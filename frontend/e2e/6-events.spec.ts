@@ -92,6 +92,34 @@ test.describe("events, news and exit alerts", () => {
     await expect(signal).toContainText("▼ Bad");
   });
 
+  test("news dots on the chart open the headlines of that candle", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-DEMO").click();
+    const card = page.getByTestId("chart-card");
+    const dots = card.getByTestId("news-dot");
+    const pop = card.getByRole("dialog", { name: "News of this candle" });
+    await expect(card.getByRole("button", { name: "Dec 14, 2026: 1 news, bad" })).toBeVisible();
+    await card.getByRole("button", { name: "Dec 14, 2026: 1 news, bad" }).click();
+    await expect(pop).toContainText("DEMO announces $200 million share offering");
+    await expect(pop).toContainText("▼ Bad · Dilution risk");
+    await page.keyboard.press("Escape");
+    await expect(pop).toHaveCount(0);
+
+    // A year back: the results days, colored by the price move after them.
+    await card.getByRole("button", { name: "1Y", exact: true }).click();
+    await expect.poll(() => dots.count()).toBeGreaterThanOrEqual(4);
+    await dots.first().click();
+    await expect(pop).toContainText(/DEMO published its results\. First close after them: [+-][\d.]+%/);
+
+    // The dots leave room for the drawing tools and can be switched off.
+    await card.getByRole("button", { name: "Measure" }).click();
+    await expect(dots).toHaveCount(0);
+    await card.getByRole("button", { name: "Measure" }).click();
+    await card.getByText("Indicators", { exact: true }).click();
+    await card.getByLabel("News dots").uncheck();
+    await expect(dots).toHaveCount(0);
+  });
+
   test("analysis tab shows the market mood as background", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Analysis" }).click();

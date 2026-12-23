@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -197,6 +197,18 @@ class NewsMark(Base):
     headline: Mapped[str] = mapped_column(String(500), primary_key=True)
     mark: Mapped[str] = mapped_column(String(8))  # good | bad | neutral
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ArchivedNews(Base):
+    """A headline of a watched asset, kept because the news sources only give the last days."""
+
+    __tablename__ = "news_archive"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    headline: Mapped[str] = mapped_column(String(500), primary_key=True)
+    source: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PriceBar(Base):

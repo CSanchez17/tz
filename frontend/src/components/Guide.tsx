@@ -119,6 +119,14 @@ export default function Guide({ onStartTour }: Props) {
             questions, opinions, comparisons and headlines about other companies. The buttons ▲ ▼ ● set your own mark, which
             replaces the app's and counts in the news signal; "Undo" goes back.
           </dd>
+          <dt>News dots on the chart</dt>
+          <dd>
+            Dots along the bottom of the chart mark candles with important news: green good, red bad, yellow both, grey
+            unclear. A number means several headlines; click the dot to read them. US companies also have their past results
+            days, colored by the price move on the first close after them, and their SEC filings of the last four years. Other
+            headlines are saved from December 23, 2026 on, because the news sources only give the last days, so those dots grow
+            with time. Switch them off under Indicators. They are information, not a signal.
+          </dd>
           <dt>News signal</dt>
           <dd>
             Under the advice in the technical analysis and in the News column of the Analysis tab: <b>Good</b> or <b>Bad</b> when

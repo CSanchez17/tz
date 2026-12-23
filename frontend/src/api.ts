@@ -810,6 +810,8 @@ export const api = {
   alerts: () => request<Alert[]>("/api/alerts?limit=50"),
   smartAlerts: () => request<SmartAlert[]>("/api/smart-alerts?limit=50"),
   events: (days = 30) => request<MarketEvent[]>(`/api/events?days=${days}`),
+  /** Good and bad news over time, oldest first, for the dots on the chart. */
+  chartNews: (symbol: string) => request<NewsItem[]>(`/api/chart-news?symbol=${encodeURIComponent(symbol)}`),
   /** `mark` null: back to the mark of the app. */
   setNewsMark: (symbol: string, headline: string, mark: NewsTone["mark"] | null) =>
     request<unknown>("/api/news-marks", { method: "PUT", body: JSON.stringify({ symbol, headline, mark }) }),

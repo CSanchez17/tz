@@ -31,7 +31,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, background, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, positions, quality, source
+from app.services import analysis, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, positions, quality, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -545,6 +545,13 @@ def news(symbol: str, db: Session = Depends(get_db), uid: int = UserId) -> list[
     except Exception as e:  # the news source is optional; the page keeps working without it
         log.warning("news failed for %s: %s", symbol, e)
         return []
+
+
+@app.get("/api/chart-news")
+def news_on_chart(symbol: str, db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
+    """Good and bad news of one asset over time, for the dots on the chart. Not part of the advice."""
+    asset_class = wl_service.current(uid)[_known(symbol, uid)]
+    return chart_news.history(db, symbol, asset_class, wl_service.names(uid).get(symbol), _own_marks(db, uid).get(symbol))
 
 
 @app.get("/api/news-signals")

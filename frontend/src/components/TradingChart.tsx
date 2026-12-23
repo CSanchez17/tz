@@ -17,9 +17,10 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type SignalRecord, type Strategies, type Timeframe } from "../api";
+import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type NewsItem, type SignalRecord, type Strategies, type Timeframe } from "../api";
 import { compact, price, toLocalChartTime } from "../format";
 import { DRAW_COLORS } from "../chart/drawings";
+import NewsDots from "../chart/NewsDots";
 import { useDrawings } from "../chart/useDrawings";
 import { buyVolume, VOLUME_COLORS } from "../chart/volume";
 
@@ -30,6 +31,7 @@ interface Props {
   currency?: string; // the symbol's own quote currency
   saved?: boolean; // the price source does not answer: these are saved bars
   reloadKey?: number; // changes when the price source is back
+  newsKey?: number; // changes when the user marks a headline
 }
 
 type Key = keyof Candle;
@@ -182,7 +184,7 @@ function levelsOf(record: SignalRecord | null, info: Strategies | null, read: Ch
   return out;
 }
 
-export default function TradingChart({ symbol, name, record, currency: native = "USD", saved, reloadKey }: Props) {
+export default function TradingChart({ symbol, name, record, currency: native = "USD", saved, reloadKey, newsKey }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -211,6 +213,8 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const lines = useRef<IPriceLine[]>([]);
   const [visible, setVisible] = useState(0); // bars in view when the view opened
   const [error, setError] = useState<string | null>(null);
+  const [news, setNews] = useState<NewsItem[]>([]);
+  const [showNews, setShowNews] = useState<boolean>(() => stored("traderz.newsDots", true));
   const loaded = data.length;
 
   const convertible = native === "USD" || native === "EUR";
@@ -349,6 +353,20 @@ export default function TradingChart({ symbol, name, record, currency: native = 
       cancelled = true;
     };
   }, [symbol, record?.id, reloadKey]);
+
+  useEffect(() => localStorage.setItem("traderz.newsDots", JSON.stringify(showNews)), [showNews]);
+  useEffect(() => setNews([]), [symbol]);
+  useEffect(() => {
+    let cancelled = false;
+    if (!showNews) return;
+    api
+      .chartNews(symbol)
+      .then((n) => !cancelled && setNews(n))
+      .catch(() => undefined); // the chart works without the dots
+    return () => {
+      cancelled = true;
+    };
+  }, [symbol, showNews, record?.id, reloadKey, newsKey]);
 
   const reading = timeframe === "1d" && rule === "chart_read";
   useEffect(() => {
@@ -597,6 +615,9 @@ export default function TradingChart({ symbol, name, record, currency: native = 
                   <input type="checkbox" checked={active.includes(i.id)} onChange={() => toggle(i.id)} /> {i.name}
                 </label>
               ))}
+              <label>
+                <input type="checkbox" checked={showNews} onChange={() => setShowNews((s) => !s)} /> News dots
+              </label>
             </fieldset>
           </details>
         </div>
@@ -630,6 +651,9 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           data-currency={shown}
           data-drawings={draw.drawings.length}
         />
+        {showNews && !measuring && !tool && loaded > 0 && (
+          <NewsDots chart={chart} container={container} data={data} news={news} layout={active} />
+        )}
         {active.includes("volume") && bar && !measuring && !tool && !draw.selected && (
           <div className="volume-box num" data-testid="volume-legend">
             {bar.volume > 0 ? (
