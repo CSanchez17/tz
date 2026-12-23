@@ -31,7 +31,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, positions, quality, source
+from app.services import analysis, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, positions, quality, simulation, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -49,6 +49,7 @@ async def lifespan(_: FastAPI):
     if settings.data_mode == "demo":
         market_scan.run()
         model_portfolios.run()
+        simulation.run()
     if settings.data_mode == "live":
         threading.Thread(target=analysis.warm_up, args=(wl_service.all_symbols,), daemon=True).start()
         threading.Thread(target=mood.market_mood, daemon=True).start()
@@ -620,6 +621,14 @@ def list_model_portfolios(db: Session = Depends(get_db)) -> dict:
     if not model_portfolios.enabled():
         raise HTTPException(404, "The model portfolios are off")
     return model_portfolios.overview(db)
+
+
+@app.get("/api/simulation")
+def simulated_accounts(db: Session = Depends(get_db)) -> dict:
+    """1,000 of pretend money per watched asset, traded by "What to do now", next to buying and holding."""
+    if not simulation.enabled():
+        raise HTTPException(404, "The simulation is off")
+    return simulation.overview(db)
 
 
 @app.get("/api/smart-alerts")

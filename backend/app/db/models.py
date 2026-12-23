@@ -361,3 +361,32 @@ class ModelPortfolioDay(Base):
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     value: Mapped[float] = mapped_column(Float)
     weights: Mapped[dict] = mapped_column(JSON)
+
+
+class SimAccount(Base):
+    """Pretend account of one asset (services/simulation.py). It holds either cash or shares."""
+
+    __tablename__ = "sim_accounts"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    asset_class: Mapped[str] = mapped_column(String(8))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    start_price: Mapped[float] = mapped_column(Float)
+    cash: Mapped[float] = mapped_column(Float)
+    shares: Mapped[float] = mapped_column(Float)
+    # a daily close as last seen, to notice when the source re-bases its prices after a split
+    ref_day: Mapped[date] = mapped_column(Date)
+    ref_close: Mapped[float] = mapped_column(Float)
+
+
+class SimTrade(Base):
+    __tablename__ = "sim_trades"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32))
+    side: Mapped[str] = mapped_column(String(4))  # BUY | SELL
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    price: Mapped[float] = mapped_column(Float)
+    shares: Mapped[float] = mapped_column(Float)
+    amount: Mapped[float] = mapped_column(Float)  # money paid or received, costs included
+    reason: Mapped[str] = mapped_column(String(160))

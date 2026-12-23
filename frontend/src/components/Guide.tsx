@@ -265,6 +265,11 @@ export default function Guide({ onStartTour }: Props) {
             Positions are stored only in your own database. <b>You against the S&amp;P 500</b> shows what the same money would be
             worth in an S&amp;P 500 fund bought on the same days; it needs the buy date.
           </dd>
+          <dt>Simulation</dt>
+          <dd>
+            On the Performance tab: 1,000 of pretend money for each asset on your watchlist, traded by "What to do now". It
+            shows every trade and compares the result with buying once and holding.
+          </dd>
           <dt>Model portfolios (test)</dt>
           <dd>
             On the Performance tab: four portfolios of well-known investors with pretend money, what each owns now and how it does

@@ -49,7 +49,7 @@ flowchart LR
 | Analysis | All symbols in one table, market regime, market mood, calendar |
 | Setups | Daily search of about 3,700 US stocks for two setups on trial |
 | Portfolio | What you own, profit or loss, exit plan, target weights |
-| Performance | Backtests, paper record, results of the hourly setups, model portfolios |
+| Performance | Backtests, paper record, results of the hourly setups, simulation, model portfolios |
 | Guide | Every feature and term in plain words, plus a guided tour |
 | Users | Accounts; only for admins with `AUTH_MODE=on` |
 
@@ -194,6 +194,7 @@ A banner on the dashboard shows the high-impact days of the next three days.
 | Strategy backtest | The four daily rules per symbol against buy and hold: return, worst loss, Sharpe, win rate. The last 30% is shown separately; fees and slippage included, taxes not |
 | Paper record | Every live buy and sell alert as a pretend trade. A test on new prices, not a backtest |
 | Hourly setups | Win rate, profit factor and average result; blocked setups are tracked to see if the news check helps |
+| Simulation | 1,000 of pretend money per watched asset, traded by "What to do now", with every trade and next to buying and holding |
 | Model portfolios | Four portfolios of well-known investors against the S&P 500, with 10,000 USD of pretend money each |
 | AI spending | Cost of the current month against the budget |
 
@@ -258,6 +259,7 @@ Only while the app is running and with `SCHEDULER_ENABLED=true`. Minutes of each
 | 9, 39 | Save headlines and read new SEC filings, day and night |
 | 40 | Search all US stocks, if a trading day has ended since the last search |
 | 50 | Update the model portfolios |
+| 5, 20, 35, 50 | Simulation: trade the assets whose exchange is open |
 
 **Scan now** starts a scan at any time. A TradingView alert can also start one (`/api/webhook/tradingview`, needs `WEBHOOK_SECRET`).
 
@@ -320,6 +322,7 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Setups | `core/setups.py`, `services/market_scan.py` | `/api/setups` | `Setups.tsx` |
 | Portfolio, exit plan, weights | `services/positions.py`, `core/exit_plan.py` | `/api/positions`, `/api/targets` | `Portfolio.tsx` |
 | Performance, paper record | `core/outcome.py`, `core/paper.py` | `/api/performance`, `/api/paper`, `/api/strategies/backtest` | `Performance.tsx`, `PaperRecord.tsx`, `StrategyBacktest.tsx` |
+| Simulation | `services/simulation.py` | `/api/simulation` | `Simulation.tsx` |
 | Model portfolios | `core/model_portfolios.py`, `services/model_portfolios.py` | `/api/model-portfolios` | `ModelPortfolios.tsx` |
 | Track record | `main.py` | `/api/track-record` | `TrackRecord.tsx` |
 | Alerts | `services/smart_alerts.py`, `services/telegram_notifier.py` | `/api/alerts`, `/api/smart-alerts` | `AlertFeed.tsx`, `notify.ts` |

@@ -302,6 +302,35 @@ export interface CompanyQuality {
   price_to_profit: number | null;
 }
 
+/** 1,000 of pretend money per asset, traded by "What to do now". */
+export interface Simulation {
+  start_value: number;
+  since: string | null;
+  cost_pct: number;
+  closed: number;
+  won: number;
+  totals: { currency: string; start: number; value: number; hold: number }[];
+  accounts: {
+    symbol: string;
+    name: string;
+    currency: string;
+    state: "waiting" | "invested" | "cash";
+    since: string | null;
+    value: number | null;
+    return_pct: number | null;
+    hold_return_pct: number | null;
+  }[];
+  trades: {
+    symbol: string;
+    side: "BUY" | "SELL";
+    at: string;
+    price: number;
+    amount: number;
+    reason: string;
+    result_pct: number | null;
+  }[];
+}
+
 /** Well-known fund portfolios with pretend money, on trial. */
 export interface ModelPortfolios {
   start: string | null;
@@ -797,6 +826,7 @@ export const api = {
   },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
   setups: () => request<Setups>("/api/setups"),
+  simulation: () => request<Simulation>("/api/simulation"),
   modelPortfolios: () => request<ModelPortfolios>("/api/model-portfolios"),
   quality: (symbol: string) => request<{ company: CompanyQuality | null }>(`/api/quality?symbol=${encodeURIComponent(symbol)}`),
   regime: () => request<MarketRegime>("/api/regime"),

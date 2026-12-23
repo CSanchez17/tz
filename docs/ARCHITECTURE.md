@@ -334,6 +334,13 @@ Weather, Permanent Portfolio, dual momentum, Keller's hybrid and the S&P 500 wit
 - Monthly rules use the last close of the month and trade at the next close; fixed mixes are rebalanced in January.
 - Prices include dividends and come straight from Yahoo, so it follows `MARKET_SCAN` and is off with `AUTH_MODE=on`.
 
+**Simulation** (`services/simulation.py`, `/api/simulation`): 1,000 of pretend money per watched asset, in its own currency.
+
+- It follows the verdict: buys everything at BUY / HOLD, sells everything at STAY OUT, does nothing at HOLD or WAIT.
+- A job every 15 minutes trades at the latest hourly close, only while the exchange is open. Indices never trade.
+- Stored in `sim_accounts` and `sim_trades`. Results stand next to buying and holding since the same moment.
+- Fees and slippage as in the backtests; no dividends or taxes. Share counts follow splits. Off with `AUTH_MODE=on`.
+
 **Company check** (`services/quality.py`, `/api/quality`): Piotroski checks, return on capital, debt and price against the
 profit of the last four quarters, from SEC company facts, kept in memory for a day. US companies only; no checks for banks and
 insurers, which report no current assets. The comparison values in the card are from about 670 US companies in 2026.

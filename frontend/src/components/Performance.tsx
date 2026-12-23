@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Metrics, type Performance as Perf } from "../api";
 import ModelPortfolios from "./ModelPortfolios";
 import PaperRecord from "./PaperRecord";
+import Simulation from "./Simulation";
 import StrategyBacktest from "./StrategyBacktest";
 
 const pct = (x: number | null) => (x === null ? "–" : `${(x * 100).toFixed(1)}%`);
@@ -53,6 +54,7 @@ export default function Performance({ symbols }: { symbols: string[] }) {
   if (!p) return <p className="empty" style={{ padding: 16 }}>Loading…</p>;
   return (
     <main className="performance" aria-label="Performance">
+      <Simulation />
       <PaperRecord />
       <ModelPortfolios />
       <StrategyBacktest symbols={symbols} />

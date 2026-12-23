@@ -31,6 +31,10 @@ def regular_hours_only(df: pd.DataFrame, symbol: str = "") -> pd.DataFrame:
     return df[mask]
 
 
+def is_open(symbol: str, now: datetime) -> bool:
+    return bool(_calendar(calendar_code(symbol)).is_open_on_minute(now))
+
+
 def stock_scan_due(symbol: str = "", now: datetime | None = None) -> bool:
     """True while the symbol's exchange is open and for 70 minutes after the close (last bar)."""
     now = now or datetime.now(timezone.utc)
