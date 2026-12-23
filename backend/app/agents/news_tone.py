@@ -29,9 +29,10 @@ _RAISES = r"(?:raises?|raised|lifts?|lifted|boosts?|boosted|hikes?|hiked|increas
 _OUTLOOK = r"(?:guidance|outlook|forecasts?|guide)"
 
 _CEO = r"(?:CEO|chief executive)"
+_LOOKS_BACK = r"(?<!.)(?!.*\b(?:ahead of|since|before|months?|weeks?|years?|times)\b).*?"  # tells an older story
 # Not a product: a rocket's cargo, a probe, a report, a campaign.
 _NOT_PRODUCT = (r"(?!.*\b(?:satellites?|starlinks?|rockets?|missions?|astronauts?|crew|probe|investigation|inquiry|lawsuit|report|results|earnings|statement"
-                r"|details|transcript|letter|video|trailer|campaign|foundation|fund|etf|bonds?|notes|offering|sale|tender|buyback|patch|security updates?|emergency)\b)")
+                r"|details|transcript|letter|video|trailer|campaign|foundation|fund|etf|bonds?|notes|offering|sale|tender|buyback|patch|research|study|paper|findings|discover(?:y|ies)|security updates?|emergency)\b)")
 
 _OTHERS = r"(?!(?:\s+[\w-]+){0,3}?\s+(?:rivals?|partners?|suppliers?|competitors?|investors?|founders?|alumni)\b)"  # "Nvidia rival launches"
 
@@ -77,11 +78,11 @@ EVENTS = [
                                  r"|\b(?:contract|order) (?:to|for) {N}"),
     ("bad", "Money flowing out", r"{N}.*\boutflows?\b|{N} etfs? (?:are )?(?:losing|loses?|lost|shed)\b"),
     ("good", "Money flowing in", r"{N}.*\binflows?\b|\bpours? \$?[\w.,]+ (?:million |billion )?into {N}"),
-    ("bad", "Bad news", r"\b(?:bad news|threat|blow) (?:for|to) {N}|{N}{G}(?:bad|terrible|awful) news\b|{N}{G}(?:under|faces?|facing)\b.*\bpressure|\b(?:shorts?|shorting|bets? against) {N}"),
+    ("bad", "Bad news", r"\b(?:bad news|threat|blow) (?:for|to) {N}|{N}{G}(?:bad|terrible|awful) news\b|{N}(?!.*\w[’']t\b){G}(?:under|faces?|facing)\b.*\bpressure|\b(?:shorts?|shorting|bets? against) {N}"),
     ("good", "Good news", r"\b(?:(?:good|great) news|boost|great shield) for (?:[\w.]+ and )?{N}|{N}.*\b(?:milestone|breakthrough|successfully)\b|{N}.*\bsets?\b.*\brecord\b"),
     # Important, direction unknown.
-    ("neutral", "CEO change", rf"{{N}}.*\b{_CEO}\b.{{0,60}}\b(?:resigns?|resigned|resignation|steps? down|stepped down|stepping down|to step down|retires?|to retire|quits?|ousted|fired|departs?|reinstated|replaced)\b"
-                              rf"|{{N}}.*\b(?:names?|named|appoints?|appointed|reinstates?|reinstated|ousts?|ousted|fires?|fired|replaces?|replaced|brings? back|hires?|taps|picks?)\b.{{0,60}}\b{_CEO}\b"
+    ("neutral", "CEO change", rf"{_LOOKS_BACK}{{N}}.*\b{_CEO}\b.{{0,60}}\b(?:resigns?|resigned|resignation|steps? down|stepped down|stepping down|to step down|retires?|to retire|quits?|ousted|fired|departs?|reinstated|replaced)\b"
+                              rf"|{_LOOKS_BACK}{{N}}.*\b(?:names?|named|appoints?|appointed|reinstates?|reinstated|ousts?|ousted|fires?|fired|replaces?|replaced|brings? back|hires?|taps|picks?)\b.{{0,60}}\b{_CEO}\b"
                               rf"|\b(?:resigns?|resigned|steps? down|stepped down|quits?|ousted|fired|returns?|reinstated|named|appointed|takes over)\b.{{0,30}}\b(?:as|from) {{N}}.{{0,20}}\b{_CEO}\b"),
     ("neutral", "Merger or takeover", r"{N}{G}(?:acquires?|agrees? to (?:buy|acquire|merge)|(?:to|will) acquire|merges? with|merger with|takeover of|completes? (?:its |the )?(?:acquisition|purchase|merger))\b|{N}\s+(?:to acquire|will acquire|agrees? to (?:buy|acquire|merge))\b"),
     ("neutral", "New product", rf"{{N}}{_OTHERS}{{G}}(?:launches|launched|unveils|unveiled|introduces|introduced|releases|released|debuts|debuted|rolls out|rolled out)\b{_NOT_PRODUCT}"
@@ -92,7 +93,7 @@ PRICE = [
     ("bad", "Price fell", r"{N}{L}{G}(?:falls?|fell|falling|dropp?(?:s|ed|ing)?(?=\s*(?:$|[,:;.%\d]|(?:as|after|on|in|amid|more|despite|today|than|for|sharply|by|from|again|premarket)\b))|sinks?|sank|sinking|slides?|slid|sliding|slips?|slipped|slipping|plunges?|plunged|plunging|tumbles?"
                           r"|tumbled|tumbling|slumps?|slumped|plummets?|plummeted|declines?|declined|crash(?:es|ed)?|dips?|dipped|sell-?off|retreats?|down (?:by )?\d+|heads? for (?:its )?worst|los(?:es|ing) ground|(?:edges?|moves?|trades?|ends?|closes?|sharply) lower|(?:hits?|near) (?:an? )?[\w-]* ?low)\b"),
     ("good", "Price rose", r"{N}{L}{G}(?:rises?|rose|rising|gains?|gained|gaining|jumps?|jumped|jumping|climbs?|climbed|climbing|soars?|soared|soaring|surges?|surged|surging|rall(?:y|ies|ied)(?! could)"
-                           r"|advances?|advanced|ascends?|rebounds?|rebounded|pops?|popped|spikes?|spiked|skyrockets?|(?:edges?|moves?|trades?|ends?|closes?|sharply) higher|up \d+|reclaims?|heads? for (?:its )?best|(?:hits?|record) (?:an? )?[\w-]* ?high)\b"),
+                           r"|advance[sd]?(?=\s*(?:$|[,:;.%\d]|(?:as|after|on|in|amid|to|for|by|from|despite|more|again|today)\b))|ascends?|rebounds?|rebounded|pops?|popped|spikes?|spiked|skyrockets?|(?:edges?|moves?|trades?|ends?|closes?|sharply) higher|up \d+|reclaims?|heads? for (?:its )?best|(?:hits?|record) (?:an? )?[\w-]* ?high)\b"),
 ]
 TARGET = re.compile(r"target.*?\bto \$?([\d,.]*\d).*?\bfrom \$?([\d,.]*\d)", re.I)
 SPLIT = re.compile(r"(?<=[?!:;])\s+|(?<!U\.S)\.\s+|\s+[—–|-]\s+|\s*[—–]\s*")

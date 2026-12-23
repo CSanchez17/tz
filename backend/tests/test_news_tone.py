@@ -22,6 +22,8 @@ NOW = datetime(2026, 12, 23, 12, tzinfo=timezone.utc)
     ("Dow ends flat, Nasdaq sharply lower as chip stocks fall", ["Nasdaq"], "bad"),
     ("Can Caterpillar Stock Jump 50% From Here?", ["Caterpillar"], "neutral"),  # question
     ("Airbnb vs. Target: which stock rises faster", ["Airbnb"], "neutral"),  # comparison
+    ("Bitcoin advances after inflation data", ["Bitcoin"], "good"),
+    ("Bitcoin faces selling pressure", ["Bitcoin"], "bad"),
     ("Tesla could soar in 2027", ["Tesla"], "neutral"),  # forecast
     ("Nike Just Dropped NBA Star Kevin Durant", ["Nike"], "neutral"),  # not the price
     ("Strategy opposes a mandatory upgrade for Bitcoin", ["Strategy"], "neutral"),
@@ -75,6 +77,10 @@ def test_marks_set_by_hand_count_and_are_all_named():
     ("SpaceX recovered Starship and its booster together for the first time", "SpaceX", "Milestone"),
     ("Nvidia to acquire Hugging Face for $11.9 billion", "Nvidia", "Merger or takeover"),
     ("SpaceX launches 23 Starlink satellites", "SpaceX", None),
+    ("Trump's Team Bought Nvidia Stock 29 Times This Year Ahead of the Intervention to Get Jensen Huang Reinstated as CEO", "Nvidia", None),
+    ("Anthropic unveils hundreds of potential biological AI discoveries", "Anthropic", None),
+    ("NVIDIA Open Models Advance Frontier for Enterprises and Industries", "Nvidia", None),
+    ("'Bitcoin Doesn't Break Under Pressure..It hardens': Anthony Scaramucci", "Bitcoin", None),
     ("Nvidia rival launches new AI chip", "Nvidia", None),
     ("Nvidia CEO Jensen Huang named Person of the Year", "Nvidia", None),
     ("3 Reasons Nvidia Is a Stock to Buy", "Nvidia", None),

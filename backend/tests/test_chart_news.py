@@ -66,7 +66,7 @@ def test_important_news_takes_the_color_of_a_larger_than_normal_move(db, monkeyp
     close[20:] = [90 + i % 2 for i in range(8)]  # December 15
     monkeypatch.setattr(chart_news, "get_bars", lambda *a: pd.DataFrame({"close": close}, index=index))
     monkeypatch.setattr(news_sources, "headlines", lambda *a: [
-        item("Apple CEO resigns", 8), item("Apple unveils a new phone", 5), item("Apple launches a watch", 0)])
+        item("Apple CEO resigns", 8), item("Apple names a new CEO", 7.9), item("Apple unveils a new phone", 5), item("Apple launches a watch", 0)])
     news = chart_news.history(db, "AAPL", "STOCK", "Apple", None)
     assert [(n["tone"]["tag"], n["tone"]["mark"]) for n in news] == [
         ("CEO change", "bad"), ("New product", "neutral"), ("New product", "neutral")]

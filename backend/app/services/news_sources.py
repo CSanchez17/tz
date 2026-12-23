@@ -54,7 +54,7 @@ OFFICIAL = {
 PERSONAL_ONLY = {*FEEDS, *(o["site"] for o in OFFICIAL.values())}  # never shown with AUTH_MODE=on
 OFFICIAL_TTL = 1800.0
 OFFICIAL_DAYS = 45  # companies publish rarely
-FROM_OFFICIAL = 5
+FROM_OFFICIAL = 10
 FROM_USUAL = 30  # asked from the usual source: about a day of news on a large company
 NEWEST = 8  # of these, always shown; older ones only when they name the asset
 FEEDS_TTL = 900.0

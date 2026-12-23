@@ -108,6 +108,17 @@ def _results(symbol: str) -> list[dict]:
     return out
 
 
+def _once(news: list[dict]) -> list[dict]:
+    """A CEO change or a merger comes from the company, the SEC and many sites: the first report of a day stands for it.
+    Several products can come out on one day, so those all stay."""
+    first: dict[tuple[str, str], dict] = {}
+    for n in sorted(news, key=lambda n: n["datetime"]):
+        t = n["tone"]
+        several = t["mark"] != "neutral" or t.get("manual") or t["tag"] == "New product"
+        first.setdefault((n["datetime"][:10], n["headline"] if several else t["tag"]), n)
+    return list(first.values())
+
+
 def _color(news: list[dict], symbol: str, asset_class: AssetClass) -> list[dict]:
     """Important news without a direction gets the color of the first close after it, when that move was larger than a
     normal day. The move is shown with it: other news of the day may be the reason."""
@@ -143,7 +154,7 @@ def history(db: Session, symbol: str, asset_class: AssetClass, name: str | None,
     stock = asset_class == "STOCK"
     news = _archive(db, symbol) + (_past_filings(symbol) if stock else [])
     events = [n for n in news_sources.with_tone(news, symbol, asset_class, name, own) if n["tone"]["event"]]
-    events = news_sources.merge([events])
+    events = _once(news_sources.merge([events]))
     try:
         events = _color(events, symbol, asset_class)
     except Exception:
