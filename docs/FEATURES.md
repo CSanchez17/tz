@@ -328,7 +328,7 @@ Setup and commands: [README.md](../README.md).
 ## Limits
 
 - The app does not trade. The only order it can send goes to an Alpaca **paper** account.
-- Yahoo prices are unofficial and can arrive late or with gaps.
+- Yahoo prices are unofficial and can arrive late or with gaps. A missing day is filled in if Yahoo sends it within the next ten trading days.
 - Marks and reasons of news come from word rules and can be wrong. The first close after a news item can have other causes.
 - Results dates are estimates until the company confirms them.
 - In rising markets, the daily rules usually earn less than holding, in exchange for smaller losses.

@@ -160,7 +160,7 @@ sequenceDiagram
 
 Closed bars are kept in `price_bars` (key: symbol, timeframe, bar open time in UTC), so the data source is only asked
 for bars it closed since the last stored one (`services/market_provider.py` `get_bars`, `services/bar_store.py`).
-A per-process memory cache (60 s for 1h, 5 min for 1d, 1 h for 1w) sits in front, so most reads touch neither the database
+The last 10 daily bars are asked for again each time, so a day that Yahoo sent late is filled in. A per-process memory cache (60 s for 1h, 5 min for 1d, 1 h for 1w) sits in front, so most reads touch neither the database
 nor the source. Demo mode bypasses both. Weekly bars (`1w`, the whole history) are downloaded only when somebody opens
 the chart's All view, never in advance.
 

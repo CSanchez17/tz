@@ -24,6 +24,7 @@ COLUMNS = ["open", "high", "low", "close", "volume"]
 
 CACHE_TTL = {"1h": 60.0, "1d": 300.0, "1w": 3600.0}  # seconds; short against the bar length, so nothing is lost
 FULL_HISTORY = {"1h": 2000, "1d": 2000, "1w": 5200}  # bars asked for when nothing is stored yet (yfinance sends its whole period)
+RECHECK = {"1h": 1, "1d": 10, "1w": 1}  # last stored bars asked for again: Yahoo sometimes sends a day later than the next one
 ADJUSTED = 0.01  # the last stored close moved by more than 1 %: the source re-based its history (split)
 _cache: dict[tuple, tuple[float, pd.DataFrame]] = {}  # (when the source confirmed them, bars)
 NEVER = float("-inf")  # bars read back from the database, not confirmed by the source since the start
@@ -129,20 +130,22 @@ def saved_until(asset_class_of: dict[str, AssetClass], name: str) -> datetime | 
 def _update(symbol: str, asset_class: AssetClass, timeframe: Timeframe, stored: pd.DataFrame) -> pd.DataFrame:
     """Stored bars plus the ones the source closed since the last stored bar.
 
-    The fetch starts at the last stored bar, so that bar is fetched again: it replaces the stored copy, and when
-    it is missing (a gap the source can no longer fill) or its close moved (a split re-based the history), the
+    The fetch starts RECHECK bars back, so a day the source left out at first is filled in later; a stored day it
+    leaves out now is kept. The last stored bar is fetched again too: it replaces the stored copy, and when it is missing (a gap the source can no longer fill) or its close moved (a split re-based the history), the
     whole history is fetched again instead. No bars at all means that the source failed: yfinance reports
     connection errors as an empty result.
     """
     if not stored.empty:
         since = stored.index[-1]
-        new = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe], since=since))
+        start = stored.index[-min(RECHECK[timeframe], len(stored))]
+        new = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe], since=start))
         if new.empty:
             raise source.SourceDown(f"no bars for {symbol} {timeframe}")
         if since in new.index and abs(new.at[since, "close"] / stored.at[since, "close"] - 1) <= ADJUSTED:
-            new = new[new.index >= since]
-            bar_store.save(symbol, timeframe, new)
-            return pd.concat([stored[stored.index < since], new])
+            new = new[new.index >= start]
+            bars = pd.concat([stored[~stored.index.isin(new.index)], new]).sort_index()
+            bar_store.save(symbol, timeframe, bars[bars.index >= start])
+            return bars
     full = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe]))
     if full.empty:
         if stored.empty:

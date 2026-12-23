@@ -50,11 +50,11 @@ def test_first_read_stores_history_then_only_new_bars_are_fetched(source):
     assert source.calls == [None]  # one download serves every limit until the cache expires
     assert len(bar_store.load("NVDA", "1d")) == 600
 
-    last = source.history.index[-1]
+    recheck = source.history.index[-mp.RECHECK["1d"]]
     source.history = pd.concat([source.history, bars("2026-08-24", 2, close=105.0)])
     mp._cache.clear()  # e.g. after a restart: the stored bars are read back from the database
     df = mp.get_bars("NVDA", "STOCK", "1d", 1000)
-    assert source.calls == [None, last]  # asked only from the last stored bar on
+    assert source.calls == [None, recheck]  # asked only for the last days, not for the whole history
     assert len(df) == 602 and df["close"].iloc[-1] == 105.0
     assert bar_store.load("NVDA", "1d").equals(df)
 
@@ -64,8 +64,21 @@ def test_split_or_gap_fetches_the_whole_history_again(source):
     source.history = bars("2025-01-01", 601, close=10.0)  # 10:1 split re-based every price
     mp._cache.clear()
     df = mp.get_bars("NVDA", "STOCK", "1d", 1000)
-    assert source.calls[-2:] == [source.history.index[-2], None]
+    assert source.calls[-2:] == [source.history.index[-1 - mp.RECHECK["1d"]], None]
     assert len(df) == 601 and (bar_store.load("NVDA", "1d")["close"] == 10.0).all()
+
+
+def test_a_day_the_source_left_out_is_filled_in_later(source):
+    complete = source.history
+    late, dropped = complete.index[-2], complete.index[-4]
+    source.history = complete.drop(late)
+    assert late not in mp.get_bars("SPY", "ETF", "1d", 1000).index
+    source.history = complete.drop(dropped)  # the late day has arrived; a stored one is missing now
+    mp._cache.clear()
+    df = mp.get_bars("SPY", "ETF", "1d", 1000)
+    assert df.index.equals(complete.index)
+    assert None not in source.calls[1:]  # without downloading the whole history again
+    assert bar_store.load("SPY", "1d").equals(df)
 
 
 def test_stored_bars_are_served_when_the_source_fails(source, monkeypatch):
