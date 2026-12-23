@@ -57,6 +57,7 @@ export default function NewsCard({ symbol, onMarked }: Props) {
       {background?.results && (
         <p className="news-note" data-testid="results-warning">
           <b>Company results on {day(background.results.date)}.</b> {background.results.text}
+          {background.results.size && ` ${background.results.size}`}
         </p>
       )}
       {background?.move && (

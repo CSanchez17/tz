@@ -103,7 +103,10 @@ export default function Guide({ onStartTour }: Props) {
             Above the chart: high-impact days in the next three days (quad witching and index rebalances, Fed rate
             decisions, US inflation and jobs reports, earnings of your stocks), each with what it means and what to do. The Analysis tab lists the next
             30 days, including monthly option expiries, US and Xetra holidays and short days. Fed dates come from the
-            Fed's published schedule; earnings dates from Yahoo Finance (or Finnhub with a key).
+            Fed's published schedule; earnings dates from Yahoo Finance (or Finnhub with a key), marked "estimated" until the
+            company has announced them. For SpaceX and Anthropic the list also has the days when shareholders from before the
+            IPO may sell more shares, from the IPO prospectus, and with a cryptocurrency in the watchlist the monthly options
+            expiry.
           </dd>
           <dt>News</dt>
           <dd>
@@ -126,6 +129,20 @@ export default function Guide({ onStartTour }: Props) {
             days, colored by the price move on the first close after them, and their SEC filings of the last four years. Other
             headlines are saved from December 23, 2026 on, because the news sources only give the last days, so those dots grow
             with time. Switch them off under Indicators. They are information, not a signal.
+          </dd>
+          <dt>Coming events on the chart</dt>
+          <dd>
+            Hollow grey dots after the last candle are the next events that matter for the symbol, up to 60 days ahead: Fed,
+            inflation, jobs, company results, share releases, expiries and holidays. They stand in their order, not to scale;
+            the last dot can hold several. Click one for the date, whether it is set or estimated, the usual move and what to
+            do. In our test from 2000 to 2026 no such date told the direction of the price, only that the move can be larger.
+          </dd>
+          <dt>Size before results</dt>
+          <dd>
+            Within 14 days of a US company's results, the news panel and the buy plan show the largest share of your capital to
+            hold over them: a gap of twice the usual results move then costs about 1% of your capital. In our test about 85 of 100
+            results days stayed within twice the usual move, so a larger loss stays possible. It needs at least four past
+            results days.
           </dd>
           <dt>News signal</dt>
           <dd>

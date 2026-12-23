@@ -97,6 +97,12 @@ export default function BuyPlan({ symbol, refreshKey }: Props) {
               )}{" "}
               Daily range (ATR) {p.atr_pct}% of the price.
             </li>
+            {data.results?.size && (
+              <li data-testid="results-size">
+                <b>Results on {new Date(`${data.results.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}:</b>{" "}
+                {data.results.size} The smaller of the two limits counts.
+              </li>
+            )}
             {data.currency_risk && (
               <li data-testid="currency-risk">
                 <b>Currency:</b> {data.currency_risk.text}

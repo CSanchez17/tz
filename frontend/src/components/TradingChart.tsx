@@ -17,10 +17,10 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type NewsItem, type SignalRecord, type Strategies, type Timeframe } from "../api";
+import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type MarketEvent, type NewsItem, type SignalRecord, type Strategies, type Timeframe } from "../api";
 import { compact, price, toLocalChartTime } from "../format";
 import { DRAW_COLORS } from "../chart/drawings";
-import NewsDots from "../chart/NewsDots";
+import NewsDots, { eventRoom } from "../chart/NewsDots";
 import { useDrawings } from "../chart/useDrawings";
 import { buyVolume, VOLUME_COLORS } from "../chart/volume";
 
@@ -91,6 +91,7 @@ const VIEWS: View[] = [
   { label: "All", timeframe: "1w", title: "The whole history, weekly candles" },
 ];
 const BARS: Record<Timeframe, number> = { "1h": 300, "1d": 400, "1w": 5000 }; // 400 days cover a year of crypto
+const NO_NEWS: NewsItem[] = [];
 const DEFAULT_INDICATORS = ["ema20", "ema200", "volume"];
 
 const stored = <T,>(key: string, fallback: T): T => {
@@ -215,6 +216,8 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const [error, setError] = useState<string | null>(null);
   const [news, setNews] = useState<NewsItem[]>([]);
   const [showNews, setShowNews] = useState<boolean>(() => stored("traderz.newsDots", true));
+  const [coming, setComing] = useState<MarketEvent[]>([]);
+  const [showComing, setShowComing] = useState<boolean>(() => stored("traderz.eventDots", true));
   const loaded = data.length;
 
   const convertible = native === "USD" || native === "EUR";
@@ -303,8 +306,12 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     setVisible(n - from);
     // A price axis stretched by hand stays fixed: the next symbol's candles and averages would be out of view.
     chart.current?.priceScale("right").applyOptions({ autoScale: true });
-    chart.current?.timeScale().setVisibleLogicalRange({ from, to: n + (n - from) * 0.06 });
-  }, [data, view]);
+    const width = chart.current?.timeScale().width() ?? 0;
+    const room = eventRoom(coming, width);
+    // At least 6% free space after the last candle, or enough for the dots of the coming events.
+    const free = Math.max(0.06, width > room * 2 ? room / (width - room) : 0);
+    chart.current?.timeScale().setVisibleLogicalRange({ from, to: n + (n - from) * free });
+  }, [data, view, coming]);
 
   // Indicator series and their panes are rebuilt when the data or the selection changes.
   useEffect(() => {
@@ -367,6 +374,20 @@ export default function TradingChart({ symbol, name, record, currency: native = 
       cancelled = true;
     };
   }, [symbol, showNews, record?.id, reloadKey, newsKey]);
+
+  useEffect(() => localStorage.setItem("traderz.eventDots", JSON.stringify(showComing)), [showComing]);
+  useEffect(() => {
+    let cancelled = false;
+    setComing([]);
+    if (!showComing) return;
+    api
+      .chartEvents(symbol)
+      .then((e) => !cancelled && setComing(e))
+      .catch(() => undefined); // the chart works without the dots
+    return () => {
+      cancelled = true;
+    };
+  }, [symbol, showComing, reloadKey]);
 
   const reading = timeframe === "1d" && rule === "chart_read";
   useEffect(() => {
@@ -618,6 +639,9 @@ export default function TradingChart({ symbol, name, record, currency: native = 
               <label>
                 <input type="checkbox" checked={showNews} onChange={() => setShowNews((s) => !s)} /> News dots
               </label>
+              <label>
+                <input type="checkbox" checked={showComing} onChange={() => setShowComing((s) => !s)} /> Coming events
+              </label>
             </fieldset>
           </details>
         </div>
@@ -651,8 +675,8 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           data-currency={shown}
           data-drawings={draw.drawings.length}
         />
-        {showNews && !measuring && !tool && loaded > 0 && (
-          <NewsDots chart={chart} container={container} data={data} news={news} layout={active} />
+        {!measuring && !tool && loaded > 0 && (
+          <NewsDots chart={chart} container={container} data={data} news={showNews ? news : NO_NEWS} events={coming} layout={active} />
         )}
         {active.includes("volume") && bar && !measuring && !tool && !draw.selected && (
           <div className="volume-box num" data-testid="volume-legend">

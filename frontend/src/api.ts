@@ -363,6 +363,7 @@ export interface BuyPlan {
   symbol: string;
   currency: string;
   index_only: boolean;
+  results: AssetBackground["results"]; // only when the company reports within 14 days
   plan: {
     young: boolean; // new listing: two halves from the listing range instead of three thirds
     close: number;
@@ -444,13 +445,14 @@ export interface Check {
 export interface MarketEvent {
   date: string;
   time: string | null;
-  kind: "quad_witching" | "opex" | "holiday" | "early_close" | "fed" | "cpi" | "jobs" | "earnings";
+  kind: "quad_witching" | "opex" | "holiday" | "early_close" | "fed" | "cpi" | "jobs" | "earnings" | "share_release" | "crypto_expiry";
   title: string;
   impact: "high" | "medium" | "low";
   scope: string;
   symbol: string | null;
   what: string;
   todo: string;
+  confirmed: boolean; // false: an estimated date that can still move
 }
 
 export interface MarketMood {
@@ -461,7 +463,7 @@ export interface MarketMood {
 
 /** Next company results and what is known about a large recent move of one asset. */
 export interface AssetBackground {
-  results: { date: string; text: string } | null;
+  results: { date: string; text: string; size: string | null } | null;
   move: {
     date: string;
     move_pct: number;
@@ -812,6 +814,8 @@ export const api = {
   events: (days = 30) => request<MarketEvent[]>(`/api/events?days=${days}`),
   /** Good and bad news over time, oldest first, for the dots on the chart. */
   chartNews: (symbol: string) => request<NewsItem[]>(`/api/chart-news?symbol=${encodeURIComponent(symbol)}`),
+  /** Coming events that matter for the symbol, nearest first, for the dots after the last candle. */
+  chartEvents: (symbol: string) => request<MarketEvent[]>(`/api/chart-events?symbol=${encodeURIComponent(symbol)}`),
   /** `mark` null: back to the mark of the app. */
   setNewsMark: (symbol: string, headline: string, mark: NewsTone["mark"] | null) =>
     request<unknown>("/api/news-marks", { method: "PUT", body: JSON.stringify({ symbol, headline, mark }) }),

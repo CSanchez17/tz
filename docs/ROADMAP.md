@@ -88,6 +88,7 @@ timeline
 | Planning | Market regime, staged buy plan, exit plan, target weights and rebalance alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Chart | Levels, rule arrows, indicators, measure tool, USD/EUR, 1M/1Y/All views, full-size view, drawings saved per symbol | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened; optional week and month background | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| Coming events | Dots after the last candle with the next events of the asset, estimated dates marked, share releases of SpaceX and Anthropic, largest position over company results; not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Background | Market mood (news tone, fear, policy, war), results date with the usual move, reason for a large move, company check from SEC filings; not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | News | Headlines from Yahoo or Finnhub, six English news sites and the company's SEC filings, each marked good, bad or neutral by word rules or by hand; news signal per symbol from the last three days and good/bad dots on the chart, not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Portfolio | Positions, profit/loss, keep/sell advice, the same money in an S&P 500 fund | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
@@ -96,7 +97,7 @@ timeline
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (97), pytest (147) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (104), pytest (178) | [README](../README.md#tests) |
 
 ## In progress
 
@@ -155,6 +156,8 @@ January 2000 to December 2026 for the 126 markets with prices for the whole time
 - Buying after a VIX close above 40 and selling below 25, added to the verdict, gave a better return for the risk in both
   halves (2000-2012, 2013-2026), but with larger losses: broad indices 9.9% a year with a worst loss of 37% since 2013 (verdict
   8.5%, 30%). In 11 cases since 1998 it gained 10 times; in 2008 it lost 15% and was down 39% in between. On trial.
+- Fed, inflation, jobs, results, option expiry and share-release dates, 2000 to 2026: none gave a direction that could be traded
+  after costs. They only tell that the move can be larger, so the app uses them for the position size, not for signals.
 - On results days large US stocks moved 3.2% against the market, on other days 1.0%.
 - Setups of the trader Qullamaggie, 3,800 US stocks since 2005: breakouts lost 0.16 of the amount risked per trade, episodic
   pivots 0.02, about the same as random stocks. A green 10/20-day light made breakouts lose less. Both are on trial.

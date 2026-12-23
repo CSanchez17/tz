@@ -120,6 +120,41 @@ test.describe("events, news and exit alerts", () => {
     await expect(dots).toHaveCount(0);
   });
 
+  test("dots after the last candle explain the coming events", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-DEMO").click();
+    const card = page.getByTestId("chart-card");
+    const dots = card.getByTestId("event-dot");
+    const pop = card.getByRole("dialog", { name: "Coming events" });
+    for (const view of ["1h", "1d", "1M", "1Y", "All"]) {
+      await card.getByRole("group", { name: "Timeframe" }).getByRole("button", { name: view, exact: true }).click();
+      await expect(dots, view).toHaveCount(4);
+    }
+    await dots.first().click();
+    await expect(pop).toContainText("DEMO reports earnings");
+    await expect(pop).toContainText("Estimated date");
+    await expect(pop).toContainText(/at most [\d.]+% of your capital in DEMO/);
+    await dots.last().click(); // the rest
+    await expect(pop).toContainText("Fed rate decision");
+    await expect(pop).toContainText("Date set");
+    await page.keyboard.press("Escape");
+    await expect(pop).toHaveCount(0);
+    // A news dot closes the box of a coming event.
+    await card.getByRole("button", { name: "1d", exact: true }).click();
+    await dots.first().click();
+    await card.getByTestId("news-dot").last().click();
+    await expect(pop).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await expect(page.getByTestId("results-size")).toContainText(/at most [\d.]+% of your capital in DEMO/);
+    await page.getByTestId("watch-DEMOCOIN/USD").click();
+    await expect(card.getByRole("button", { name: /Quarterly Bitcoin and Ether options expiry/ })).toBeVisible();
+
+    await card.getByText("Indicators", { exact: true }).click();
+    await card.getByLabel("Coming events").uncheck();
+    await expect(dots).toHaveCount(0);
+  });
+
   test("analysis tab shows the market mood as background", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Analysis" }).click();

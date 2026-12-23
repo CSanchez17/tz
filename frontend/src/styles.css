@@ -307,8 +307,10 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .news-dot { position: absolute; z-index: 4; transform: translate(-50%, -50%); width: 16px; height: 16px; padding: 0; border: 2px solid #0f1623; border-radius: 50%; font-size: 9px; font-weight: 700; line-height: 12px; color: #0b111c; background: #94a3b8; }
 .news-dot::after { content: ""; position: absolute; inset: -8px -2px; } /* easier to hit with a finger */
 .news-dot.good { background: #22c55e; } .news-dot.bad { background: #ef4444; } .news-dot.mixed { background: #f0b429; }
-.news-dot:hover, .news-dot:focus-visible { border-color: #fff; }
+.news-dot.ahead, .news-dot.ahead:hover:not(:disabled) { background: #0f1623; border-color: #94a3b8; color: #cbd5e1; } /* hollow: not happened yet */
+.news-dot:hover:not(:disabled), .news-dot.ahead:hover:not(:disabled), .news-dot:focus-visible { border-color: #fff; }
 .news-pop { position: absolute; left: 8px; z-index: 7; width: min(420px, calc(100% - 16px)); overflow-y: auto; background: rgba(15, 22, 35, 0.97); border: 1px solid #2b3a55; border-radius: 8px; padding: 10px 36px 10px 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+.news-pop p { margin: 4px 0; font-size: 13px; }
 .news-pop-close { position: absolute; top: 6px; right: 6px; padding: 2px 8px; }
 .measure-box { position: absolute; top: 8px; left: 8px; z-index: 5; background: rgba(15,22,35,.92); border: 1px solid #2b3a55; border-radius: 8px; padding: 5px 10px; font-size: 13px; pointer-events: none; }
 

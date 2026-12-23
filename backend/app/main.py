@@ -363,7 +363,10 @@ def get_buy_plan(symbol: str, uid: int = UserId) -> dict:
     ac = wl_service.current(uid)[_known(symbol, uid)]
     p = buy_plan.plan(get_bars(symbol, ac, "1d", 1500), settings.plan_risk_pct, _headwind())
     info = symbol_info(symbol, ac)
-    out = {"symbol": symbol, "currency": info["currency"], "index_only": ac == "INDEX", "plan": p, "currency_risk": None}
+    out = {"symbol": symbol, "currency": info["currency"], "index_only": ac == "INDEX", "plan": p, "currency_risk": None,
+           "results": None}
+    if ac == "STOCK":
+        out["results"] = background.next_results(symbol, (settings.demo_now or datetime.now(timezone.utc)).date())
     base = settings.base_currency
     if info["currency"] != base and {info["currency"], base} == set(fx.SUPPORTED):
         try:
@@ -504,6 +507,16 @@ def market_events(days: int = Query(30, ge=1, le=120), db: Session = Depends(get
     today = (settings.demo_now or datetime.now(timezone.utc)).date()
     held = set(db.scalars(select(Position.symbol).where(Position.user_id == uid)))
     return events.calendar(wl_service.current(uid), today, today + timedelta(days=days), held)
+
+
+@app.get("/api/chart-events")
+def chart_events(symbol: str, days: int = Query(60, ge=1, le=120), db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
+    """Coming events that matter for one symbol, nearest first, for the dots after the last candle."""
+    ac = wl_service.current(uid)[_known(symbol, uid)]
+    now = settings.demo_now or datetime.now(timezone.utc)
+    held = db.scalar(select(Position.id).where(Position.user_id == uid, Position.symbol == symbol).limit(1)) is not None
+    ahead = events.for_symbol(symbol, ac, now.date(), now.date() + timedelta(days=days), held)
+    return [e for e in ahead if not e["time"] or datetime.fromisoformat(e["time"]) > now]
 
 
 def _own_marks(db: Session, uid: int) -> dict[str, dict[str, str]]:

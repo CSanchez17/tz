@@ -1,16 +1,18 @@
 import type { IChartApi, UTCTimestamp } from "lightweight-charts";
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import type { Candle, NewsItem } from "../api";
+import type { Candle, MarketEvent, NewsItem } from "../api";
 import { Headline, ToneBadge } from "../components/NewsMark";
 import { toLocalChartTime } from "../format";
 
 const GAP = 18; // px: dots closer than this become one
+const STEP = 20; // px between the dots of coming events
 
 interface Props {
   chart: RefObject<IChartApi | null>;
   container: RefObject<HTMLDivElement | null>;
   data: Candle[];
   news: NewsItem[]; // oldest first
+  events: MarketEvent[]; // coming ones, nearest first
   layout: unknown; // changes when panes are added or removed
 }
 
@@ -18,6 +20,28 @@ interface Dot {
   x: number;
   items: NewsItem[];
 }
+
+/** The coming events in the order of their dots: one per day, and the last dot holds the rest. */
+export function eventDots(events: MarketEvent[], width: number): MarketEvent[][] {
+  const max = width < 500 ? 2 : 4;
+  const days: MarketEvent[][] = [];
+  for (const e of events) {
+    if (days.at(-1)?.[0].date === e.date) days.at(-1)!.push(e);
+    else days.push([e]);
+  }
+  return days.length > max ? [...days.slice(0, max - 1), days.slice(max - 1).flat()] : days;
+}
+
+/** Room for those dots after the last candle, in px. */
+export const eventRoom = (events: MarketEvent[], width: number) => {
+  const n = eventDots(events, width).length;
+  return n ? n * STEP + 4 : 0;
+};
+
+const eventDay = (e: MarketEvent) =>
+  new Date(`${e.date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const eventTime = (e: MarketEvent) =>
+  e.time ? ` · ${new Date(e.time).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}` : "";
 
 const when = (n: NewsItem) => Date.parse(n.datetime!) / 1000;
 const date = (n: NewsItem) => new Date(n.datetime!).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -28,11 +52,18 @@ function colorOf(items: NewsItem[]): "good" | "bad" | "mixed" | "neutral" {
   return good && bad ? "mixed" : good ? "good" : bad ? "bad" : "neutral";
 }
 
-/** One dot per candle with news, along the bottom of the price pane; a click lists its headlines. */
-export default function NewsDots({ chart, container, data, news, layout }: Props) {
+/** Dots along the bottom of the price pane: one per candle with news, and after the last candle the coming events in
+ * their order (not to scale). A click lists the headlines or explains the events. */
+export default function NewsDots({ chart, container, data, news, events, layout }: Props) {
   const [dots, setDots] = useState<Dot[]>([]);
   const [row, setRow] = useState({ y: 0, width: 0 });
+  const [ahead, setAhead] = useState<{ x: number; events: MarketEvent[] }[]>([]);
   const [open, setOpen] = useState<NewsItem[] | null>(null);
+  const [openEvents, setOpenEvents] = useState<MarketEvent[] | null>(null);
+  const close = () => {
+    setOpen(null);
+    setOpenEvents(null);
+  };
 
   // Each headline belongs to the last candle that had started when it was published.
   const byCandle = useMemo(() => {
@@ -48,7 +79,7 @@ export default function NewsDots({ chart, container, data, news, layout }: Props
     return out;
   }, [data, news]);
 
-  useEffect(() => setOpen(null), [data, news]);
+  useEffect(close, [data, news, events]);
 
   useEffect(() => {
     const c = chart.current;
@@ -66,6 +97,14 @@ export default function NewsDots({ chart, container, data, news, layout }: Props
         else next.push({ x, items });
       }
       setDots(next);
+      const end = data.length ? c.timeScale().timeToCoordinate(toLocalChartTime(data.at(-1)!.time) as UTCTimestamp) : null;
+      setAhead(
+        end === null
+          ? []
+          : eventDots(events, width)
+              .map((e, i) => ({ x: end + (i + 1) * STEP, events: e }))
+              .filter((d) => d.x > 0 && d.x <= width),
+      );
       setRow({ y: c.panes()[0].getHeight() - 12, width });
     };
     const later = () => {
@@ -83,14 +122,14 @@ export default function NewsDots({ chart, container, data, news, layout }: Props
       c.timeScale().unsubscribeVisibleLogicalRangeChange(later);
       el.removeEventListener("pointerup", later);
     };
-  }, [chart, container, byCandle, layout]);
+  }, [chart, container, data, byCandle, events, layout]);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    if (!open && !openEvents) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, openEvents]);
 
   return (
     <>
@@ -106,15 +145,61 @@ export default function NewsDots({ chart, container, data, news, layout }: Props
             style={{ left: d.x, top: row.y }}
             aria-label={`${first === last ? first : `${first} to ${last}`}: ${d.items.length} news, ${color}`}
             title={d.items.length === 1 ? d.items[0].headline : `${d.items.length} news`}
-            onClick={() => setOpen(d.items)}
+            onClick={() => {
+              setOpenEvents(null);
+              setOpen(d.items);
+            }}
           >
             {d.items.length > 1 ? d.items.length : ""}
           </button>
         );
       })}
+      {ahead.map(({ x, events: list }) => {
+        const names = list.map((e) => e.title).join(", ");
+        const several = list.at(-1)!.date !== list[0].date;
+        return (
+          <button
+            key={`${list[0].date}${list[0].title}`}
+            className="news-dot ahead"
+            data-testid="event-dot"
+            style={{ left: x, top: row.y }}
+            aria-label={`Coming ${several ? "from " : ""}${eventDay(list[0])}: ${names}`}
+            title={`${eventDay(list[0])}${several ? " and later" : ""}: ${names}`}
+            onClick={() => {
+              setOpen(null);
+              setOpenEvents(list);
+            }}
+          >
+            {list.length > 1 ? list.length : ""}
+          </button>
+        );
+      })}
+      {openEvents && (
+        <div className="news-pop" role="dialog" aria-label="Coming events" style={{ bottom: `calc(100% - ${row.y - 14}px)`, maxHeight: Math.max(120, row.y - 30) }}>
+          <button className="news-pop-close" aria-label="Close" onClick={close}>
+            ✕
+          </button>
+          <ul className="news">
+            {openEvents.map((e) => (
+              <li key={`${e.date}${e.title}`}>
+                <b>{e.title}</b>{" "}
+                <span className={`badge ${e.confirmed ? "news-neutral" : "news-mixed"}`}>{e.confirmed ? "Date set" : "Estimated date"}</span>
+                <small className="muted">
+                  {eventDay(e)}
+                  {eventTime(e)}
+                </small>
+                <p>{e.what}</p>
+                <p>
+                  <b>What to do:</b> {e.todo}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {open && (
         <div className="news-pop" role="dialog" aria-label="News of this candle" style={{ bottom: `calc(100% - ${row.y - 14}px)`, maxHeight: Math.max(120, row.y - 30) }}>
-          <button className="news-pop-close" aria-label="Close" onClick={() => setOpen(null)}>
+          <button className="news-pop-close" aria-label="Close" onClick={close}>
             ✕
           </button>
           <ul className="news">

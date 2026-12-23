@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import AssetClass, settings
 from app.core.strategies import sell_trigger
 from app.db.models import Position, SmartAlert, TargetWeight, VerdictState
-from app.services import analysis, events
+from app.services import analysis, background, events
 from app.services.market_provider import get_bars
 from app.services import positions as positions_service
 from app.services.positions import position_plan
@@ -94,7 +94,7 @@ def position_alerts(db: Session, watchlist: dict[str, AssetClass], rows: dict[st
                 a = _add(db, f"earn:{p.user_id}:{p.symbol}:{day}", "EARNINGS", "warn", p.symbol,
                          f"{p.symbol} reports earnings {day:%a %b %d}",
                          "You own it. Results often gap the price 5-10% past any stop. Decide before the report: "
-                         "keep, reduce or hedge.", p.user_id)
+                         "keep, reduce or hedge." + (f" {size}" if (size := background.size_text(p.symbol)) else ""), p.user_id)
                 new += [a] if a else []
         try:
             d = get_bars(p.symbol, ac, "1d", 30)

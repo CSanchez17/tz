@@ -30,7 +30,10 @@ export default function MarketCalendar({ refreshKey }: { refreshKey: number }) {
           <tbody>
             {shown.map((e) => (
               <tr key={`${e.date}${e.title}`} className={`impact-${e.impact}`}>
-                <td className="num">{fmt(e.date)}</td>
+                <td className="num">
+                  {fmt(e.date)}
+                  {!e.confirmed && <div className="small muted">estimated</div>}
+                </td>
                 <td>
                   <span className={`badge impact-${e.impact}`}>{e.impact}</span>
                 </td>
