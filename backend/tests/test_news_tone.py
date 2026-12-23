@@ -82,6 +82,7 @@ def test_marks_set_by_hand_count_and_are_all_named():
     ("NVIDIA Open Models Advance Frontier for Enterprises and Industries", "Nvidia", None),
     ("'Bitcoin Doesn't Break Under Pressure..It hardens': Anthony Scaramucci", "Bitcoin", None),
     ("Nvidia rival launches new AI chip", "Nvidia", None),
+    ("Bitcoin Core 31.3 released", "Bitcoin", None),  # routine software version
     ("Nvidia CEO Jensen Huang named Person of the Year", "Nvidia", None),
     ("3 Reasons Nvidia Is a Stock to Buy", "Nvidia", None),
     ("Anthropic's Claude Finds Bitcoin's Post-Quantum Key Upgrade Tough to Crack", "Anthropic", None),

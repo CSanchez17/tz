@@ -34,7 +34,7 @@ _LOOKS_BACK = r"(?<!.)(?!.*\b(?:ahead of|since|before|months?|weeks?|years?|time
 _NOT_PRODUCT = (r"(?!.*\b(?:satellites?|starlinks?|rockets?|missions?|astronauts?|crew|probe|investigation|inquiry|lawsuit|report|results|earnings|statement"
                 r"|details|transcript|letter|video|trailer|campaign|foundation|fund|etf|bonds?|notes|offering|sale|tender|buyback|patch|research|study|paper|findings|discover(?:y|ies)|security updates?|emergency)\b)")
 
-_OTHERS = r"(?!(?:\s+[\w-]+){0,3}?\s+(?:rivals?|partners?|suppliers?|competitors?|investors?|founders?|alumni)\b)"  # "Nvidia rival launches"
+_OTHERS = r"(?!(?:\s+[\w-]+){0,3}?\s+(?:rivals?|partners?|suppliers?|competitors?|investors?|founders?|alumni|core)\b)"  # "Nvidia rival launches", "Bitcoin Core 31.3 released"
 
 # (mark, tag, pattern), first match wins. mark "neutral" = important, direction unknown; None = not news about the asset.
 EVENTS = [
@@ -86,7 +86,7 @@ EVENTS = [
                               rf"|\b(?:resigns?|resigned|steps? down|stepped down|quits?|ousted|fired|returns?|reinstated|named|appointed|takes over)\b.{{0,30}}\b(?:as|from) {{N}}.{{0,20}}\b{_CEO}\b"),
     ("neutral", "Merger or takeover", r"{N}{G}(?:acquires?|agrees? to (?:buy|acquire|merge)|(?:to|will) acquire|merges? with|merger with|takeover of|completes? (?:its |the )?(?:acquisition|purchase|merger))\b|{N}\s+(?:to acquire|will acquire|agrees? to (?:buy|acquire|merge))\b"),
     ("neutral", "New product", rf"{{N}}{_OTHERS}{{G}}(?:launches|launched|unveils|unveiled|introduces|introduced|releases|released|debuts|debuted|rolls out|rolled out)\b{_NOT_PRODUCT}"
-                               rf"|{{N}}\s+(?:launches|launched|unveils|unveiled|introduces|introduced|releases|released|debuts|debuted|rolls out|rolled out)\b{_NOT_PRODUCT}"),
+                               rf"|{{N}}{_OTHERS}\s+(?:launches|launched|unveils|unveiled|introduces|introduced|releases|released|debuts|debuted|rolls out|rolled out)\b{_NOT_PRODUCT}"),
     ("neutral", "Milestone", r"{N}(?!.*\b(?:stock|shares|price|market cap|valuation|trillion|billion|worst|best)\b).*\b(?:for the first time|together for first time|first-ever)\b"),
 ]
 PRICE = [
