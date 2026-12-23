@@ -80,9 +80,11 @@ timeline
                : Comparison with the S&P 500, company check, model portfolios on trial
 ```
 
+Full list of features: [FEATURES.md](FEATURES.md).
+
 | Area | What it does | Docs |
 | :--- | :--- | :--- |
-| Data | Stocks/ETFs via Alpaca, Massive or yfinance; crypto via ccxt; demo mode for tests | [ARCHITECTURE §2](ARCHITECTURE.md#2-technology-stack) |
+| Data | Stocks/ETFs via Alpaca or yfinance; crypto via ccxt; demo mode for tests | [ARCHITECTURE §2](ARCHITECTURE.md#2-technology-stack) |
 | Signals | Deterministic hourly playbook + four daily strategies with alerts | [PLAYBOOK.md](PLAYBOOK.md), [ARCHITECTURE §5](ARCHITECTURE.md#5-playbook-implemented-in-coreplaybookpy) |
 | "What to do" | Verdict per symbol, separate advice for days, months and long term, next buy/sell close, what the next close can change | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Planning | Market regime, staged buy plan, exit plan, target weights and rebalance alerts | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
@@ -90,14 +92,14 @@ timeline
 | Spoken summary | "Read aloud" checkbox: what to do now, why and what is coming up, by voice when an asset is opened; optional week and month background | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Coming events | Dots after the last candle with the next events of the asset, estimated dates marked, share releases of SpaceX and Anthropic, largest position over company results; not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Background | Market mood (news tone, fear, policy, war), results date with the usual move, reason for a large move, company check from SEC filings; not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
-| News | Headlines from Yahoo or Finnhub, six English news sites and the company's SEC filings, each marked good, bad or neutral by word rules or by hand; news signal per symbol from the last three days and good/bad dots on the chart, not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
+| News | Headlines from Yahoo or Finnhub, six English news sites, company channels and the company's SEC filings, each marked good, bad or neutral by word rules or by hand; news signal per symbol from the last three days and good/bad dots on the chart, not part of the advice | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Portfolio | Positions, profit/loss, keep/sell advice, the same money in an S&P 500 fund | [ARCHITECTURE §7](ARCHITECTURE.md#7-dashboard-phase-4) |
 | Alerts | Strategy, stop, target, verdict change, earnings, gap, market events; browser notifications | [ARCHITECTURE §3](ARCHITECTURE.md#daily-strategies-and-alerts) |
 | Evidence | Backtests with Sharpe and out-of-sample split, paper record of live alerts, public track-record page, three signals, two setups and four model portfolios on trial | [ARCHITECTURE §10](ARCHITECTURE.md#10-implementation-status) |
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (104), pytest (179) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (105), pytest (209) | [README](../README.md#tests) |
 
 ## In progress
 

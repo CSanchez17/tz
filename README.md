@@ -35,6 +35,7 @@ typed opinion. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Document | Contents |
 | :--- | :--- |
+| [docs/FEATURES.md](docs/FEATURES.md) | Every feature, what it shows and where its code is |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, pipeline, playbook, dashboard, database, implementation status |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, what is done, in progress and next |
 | [docs/PLAYBOOK.md](docs/PLAYBOOK.md) | Trading rules in plain words |
@@ -143,7 +144,7 @@ demo clock, so runs are deterministic and need no keys. Report: `frontend/playwr
 ## Repository layout
 
 ```text
-docs/                    architecture, roadmap, playbook, monetization
+docs/                    features, architecture, roadmap, playbook, monetization
 backend/app/core         pure math: indicators, playbook, risk engine, strategies, buy/exit plans, chart reading
 backend/app/services     market data, quotes, FX, market hours, events, news, SEC, alerts, Telegram, broker
 backend/app/agents       LLM clients, news triage, forensic auditor
