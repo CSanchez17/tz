@@ -90,11 +90,11 @@ export default function Practice({ symbols }: { symbols: string[] }) {
             <thead>
               <tr>
                 <th>You hold</th>
+                <th>Sell</th>
                 <th>Price now</th>
                 <th>Paid</th>
                 <th>Worth now</th>
                 <th>Profit / loss</th>
-                <th>Sell</th>
               </tr>
             </thead>
             <tbody className="num">
@@ -104,10 +104,6 @@ export default function Practice({ symbols }: { symbols: string[] }) {
                     <strong>{h.symbol}</strong>
                     <div className="muted small">{h.shares.toLocaleString("en-US", { maximumSignificantDigits: 5 })} units</div>
                   </td>
-                  <td>{h.last === null ? "–" : `${price(h.last)} ${h.currency}`}</td>
-                  <td>{price(h.cost)}</td>
-                  <td>{h.value === null ? "–" : price(h.value)}</td>
-                  <td className={tone(h.pnl)}>{h.pnl === null ? "–" : `${signed(h.pnl)} (${signed(h.pnl_pct!)}%)`}</td>
                   <td>
                     <button
                       disabled={busy}
@@ -124,6 +120,10 @@ export default function Practice({ symbols }: { symbols: string[] }) {
                       All
                     </button>
                   </td>
+                  <td>{h.last === null ? "–" : `${price(h.last)} ${h.currency}`}</td>
+                  <td>{price(h.cost)}</td>
+                  <td>{h.value === null ? "–" : price(h.value)}</td>
+                  <td className={tone(h.pnl)}>{h.pnl === null ? "–" : `${signed(h.pnl)} (${signed(h.pnl_pct!)}%)`}</td>
                 </tr>
               ))}
             </tbody>
