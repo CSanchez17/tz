@@ -1,5 +1,5 @@
 """Headlines for people to read, from several sources: the usual one (Yahoo or Finnhub), the RSS feeds of well-known
-English news sites, and the company's own SEC filings.
+English news sites, the company's own news channel, and its SEC filings.
 
 Shown in the News card, as the reason of a large move, and as the note of a gap when the usual source is down. The news
 check of a signal and the news score on trial keep using news_provider.headlines alone, so these sources never change
@@ -23,7 +23,7 @@ import httpx
 
 from app.agents import news_tone
 from app.config import AssetClass, settings
-from app.services import news_provider, sec_collector, source
+from app.services import filings, news_provider, sec_collector, source
 
 log = logging.getLogger(__name__)
 FEEDS = {
@@ -40,6 +40,23 @@ FEEDS = {
     "TechCrunch": ["https://techcrunch.com/feed/"],
     "CryptoSlate": ["https://cryptoslate.com/feed/", "https://cryptoslate.com/feed/dailyfeed/"],
 }
+# The company's or project's own channel. Nvidia allows non-commercial use only. Left out: Apple (its site terms forbid
+# robots and do not say if the feed is an exception) and Anthropic (no news feed; its investor feed is still empty, but is
+# asked anyway). `events_only`: a newsroom full of advertising, so only headlines the rules mark as an event are kept.
+OFFICIAL = {
+    "NVDA": {"site": "NVIDIA (official)", "url": "https://investor.nvidia.com/rss/pressrelease.aspx"},
+    "SPCX": {"site": "SpaceX (official)", "url": "https://ir.spacex.com/rss/pressrelease.aspx"},
+    "ANT": {"site": "Anthropic (official)", "url": "https://investor.anthropic.com/rss/pressrelease.aspx"},
+    "MSFT": {"site": "Microsoft (official)", "url": "https://news.microsoft.com/source/feed/", "events_only": True},
+    "ETH/USD": {"site": "Ethereum blog (official)", "url": "https://blog.ethereum.org/feed.xml"},
+    "BTC/USD": {"site": "Bitcoin Core (official)", "url": "https://bitcoincore.org/en/rss.xml"},
+}
+PERSONAL_ONLY = {*FEEDS, *(o["site"] for o in OFFICIAL.values())}  # never shown with AUTH_MODE=on
+OFFICIAL_TTL = 1800.0
+OFFICIAL_DAYS = 45  # companies publish rarely
+FROM_OFFICIAL = 5
+FROM_USUAL = 30  # asked from the usual source: about a day of news on a large company
+NEWEST = 8  # of these, always shown; older ones only when they name the asset
 FEEDS_TTL = 900.0
 FEED_DAYS = 7  # feeds of quiet sections go back months
 FILING_DAYS = 30
@@ -61,6 +78,7 @@ LEGAL = re.compile(r"[\s,]+(incorporated|inc|corporation|corp|company|co|holding
 
 _found: dict[str, dict] = {}  # url -> headline, of the last FEED_DAYS days
 _asked = float("-inf")
+_official: dict[str, tuple[float, list[dict]]] = {}  # symbol -> when asked, headlines
 
 
 def subject(symbol: str, asset_class: AssetClass, name: str | None) -> list[str]:
@@ -123,12 +141,55 @@ def from_feeds(symbol: str, asset_class: AssetClass, name: str | None) -> list[d
     names = subject(symbol, asset_class, name)
     if not names:
         return []
-    named = re.compile(rf"(?<!\w)({'|'.join(re.escape(n) for n in names)})(?!\w)", re.I)
+    named = _names(names)
     return merge([[n for n in list(_found.values()) if named.search(n["headline"])]])[:FROM_FEEDS]
 
 
+def _names(names: list[str]) -> re.Pattern:
+    return re.compile(rf"(?<!\w)({'|'.join(re.escape(n) for n in names)})(?!\w)", re.I)
+
+
+def from_official(symbol: str, asset_class: AssetClass, name: str | None) -> list[dict]:
+    """The latest headlines of the company's own channel, newest first."""
+    channel = OFFICIAL.get(symbol)
+    if channel is None or settings.auth_mode == "on":
+        return []
+    hit = _official.get(symbol)
+    if hit is None or time.monotonic() - hit[0] >= OFFICIAL_TTL:
+
+        def fetch() -> list[dict]:
+            since = datetime.now(timezone.utc) - timedelta(days=OFFICIAL_DAYS)
+            news = [n for n in _read(channel["site"], channel["url"]) if _time(n) >= since]
+            _official[symbol] = (time.monotonic(), news)
+            return news
+
+        try:
+            news = source.call("official", symbol, fetch)
+        except source.SourceDown:
+            if hit is None:
+                raise
+            news = hit[1]
+    else:
+        news = hit[1]
+    if channel.get("events_only"):
+        news = [n for n in with_tone(news, symbol, asset_class, name, None) if n["tone"]["event"]]
+        news = [{k: v for k, v in n.items() if k != "tone"} for n in news]
+    return merge([news])[:FROM_OFFICIAL]
+
+
+def _usual(symbol: str, asset_class: AssetClass, name: str | None) -> list[dict]:
+    """The newest headlines of the usual source, and the older ones that name the asset."""
+    news = news_provider.headlines(symbol, limit=FROM_USUAL)
+    try:
+        names = subject(symbol, asset_class, name)
+    except Exception:  # the company list did not answer
+        names = []
+    named = _names(names) if names else None
+    return [n for i, n in enumerate(news) if i < NEWEST or (named and named.search(n["headline"]))]
+
+
 def _filings(symbol: str) -> list[dict]:
-    return source.call("sec", ("news", symbol), lambda: sec_collector.filing_news(symbol, FILING_DAYS))[:FILINGS]
+    return source.call("sec", ("news", symbol), lambda: filings.news(symbol, FILING_DAYS))[:FILINGS]
 
 
 def _time(n: dict) -> datetime:
@@ -164,7 +225,7 @@ def _collect(asks: list[Callable[[], list[dict]]]) -> list[dict]:
 
 
 def _asks(symbol: str, asset_class: AssetClass, name: str | None) -> list[Callable[[], list[dict]]]:
-    asks = [lambda: from_feeds(symbol, asset_class, name)]
+    asks = [lambda: from_feeds(symbol, asset_class, name), lambda: from_official(symbol, asset_class, name)]
     if asset_class == "STOCK":
         asks.append(lambda: _filings(symbol))
     return asks
@@ -181,8 +242,10 @@ def headlines(symbol: str, asset_class: AssetClass, name: str | None = None) -> 
         when = ((settings.demo_now or datetime.now(timezone.utc)) - timedelta(hours=30)).isoformat()
         filing = {"headline": f"{symbol} reported a major agreement (8-K)", "source": "SEC filing", "url": None, "datetime": when}
         order = {"headline": f"{symbol} wins $900 million order (demo)", "source": "Demo", "url": None, "datetime": when}
-        return merge([news_provider.headlines(symbol), [filing] if asset_class == "STOCK" else [], [order] if symbol == "BREAKOUT" else []])
-    return _collect([lambda: news_provider.headlines(symbol), *_asks(symbol, asset_class, name)])
+        product = {"headline": f"{symbol} launches a new product (demo)", "source": "Demo (official)", "url": None, "datetime": when}
+        extra = {"BREAKOUT": [order], "CHOP": [product]}.get(symbol, [])
+        return merge([news_provider.headlines(symbol), [filing] if asset_class == "STOCK" else [], extra])
+    return _collect([lambda: _usual(symbol, asset_class, name), *_asks(symbol, asset_class, name)])
 
 
 def marked(symbol: str, asset_class: AssetClass, name: str | None = None, own: dict[str, str] | None = None) -> list[dict]:
@@ -200,5 +263,12 @@ def with_tone(news: list[dict], symbol: str, asset_class: AssetClass, name: str 
         except Exception as e:  # the company list did not answer: the ticker still works
             log.warning("name of %s unavailable: %s", symbol, e)
     ticker = "" if asset_class == "INDEX" else re.split(r"[./]", symbol)[0]
-    return [n | {"tone": news_tone.own(own[n["headline"]]) if n["headline"] in own
-                 else news_tone.tone(n["headline"], names, ticker)} for n in news]
+
+    def tone(n: dict) -> dict:
+        if n["headline"] in own:
+            return news_tone.own(own[n["headline"]])
+        if n.get("tag"):  # from the text of a filing
+            return news_tone.important(n["tag"])
+        return news_tone.tone(n["headline"], names, ticker)
+
+    return [{k: v for k, v in n.items() if k != "tag"} | {"tone": tone(n)} for n in news]

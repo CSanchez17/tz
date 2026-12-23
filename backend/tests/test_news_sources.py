@@ -8,7 +8,7 @@ import httpx
 import pandas as pd
 import pytest
 
-from app.services import market_scan, news_provider, news_sources, sec_collector, source
+from app.services import filings, market_scan, news_provider, news_sources, sec_collector, source
 
 NOW = datetime.now(timezone.utc)
 BARS = pd.DataFrame({"close": [1.0]}, index=pd.DatetimeIndex([NOW]))
@@ -42,7 +42,8 @@ def live(monkeypatch):
 
     monkeypatch.setattr(httpx, "get", get)
     monkeypatch.setattr(news_provider, "headlines", lambda s, **k: [item("Apple opens a new shop", 3), item("Apple sued", 5)])
-    monkeypatch.setattr(sec_collector, "filing_news", lambda s, days: [item("AAPL reported results (8-K)", 4, "SEC filing")])
+    monkeypatch.setattr(filings, "_texts", {})
+    monkeypatch.setattr(sec_collector, "filing_news", lambda s, days: [item("AAPL reported results (8-K)", 4, "SEC filing") | {"items": ["2.02"]}])
     yield monkeypatch
     source.reset()
 
@@ -89,5 +90,29 @@ def test_filings_as_headlines(monkeypatch):
               "primaryDocument": ["a.htm"] * 5}
     monkeypatch.setattr(sec_collector, "_submissions", lambda t: {"cik": 7, "filings": {"recent": recent}})
     news = sec_collector.filing_news("AAPL", 30)
-    assert [n["headline"] for n in news] == ["AAPL reported results (8-K)", "AAPL published its quarterly report (10-Q)"]
+    assert [n["headline"] for n in news] == ["AAPL reported results (8-K)", None, "AAPL published its quarterly report (10-Q)"]
+    assert news[1]["items"] == ["8.01"]  # the text says what happened
+    monkeypatch.setattr(filings, "_texts", {})
+    assert len(filings.news("AAPL", 30)) == 2  # not read yet
     assert news[0]["url"] == "https://www.sec.gov/Archives/edgar/data/7/012/a.htm"
+
+
+def test_the_company_channel_is_read_and_hidden_with_accounts(live):
+    live.setattr(news_sources, "_official", {})
+    live.setattr(news_sources, "OFFICIAL", {
+        "NVDA": {"site": "NVIDIA (official)", "url": "https://n"}, "MSFT": {"site": "Microsoft (official)", "url": "https://n", "events_only": True}})
+    feed = rss(("NVIDIA Board Reinstates Its CEO", "https://n/1", 30 * 24), ("Microsoft unveils a new chip", "https://n/2", 5),
+               ("Five concerns about work", "https://n/3", 4), ("NVIDIA years ago", "https://n/4", 9000))
+    live.setattr(httpx, "get", lambda url, **k: httpx.Response(200, content=feed, request=httpx.Request("GET", url)))
+    found = news_sources.from_official("NVDA", "STOCK", "Nvidia")
+    assert [n["headline"] for n in found] == ["Five concerns about work", "Microsoft unveils a new chip", "NVIDIA Board Reinstates Its CEO"]
+    assert [n["headline"] for n in news_sources.from_official("MSFT", "STOCK", "Microsoft")] == ["Microsoft unveils a new chip"]
+    assert news_sources.from_official("AAPL", "STOCK", "Apple") == []
+    live.setattr(news_sources.settings, "auth_mode", "on")
+    assert news_sources.from_official("NVDA", "STOCK", "Nvidia") == []
+
+
+def test_older_headlines_of_the_usual_source_must_name_the_asset(live):
+    live.setattr(news_provider, "headlines", lambda s, limit=8, **k: [item(f"Chips {i}", i) for i in range(10)] + [item("Apple sued", 20)])
+    news = news_sources._usual("AAPL", "STOCK", "Apple")
+    assert len(news) == 9 and news[-1]["headline"] == "Apple sued"

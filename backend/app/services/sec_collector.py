@@ -98,7 +98,9 @@ REPORTS = {"10-K": "its annual report", "10-Q": "its quarterly report"}
 
 
 def filing_news(ticker: str, days: int) -> list[dict]:
-    """The company's reports and announcements (10-K, 10-Q, 8-K) of the last `days` days as headlines, newest first."""
+    """The company's reports and announcements (10-K, 10-Q, 8-K) of the last `days` days as headlines, newest first.
+    `items`: the item numbers of an 8-K. The headline is None when they say nothing on their own (services/filings.py
+    reads the text)."""
     data = _submissions(ticker)
     if data is None:
         return []
@@ -107,10 +109,11 @@ def filing_news(ticker: str, days: int) -> list[dict]:
     out = []
     for form, items, at, acc, doc in zip(recent["form"], recent["items"], recent["acceptanceDateTime"],
                                          recent["accessionNumber"], recent["primaryDocument"]):
-        what = REPORTS.get(form) or (form == "8-K" and " and ".join(EVENTS[i] for i in items.split(",") if i in EVENTS))
-        if what and pd.Timestamp(at) >= since:
-            out.append({"headline": f"{ticker} {'published' if form in REPORTS else 'reported'} {what} ({form})",
-                        "source": "SEC filing", "datetime": pd.Timestamp(at).isoformat(),
+        numbers = [i for i in items.split(",") if i != "9.01"] if form == "8-K" else []  # 9.01 = attached documents
+        what = REPORTS.get(form) or " and ".join(EVENTS[i] for i in numbers if i in EVENTS)
+        if (what or numbers) and pd.Timestamp(at) >= since:
+            out.append({"headline": f"{ticker} {'published' if form in REPORTS else 'reported'} {what} ({form})" if what else None,
+                        "items": numbers, "source": "SEC filing", "datetime": pd.Timestamp(at).isoformat(),
                         "url": f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc.replace('-', '')}/{doc}"})
     return out
 

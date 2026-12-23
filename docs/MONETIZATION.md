@@ -78,7 +78,7 @@ flowchart TD
   included. Best plan found (2026-12-22): **Twelve Data Venture, from $149/month**, external display with attribution, US
   stocks, funds and crypto. Open: US equities display add-on ($2,400/year), approval for Xetra prices. Alternative:
   Massive Stocks Business, $2,499/month, US only. Leave out Xetra funds, `^GSPC` (S&P licence) and headlines at first.
-  The news-site feeds are for personal reading only and are off with `AUTH_MODE=on`; SEC filings may be shown.
+  The news-site feeds and company channels are for personal reading only and are off with `AUTH_MODE=on`; SEC filings may be shown.
 - **Consumer law (B2C, EU):** Impressum, AGB, 14-day withdrawal right. A subscription is a digital service, so the right
   does **not** end when access starts (CJEU C-234/25, 2026-07-09): no waiver, but a pro-rata charge if the customer asked
   for an immediate start. Withdrawal button (§ 356a BGB, since 2026-06-19) and cancel button (§ 312k BGB), the latter

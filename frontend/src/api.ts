@@ -479,6 +479,7 @@ export interface NewsItem {
   url: string | null;
   datetime: string | null;
   tone: NewsTone;
+  reaction?: string; // what the price did after it, only on the chart
 }
 
 /** Is the headline good or bad for this asset? Rule-based, no AI. `event`: more than a report of a price move. */

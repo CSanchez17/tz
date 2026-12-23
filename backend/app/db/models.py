@@ -211,6 +211,16 @@ class ArchivedNews(Base):
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class FilingText(Base):
+    """The text of one item of an SEC filing (8-K). Filings never change, so each is downloaded once."""
+
+    __tablename__ = "filing_texts"
+
+    url: Mapped[str] = mapped_column(String(300), primary_key=True)
+    item: Mapped[str] = mapped_column(String(8), primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+
+
 class PriceBar(Base):
     """A closed OHLCV bar from the market data source, kept so later reads only fetch bars after the last one.
 

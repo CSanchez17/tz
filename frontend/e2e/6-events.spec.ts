@@ -120,6 +120,20 @@ test.describe("events, news and exit alerts", () => {
     await expect(dots).toHaveCount(0);
   });
 
+  test("important news without a direction shows what the price did after it", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-CHOP").click();
+    const news = page.locator(".news-card li", { hasText: "CHOP launches a new product" });
+    await expect(news).toContainText("● Neutral · New product");
+    await expect(news).toContainText("Demo (official)");
+    const card = page.getByTestId("chart-card");
+    await card.getByRole("button", { name: /^Dec 14, 2026/ }).click();
+    const pop = card.getByRole("dialog", { name: "News of this candle" });
+    await expect(pop).toContainText("CHOP launches a new product");
+    await expect(pop).toContainText("New product");
+    await expect(pop).toContainText(/First close after it: [+-][\d.]+%\. A normal day is up to [\d.]+% either way/);
+  });
+
   test("dots after the last candle explain the coming events", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("watch-DEMO").click();

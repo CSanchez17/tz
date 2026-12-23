@@ -210,6 +210,7 @@ export default function NewsDots({ chart, container, data, news, events, layout 
                   {date(n)}
                   {n.source && ` · ${n.source}`}
                 </small>
+                {n.reaction && <small className="muted">{n.reaction}</small>}
               </li>
             ))}
           </ul>

@@ -1,6 +1,8 @@
 """Is a headline good or bad news for one asset, and what do its latest headlines say together?
 
 Rules, not AI: every mark comes from a word pattern around the asset's name, so it is repeatable and explains itself.
+Some news is important although nobody can tell its direction from the headline: a new product, a new chief executive, a
+merger. It gets a reason and stays neutral; the chart colors it by what the price did afterwards.
 A headline is marked only when it says something about this asset: "Nvidia falls as AMD wins a contract" is bad for
 Nvidia and good for AMD. Questions, comparisons and forecasts ("could soar") stay neutral.
 
@@ -26,15 +28,24 @@ _CUTS = r"(?:cuts?|lowers?|lowered|slashe[sd]|slash|trims?|trimmed|reduces?|redu
 _RAISES = r"(?:raises?|raised|lifts?|lifted|boosts?|boosted|hikes?|hiked|increases?|increased|ups)"
 _OUTLOOK = r"(?:guidance|outlook|forecasts?|guide)"
 
-# (mark, tag, pattern), first match wins.
+_CEO = r"(?:CEO|chief executive)"
+# Not a product: a rocket's cargo, a probe, a report, a campaign.
+_NOT_PRODUCT = (r"(?!.*\b(?:satellites?|starlinks?|rockets?|missions?|astronauts?|crew|probe|investigation|inquiry|lawsuit|report|results|earnings|statement"
+                r"|details|transcript|letter|video|trailer|campaign|foundation|fund|etf|bonds?|notes|offering|sale|tender|buyback|patch|security updates?|emergency)\b)")
+
+_OTHERS = r"(?!(?:\s+[\w-]+){0,3}?\s+(?:rivals?|partners?|suppliers?|competitors?|investors?|founders?|alumni)\b)"  # "Nvidia rival launches"
+
+# (mark, tag, pattern), first match wins. mark "neutral" = important, direction unknown; None = not news about the asset.
 EVENTS = [
+    ("neutral", "Deal called off", r"{N}.*\b(?:ends?|ended|scraps?|scrapped|calls? off|called off|abandons?|abandoned|discontinues?|discontinued|terminates?|terminated|drops|dropped|walks? away from)\b"
+                                   r".*\b(?:merger|combination|takeover|acquisition)\b|\b(?:merger|combination|takeover|acquisition|deal)\b.*{N}.*\b(?:called off|scrapped|abandoned|falls apart|collapses?)\b"),
     (None, "", r"{N}{G}(?:sues|suing|files? (?:a )?(?:lawsuit|suit)|downgrades|upgrades)\b"),  # the asset acts on others
     ("bad", "Dilution risk", r"{N}.{0,60}\b(?:to|plans?)\b.{0,15}\b(?:sell|issue|offer)\b.{0,30}\bshares\b|{N}.*\bprivate sale of shares"
                              r"|{N}.*\b(?:share|stock|equity|secondary|public) offering"),
     ("bad", "Rating or target cut", r"\bdowngrades? {N}|{N}{G}downgraded\b|{N}{G}downgrade\b|{N}.*\bafter\b.*\bdowngrade"
                                     rf"|\b{_CUTS} (?:its |the )?(?:price )?target (?:on|for) {{N}}|\b{_CUTS} (?:its )?{{N}}{{G}}(?:rating|(?:price )?target)"
                                     r"|{N}.*\bcuts?\b.*\bcredit rating|{N}{G}gets? (?:a )?lower\b.*\btarget"),
-    ("good", "Rating or target raised", r"\bupgrades? {N}|{N}{G}gets? (?:a )?higher\b.*\btarget|{N}{G}upgraded\b|{N}{G}upgrade\b(?! for\b)"
+    ("good", "Rating or target raised", r"\bupgrades? {N}|{N}{G}gets? (?:a )?higher\b.*\btarget|{N}{G}upgraded\b|{N}(?:\s+(?:stock|shares?|gets?|wins?|receives?|scores?|earns?|lands?|an?|rare|double|analyst))+\s+upgrade\b(?! for\b)"
                                         rf"|\b{_RAISES} (?:its |the )?(?:price )?target (?:on|for) {{N}}|\b{_RAISES} (?:its )?{{N}}{{G}}(?:rating|(?:price )?target)"),
     ("bad", "Dividend cut", rf"{{N}}{{G}}{_CUTS} (?:its )?(?:quarterly )?dividend|{{N}}{{G}}suspends? (?:its )?dividend"),
     ("good", "Dividend raised", rf"{{N}}{{G}}{_RAISES} (?:its )?(?:quarterly )?dividend"),
@@ -68,6 +79,14 @@ EVENTS = [
     ("good", "Money flowing in", r"{N}.*\binflows?\b|\bpours? \$?[\w.,]+ (?:million |billion )?into {N}"),
     ("bad", "Bad news", r"\b(?:bad news|threat|blow) (?:for|to) {N}|{N}{G}(?:bad|terrible|awful) news\b|{N}{G}(?:under|faces?|facing)\b.*\bpressure|\b(?:shorts?|shorting|bets? against) {N}"),
     ("good", "Good news", r"\b(?:(?:good|great) news|boost|great shield) for (?:[\w.]+ and )?{N}|{N}.*\b(?:milestone|breakthrough|successfully)\b|{N}.*\bsets?\b.*\brecord\b"),
+    # Important, direction unknown.
+    ("neutral", "CEO change", rf"{{N}}.*\b{_CEO}\b.{{0,60}}\b(?:resigns?|resigned|resignation|steps? down|stepped down|stepping down|to step down|retires?|to retire|quits?|ousted|fired|departs?|reinstated|replaced)\b"
+                              rf"|{{N}}.*\b(?:names?|named|appoints?|appointed|reinstates?|reinstated|ousts?|ousted|fires?|fired|replaces?|replaced|brings? back|hires?|taps|picks?)\b.{{0,60}}\b{_CEO}\b"
+                              rf"|\b(?:resigns?|resigned|steps? down|stepped down|quits?|ousted|fired|returns?|reinstated|named|appointed|takes over)\b.{{0,30}}\b(?:as|from) {{N}}.{{0,20}}\b{_CEO}\b"),
+    ("neutral", "Merger or takeover", r"{N}{G}(?:acquires?|agrees? to (?:buy|acquire|merge)|(?:to|will) acquire|merges? with|merger with|takeover of|completes? (?:its |the )?(?:acquisition|purchase|merger))\b|{N}\s+(?:to acquire|will acquire|agrees? to (?:buy|acquire|merge))\b"),
+    ("neutral", "New product", rf"{{N}}{_OTHERS}{{G}}(?:launches|launched|unveils|unveiled|introduces|introduced|releases|released|debuts|debuted|rolls out|rolled out)\b{_NOT_PRODUCT}"
+                               rf"|{{N}}\s+(?:launches|launched|unveils|unveiled|introduces|introduced|releases|released|debuts|debuted|rolls out|rolled out)\b{_NOT_PRODUCT}"),
+    ("neutral", "Milestone", r"{N}(?!.*\b(?:stock|shares|price|market cap|valuation|trillion|billion|worst|best)\b).*\b(?:for the first time|together for first time|first-ever)\b"),
 ]
 PRICE = [
     ("bad", "Price fell", r"{N}{L}{G}(?:falls?|fell|falling|dropp?(?:s|ed|ing)?(?=\s*(?:$|[,:;.%\d]|(?:as|after|on|in|amid|more|despite|today|than|for|sharply|by|from|again|premarket)\b))|sinks?|sank|sinking|slides?|slid|sliding|slips?|slipped|slipping|plunges?|plunged|plunging|tumbles?"
@@ -118,6 +137,11 @@ def tone(headline: str, names: list[str], ticker: str = "") -> dict:
     return neutral
 
 
+def important(tag: str) -> dict:
+    """The tone of an event whose direction the text does not tell."""
+    return {"mark": "neutral", "tag": tag, "event": True}
+
+
 def own(mark: str) -> dict:
     """The tone of a headline the user marked by hand. It counts in the signal unless it is neutral."""
     return {"mark": mark, "tag": "Your mark", "event": mark != "neutral", "manual": True}
@@ -127,7 +151,7 @@ def signal(news: list[dict], now: datetime) -> dict:
     """What the marked headlines of the last days say together: GOOD, BAD, MIXED or NONE, and the headlines behind it.
     Headlines that only report a price move do not count: the price rules already see the move."""
     since = now - timedelta(days=SIGNAL_DAYS)
-    counted = [n for n in news if n["tone"]["event"] and n["datetime"]
+    counted = [n for n in news if n["tone"]["event"] and n["tone"]["mark"] != "neutral" and n["datetime"]
                and since <= datetime.fromisoformat(n["datetime"].replace("Z", "+00:00")) <= now]
     marks = {n["tone"]["mark"] for n in counted}
     kind = "NONE" if not marks else "MIXED" if len(marks) == 2 else marks.pop().upper()

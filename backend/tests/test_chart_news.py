@@ -58,3 +58,17 @@ def test_results_take_the_color_of_the_next_close(monkeypatch):
 
 def test_the_same_filing_months_apart_is_two_events():
     assert len(news_sources.merge([[item("AAA reported a cyberattack (8-K)", 1), item("AAA reported a cyberattack (8-K)", 90)]])) == 2
+
+
+def test_important_news_takes_the_color_of_a_larger_than_normal_move(db, monkeypatch):
+    index = pd.date_range("2026-11-25", periods=28, tz="UTC")
+    close = [100 + i % 2 for i in range(28)]  # a normal day is about 1%
+    close[20:] = [90 + i % 2 for i in range(8)]  # December 15
+    monkeypatch.setattr(chart_news, "get_bars", lambda *a: pd.DataFrame({"close": close}, index=index))
+    monkeypatch.setattr(news_sources, "headlines", lambda *a: [
+        item("Apple CEO resigns", 8), item("Apple unveils a new phone", 5), item("Apple launches a watch", 0)])
+    news = chart_news.history(db, "AAPL", "STOCK", "Apple", None)
+    assert [(n["tone"]["tag"], n["tone"]["mark"]) for n in news] == [
+        ("CEO change", "bad"), ("New product", "neutral"), ("New product", "neutral")]
+    assert news[0]["reaction"].startswith("First close after it: -")
+    assert "reaction" not in news[2]  # no close after it yet

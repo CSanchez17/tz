@@ -112,22 +112,25 @@ export default function Guide({ onStartTour }: Props) {
           <dd>
             The latest headlines that name the selected symbol, under the decision panel: from Yahoo Finance (or Finnhub with a
             key), MarketWatch, Fox Business, The New York Times, BBC, TechCrunch and CryptoSlate, plus the company's own
-            filings with the US authority SEC. If one source is down, the others still show.
+            filings with the US authority SEC. NVIDIA, SpaceX, Anthropic, Microsoft, Ethereum and Bitcoin Core also have their
+            own channel, marked "official"; companies praise themselves there, so read it as advertising too. If one source is down, the others still show.
             Within 14 days of a US company's results, a line above them shows the date and how much the stock usually moves on
             such days. After an unusually large daily move, another line says whether the company reported or the whole market
             moved, or shows the headlines of that day.
             <br />
             Each headline is marked <b>▲ Good</b>, <b>▼ Bad</b> or <b>● Neutral</b> for the selected symbol, with the reason
             (for example "Weak results"). The marks come from word rules, not AI. Neutral means that no rule was sure:
-            questions, opinions, comparisons and headlines about other companies. The buttons ▲ ▼ ● set your own mark, which
+            questions, opinions, comparisons and headlines about other companies. Important news whose direction nobody can tell from
+            the headline, such as a new product, a new CEO or a merger, is neutral with its reason. The buttons ▲ ▼ ● set your own mark, which
             replaces the app's and counts in the news signal; "Undo" goes back.
           </dd>
           <dt>News dots on the chart</dt>
           <dd>
             Dots along the bottom of the chart mark candles with important news: green good, red bad, yellow both, grey
             unclear. A number means several headlines; click the dot to read them. US companies also have their past results
-            days, colored by the price move on the first close after them, and their SEC filings of the last four years. Other
-            headlines are saved from December 23, 2026 on, because the news sources only give the last days, so those dots grow
+            days, colored by the price move on the first close after them, and their SEC filings of the last four years. New
+            products, CEO changes and mergers get the color of the first close after them if the price moved more than on a
+            normal day, otherwise grey; other news of that day may be the real reason. Other headlines are saved from December 23, 2026 on, because the news sources only give the last days, so those dots grow
             with time. Switch them off under Indicators. They are information, not a signal.
           </dd>
           <dt>Coming events on the chart</dt>

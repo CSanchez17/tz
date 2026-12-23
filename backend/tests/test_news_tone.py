@@ -65,3 +65,22 @@ def test_marks_set_by_hand_count_and_are_all_named():
     hidden = news("Acme sued by investors", 2) | {"tone": own("neutral")}
     s = signal([a, b, hidden], NOW)
     assert (s["signal"], len(s["headlines"])) == ("GOOD", 2)
+
+
+@pytest.mark.parametrize(("headline", "name", "tag"), [
+    ("Nvidia CEO Jensen Huang resigns over code of conduct violations", "Nvidia", "CEO change"),
+    ("NVIDIA Board Reinstates Jensen Huang as President, CEO and Board Director", "Nvidia", "CEO change"),
+    ("Anthropic releases new Sonnet and Opus models with enhanced 3D skills", "Anthropic", "New product"),
+    ("SpaceX Discontinues Evaluation of Potential Tesla Combination", "SpaceX", "Deal called off"),
+    ("SpaceX recovered Starship and its booster together for the first time", "SpaceX", "Milestone"),
+    ("Nvidia to acquire Hugging Face for $11.9 billion", "Nvidia", "Merger or takeover"),
+    ("SpaceX launches 23 Starlink satellites", "SpaceX", None),
+    ("Nvidia rival launches new AI chip", "Nvidia", None),
+    ("Nvidia CEO Jensen Huang named Person of the Year", "Nvidia", None),
+    ("3 Reasons Nvidia Is a Stock to Buy", "Nvidia", None),
+    ("Anthropic's Claude Finds Bitcoin's Post-Quantum Key Upgrade Tough to Crack", "Anthropic", None),
+])
+def test_important_news_without_a_direction(headline, name, tag):
+    t = tone(headline, [name])
+    assert t == {"mark": "neutral", "tag": tag, "event": tag is not None}
+    assert signal([{"headline": headline, "url": None, "source": "X", "datetime": NOW.isoformat(), "tone": t}], NOW)["signal"] == "NONE"

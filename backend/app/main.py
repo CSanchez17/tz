@@ -562,7 +562,7 @@ def news(symbol: str, db: Session = Depends(get_db), uid: int = UserId) -> list[
 
 @app.get("/api/chart-news")
 def news_on_chart(symbol: str, db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
-    """Good and bad news of one asset over time, for the dots on the chart. Not part of the advice."""
+    """Important news of one asset over time, for the dots on the chart. Not part of the advice."""
     asset_class = wl_service.current(uid)[_known(symbol, uid)]
     return chart_news.history(db, symbol, asset_class, wl_service.names(uid).get(symbol), _own_marks(db, uid).get(symbol))
 

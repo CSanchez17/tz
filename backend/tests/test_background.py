@@ -165,7 +165,7 @@ def test_an_old_copy_of_the_headlines_is_not_scored(monkeypatch):
     def down(*a, **k):
         raise source.SourceDown("x")
 
-    monkeypatch.setitem(news_provider._news_cache, "AAPL", (float("-inf"), [{"headline": "old"}]))
+    monkeypatch.setitem(news_provider._news_cache, ("AAPL", 8), (float("-inf"), [{"headline": "old"}]))
     monkeypatch.setattr(news_provider.settings, "data_mode", "live")
     monkeypatch.setattr(source, "call", down)
     assert news_provider.headlines("AAPL") == [{"headline": "old"}]

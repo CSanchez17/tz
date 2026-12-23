@@ -53,7 +53,7 @@ def _scan(symbols: list[str] | None, respect_market_hours: bool) -> list[dict]:
                     telegram_notifier.send(f"{alert_text(alert)}\n\n{telegram_notifier.DISCLAIMER}")
             except Exception:
                 log.exception("strategy scan failed for %s", symbol)
-            for record_trial in (record_test_signal, record_combined, record_extreme_fear, news_scores.record, chart_news.record):
+            for record_trial in (record_test_signal, record_combined, record_extreme_fear, news_scores.record):
                 try:
                     record_trial(db, symbol, asset_class)
                 except Exception:
@@ -82,6 +82,8 @@ def start_scheduler():
     scheduler = BackgroundScheduler(timezone="UTC")
     # A few minutes after each quarter hour so hourly bars are closed and published by the provider.
     scheduler.add_job(scan, "cron", minute="2,17,32,47", kwargs={"respect_market_hours": True}, max_instances=1, coalesce=True)
+    scheduler.add_job(chart_news.record_all, "cron", minute="9,39", max_instances=1, coalesce=True,
+                      next_run_time=datetime.now(timezone.utc) + timedelta(minutes=3))
     # Hourly, not at a fixed time after the close: the PC may be asleep then. It does nothing when the last session is done.
     if market_scan.enabled():
         soon = datetime.now(timezone.utc) + timedelta(minutes=2)

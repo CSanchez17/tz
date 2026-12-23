@@ -47,7 +47,7 @@ def macro_events() -> list[datetime]:
     return sorted(macro_times() + [datetime.fromisoformat(s.replace("Z", "+00:00")) for s in settings.macro_events])
 
 
-_news_cache: dict[str, tuple[float, list[dict]]] = {}
+_news_cache: dict[tuple[str, int], tuple[float, list[dict]]] = {}
 NEWS_TTL = 900.0
 
 
@@ -66,7 +66,8 @@ def headlines(symbol: str, limit: int = 8, fresh: bool = False, wait: float = 8)
             {"headline": f"Analyst note on {symbol} (demo)", "source": "Demo", "url": None,
              "datetime": (now - timedelta(days=1)).isoformat()},
         ]
-    hit = _news_cache.get(symbol)
+    key = (symbol, limit)
+    hit = _news_cache.get(key)
     if hit and time.monotonic() - hit[0] < NEWS_TTL:
         return hit[1]
 
@@ -74,25 +75,25 @@ def headlines(symbol: str, limit: int = 8, fresh: bool = False, wait: float = 8)
         if settings.finnhub_api_key and not any(c in symbol for c in "/^."):
             items = [{k: n[k] for k in ("headline", "source", "url", "datetime")} for n in company_news(symbol, days=3)]
         else:
-            items = _yahoo_news(symbol)
+            items = _yahoo_news(symbol, limit)
         items = sorted(items, key=lambda n: n["datetime"] or "", reverse=True)[:limit]
-        _news_cache[symbol] = (time.monotonic(), items)
+        _news_cache[key] = (time.monotonic(), items)
         return items
 
     try:
-        return source.call("news", symbol, fetch, wait)
+        return source.call("news", key, fetch, wait)
     except source.SourceDown:
         if hit and not fresh:
             return hit[1]
         raise
 
 
-def _yahoo_news(symbol: str) -> list[dict]:
+def _yahoo_news(symbol: str, limit: int) -> list[dict]:
     from app.services.market_provider import _yf
 
     ticker = symbol.replace("/", "-")  # BTC/USD -> BTC-USD on Yahoo
     out = []
-    for n in _yf().Ticker(ticker).news or []:
+    for n in _yf().Ticker(ticker).get_news(count=max(limit, 10)) or []:
         c = n.get("content") or n  # yfinance >= 0.2.50 nests the fields under "content"
         title = c.get("title")
         if not title:
