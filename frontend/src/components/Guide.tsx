@@ -113,6 +113,18 @@ export default function Guide({ onStartTour }: Props) {
             Within 14 days of a US company's results, a line above them shows the date and how much the stock usually moves on
             such days. After an unusually large daily move, another line says whether the company reported or the whole market
             moved, or shows the headlines of that day.
+            <br />
+            Each headline is marked <b>▲ Good</b>, <b>▼ Bad</b> or <b>● Neutral</b> for the selected symbol, with the reason
+            (for example "Weak results"). The marks come from word rules, not AI. Neutral means that no rule was sure:
+            questions, opinions, comparisons and headlines about other companies.
+          </dd>
+          <dt>News signal</dt>
+          <dd>
+            Under the advice in the technical analysis and in the News column of the Analysis tab: <b>Good</b> or <b>Bad</b> when
+            the marked headlines of the last three days all point one way, <b>Mixed</b> when they disagree, <b>None</b> when there
+            are none. The headlines behind it are listed. Headlines that only report a price move don't count, because the
+            price rules already see the move. It does not change the advice or the alerts: in tests since 2000, news did not
+            help to time buys or sells.
           </dd>
           <dt>Company check</dt>
           <dd>

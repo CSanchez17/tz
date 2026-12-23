@@ -2,6 +2,7 @@ import asyncio
 import hmac
 import logging
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -15,7 +16,7 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app import auth, scanner
-from app.agents import news_check
+from app.agents import news_tone
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
 from app.core import brief, buy_plan, chart_commentary, chart_read, combined, extreme_fear, paper, strategies
@@ -507,13 +508,31 @@ def market_events(days: int = Query(30, ge=1, le=120), db: Session = Depends(get
 def news(symbol: str, uid: int = UserId) -> list[dict]:
     try:
         name = wl_service.names(uid).get(_known(symbol, uid))
-        found = news_sources.headlines(symbol, wl_service.current(uid)[symbol], name)
-        return [n | {"check": news_check.tag(n["headline"], symbol, name)} for n in found]
+        return news_sources.marked(symbol, wl_service.current(uid)[symbol], name)
     except HTTPException:
         raise
     except Exception as e:  # the news source is optional; the page keeps working without it
         log.warning("news failed for %s: %s", symbol, e)
         return []
+
+
+@app.get("/api/news-signals")
+def news_signals(symbol: str | None = None, uid: int = UserId) -> dict[str, dict | None]:
+    """What the marked headlines of the last days say per symbol: GOOD, BAD, MIXED or NONE; null when no source
+    answered. Information only: the advice, the alerts and the playbook do not use it."""
+    watched, names = wl_service.current(uid), wl_service.names(uid)
+    now = settings.demo_now or datetime.now(timezone.utc)
+
+    def one(s: str) -> dict | None:
+        try:
+            return news_tone.signal(news_sources.marked(s, watched[s], names.get(s)), now)
+        except Exception as e:
+            log.warning("news signal failed for %s: %s", s, e)
+            return None
+
+    symbols = [_known(symbol, uid)] if symbol else list(watched)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return dict(zip(symbols, pool.map(one, symbols)))
 
 
 @app.get("/api/background")

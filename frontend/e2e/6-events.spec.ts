@@ -20,9 +20,10 @@ test.describe("events, news and exit alerts", () => {
     await page.getByTestId("watch-DEMO").click();
     const news = page.getByRole("region", { name: "News" });
     await expect(news).toContainText("DEMO: demo headline about quarterly results");
-    // Rule-based news check: the demo share offering is tagged as a warning.
-    await expect(news.getByTestId("news-check")).toHaveText("1 warning");
-    await expect(news.getByRole("listitem").filter({ hasText: "share offering" })).toContainText("Dilution risk");
+    // Each headline is marked good, bad or neutral for the symbol.
+    await expect(news.getByTestId("news-count")).toHaveText("▲ 0 good ▼ 1 bad");
+    await expect(news.getByRole("listitem").filter({ hasText: "share offering" })).toContainText("▼ Bad · Dilution risk");
+    await expect(news.getByRole("listitem").filter({ hasText: "Analyst note" })).toContainText("● Neutral");
     // Other sources are listed with the usual one.
     await expect(news.getByRole("listitem").filter({ hasText: "major agreement" })).toContainText("SEC filing");
   });
@@ -37,6 +38,30 @@ test.describe("events, news and exit alerts", () => {
     await expect(news.getByTestId("why-moved")).toContainText(/Why did it move\? \+[\d.]+% on Dec 1\d/);
     await expect(news.getByTestId("why-moved")).toContainText("Headlines around that day");
     await expect(news.getByTestId("results-warning")).toHaveCount(0);
+  });
+
+  test("the news signal names the headlines behind it and leaves the advice alone", async ({ page, request }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-DEMO").click();
+    const signal = page.getByRole("region", { name: "Technical analysis" }).getByTestId("news-signal");
+    await expect(signal).toContainText("▼ Bad");
+    await expect(signal).toContainText("0 good, 1 bad in the last 3 days");
+    await expect(signal).toContainText("it does not change the advice");
+    await expect(signal.getByRole("listitem")).toHaveCount(1);
+    await expect(signal.getByRole("listitem")).toContainText("DEMO announces $200 million share offering");
+    await page.getByTestId("watch-BREAKOUT").click();
+    await expect(signal).toContainText("◆ Mixed");
+    await expect(signal).toContainText("▲ Good · Contract or deal");
+
+    await page.getByRole("button", { name: "Analysis" }).click();
+    await expect(page.getByTestId("news-DEMO")).toHaveText("▼ Bad");
+    await expect(page.getByTestId("news-BREAKOUT")).toHaveText("◆ Mixed");
+    await page.getByTestId("analysis-DEMO").click();
+    await expect(page.getByTestId("news-signal")).toContainText("share offering");
+
+    const all = await (await request.get("/api/news-signals")).json();
+    expect(all.DEMO.signal).toBe("BAD");
+    expect((await request.get("/api/news-signals?symbol=NOPE")).status()).toBe(404);
   });
 
   test("analysis tab shows the market mood as background", async ({ page }) => {

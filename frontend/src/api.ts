@@ -476,8 +476,23 @@ export interface NewsItem {
   source: string | null;
   url: string | null;
   datetime: string | null;
-  /** Rule-based news check of the headline (word lists, no AI); null when nothing matched. */
-  check: { tag: string; kind: "warning" | "good" | "hype" | "other"; severity: "HIGH" | "MEDIUM" | null } | null;
+  tone: NewsTone;
+}
+
+/** Is the headline good or bad for this asset? Rule-based, no AI. `event`: more than a report of a price move. */
+export interface NewsTone {
+  mark: "good" | "bad" | "neutral";
+  tag: string | null;
+  event: boolean;
+}
+
+/** What the marked headlines of the last days say together. Not part of the advice. */
+export interface NewsSignal {
+  signal: "GOOD" | "BAD" | "MIXED" | "NONE";
+  days: number;
+  good: number;
+  bad: number;
+  headlines: NewsItem[];
 }
 
 export interface SmartAlert {
@@ -793,6 +808,9 @@ export const api = {
   alerts: () => request<Alert[]>("/api/alerts?limit=50"),
   smartAlerts: () => request<SmartAlert[]>("/api/smart-alerts?limit=50"),
   events: (days = 30) => request<MarketEvent[]>(`/api/events?days=${days}`),
+  /** Per symbol; null when no news source answered. */
+  newsSignals: (symbol?: string) =>
+    request<Record<string, NewsSignal | null>>(`/api/news-signals${symbol ? `?symbol=${encodeURIComponent(symbol)}` : ""}`),
   news: (symbol: string) => request<NewsItem[]>(`/api/news?symbol=${encodeURIComponent(symbol)}`),
   scan: () => request<SignalRecord[]>("/api/scan", { method: "POST", body: "{}" }),
   paperOrder: (id: number) => request<{ order_id: string }>(`/api/signals/${id}/paper-order`, { method: "POST" }),

@@ -21,6 +21,7 @@ from xml.etree import ElementTree
 
 import httpx
 
+from app.agents import news_tone
 from app.config import AssetClass, settings
 from app.services import news_provider, sec_collector, source
 
@@ -176,5 +177,19 @@ def headlines(symbol: str, asset_class: AssetClass, name: str | None = None) -> 
     if settings.data_mode == "demo":
         when = ((settings.demo_now or datetime.now(timezone.utc)) - timedelta(hours=30)).isoformat()
         filing = {"headline": f"{symbol} reported a major agreement (8-K)", "source": "SEC filing", "url": None, "datetime": when}
-        return merge([news_provider.headlines(symbol), [filing] if asset_class == "STOCK" else []])
+        order = {"headline": f"{symbol} wins $900 million order (demo)", "source": "Demo", "url": None, "datetime": when}
+        return merge([news_provider.headlines(symbol), [filing] if asset_class == "STOCK" else [], [order] if symbol == "BREAKOUT" else []])
     return _collect([lambda: news_provider.headlines(symbol), *_asks(symbol, asset_class, name)])
+
+
+def marked(symbol: str, asset_class: AssetClass, name: str | None = None) -> list[dict]:
+    """Headlines of all sources, each with its `tone`: good, bad or neutral for this asset."""
+    news = headlines(symbol, asset_class, name)
+    names: list[str] = []
+    if settings.data_mode != "demo":
+        try:
+            names = subject(symbol, asset_class, name)
+        except Exception as e:  # the company list did not answer: the ticker still works
+            log.warning("name of %s unavailable: %s", symbol, e)
+    ticker = "" if asset_class == "INDEX" else re.split(r"[./]", symbol)[0]
+    return [n | {"tone": news_tone.tone(n["headline"], names, ticker)} for n in news]

@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
-import { api, type AnalysisRow } from "../api";
+import { api, type AnalysisRow, type NewsSignal } from "../api";
 import MarketCalendar from "./MarketCalendar";
 import MarketMood from "./MarketMood";
 import MarketRegime from "./MarketRegime";
 import { day, price } from "../format";
+import { NewsSignalBox, SignalBadge } from "./NewsMark";
 import Sparkline from "./Sparkline";
 import VerdictBox, { VerdictBadge } from "./VerdictBox";
 
@@ -32,6 +33,7 @@ interface Props {
 
 export default function Analysis({ refreshKey, onOpenChart }: Props) {
   const [rows, setRows] = useState<AnalysisRow[] | null>(null);
+  const [news, setNews] = useState<Record<string, NewsSignal | null>>({});
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
@@ -45,6 +47,10 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
         setError(null);
       })
       .catch((e: Error) => !cancelled && setError(e.message));
+    api // on its own: the news can take longer than the prices
+      .newsSignals()
+      .then((n) => !cancelled && setNews(n))
+      .catch(() => {}); // extra information only
     return () => {
       cancelled = true;
     };
@@ -64,7 +70,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
           <b>What to do</b> sums up four researched daily strategies on the last closed day: <b>BUY / HOLD</b> (3-4
           rules long, trend up), <b>HOLD</b> (2 long: keep, don't add), <b>WAIT</b> (1 long: don't buy more, keep what you own),{" "}
           <b>STAY OUT</b> (none long: sell). Click a row for the reason and the exact prices that would trigger the next buy or
-          sell, or "Chart" for the full chart. Updated once a day after the close. Not investment advice; compare each symbol on the Performance tab.
+          sell and the headlines behind the <b>News</b> mark, or "Chart" for the full chart. Updated once a day after the close. Not investment advice; compare each symbol on the Performance tab.
         </p>
         {error && <p className="error">{error}</p>}
         {!rows && !error && <p className="muted">Loading the analysis for every symbol…</p>}
@@ -77,6 +83,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                   <th>6 months</th>
                   <th className="num">Close</th>
                   <th>What to do</th>
+                  <th title="Good or bad news of the last days. Not part of the advice.">News</th>
                   {COLUMNS.map(([id, label]) => (
                     <th key={id}>{label}</th>
                   ))}
@@ -109,7 +116,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                           {r.close !== undefined && <div className="muted small">{r.currency}{r.bar_ts ? ` · ${day(r.bar_ts)}` : ""}</div>}
                         </td>
                         {r.error ? (
-                          <td colSpan={COLUMNS.length + 2} className="error">
+                          <td colSpan={COLUMNS.length + 3} className="error">
                             No data: {r.error}
                           </td>
                         ) : (
@@ -124,6 +131,9 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                                   Test: deep fall
                                 </span>
                               )}
+                            </td>
+                            <td data-testid={`news-${r.symbol}`}>
+                              <SignalBadge signal={news[r.symbol]} />
                             </td>
                             {COLUMNS.map(([id]) => {
                               const s = byId[id];
@@ -157,10 +167,11 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                       </tr>
                       {expanded && r.strategies && (
                         <tr className="details-row">
-                          <td colSpan={COLUMNS.length + 6}>
+                          <td colSpan={COLUMNS.length + 7}>
                             {r.verdict && (
                               <VerdictBox verdict={r.verdict} holdingTimes={r.holding_times} currency={r.currency} asOf={r.bar_ts ? `${day(r.bar_ts)} close` : undefined} saved={r.stale} />
                             )}
+                            <NewsSignalBox signal={news[r.symbol]} />
                             <ul className="guidance" aria-label={`What to do: ${r.symbol}`}>
                               {r.strategies.map((s) => (
                                 <li key={s.id}>

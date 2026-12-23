@@ -317,6 +317,9 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .today-event summary { cursor: pointer; color: #fcd34d; }
 .today-event p { margin: 6px 0 2px; color: #e5e9f0; }
 .news-card { flex: none; }
+.news-count { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.news-signal { margin: 0 0 10px; font-size: 13px; }
+.news-signal .news { margin-top: 8px; }
 .news-note { margin: 0 0 10px; padding-left: 8px; border-left: 3px solid var(--amber); font-size: 13px; }
 .news-note ul { margin: 4px 0 0; padding-left: 18px; }
 .news { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
@@ -324,10 +327,10 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .news a:hover { text-decoration: underline; }
 .news small { display: block; font-size: 11px; }
 .news .badge { margin: 3px 0 0; display: inline-block; font-size: 11px; }
-.badge.news-warning { background: rgba(239, 68, 68, 0.18); color: var(--red); }
-.badge.news-good, .badge.news-ok { background: rgba(38, 166, 91, 0.18); color: var(--green); }
-.badge.news-other { background: rgba(120, 144, 156, 0.2); color: var(--muted); }
-.badge.news-hype { background: rgba(240, 180, 41, 0.18); color: var(--amber); }
+.badge.news-bad { background: rgba(239, 68, 68, 0.18); color: var(--red); }
+.badge.news-good { background: rgba(38, 166, 91, 0.18); color: var(--green); }
+.badge.news-neutral { background: rgba(120, 144, 156, 0.2); color: var(--muted); }
+.badge.news-mixed { background: rgba(240, 180, 41, 0.18); color: var(--amber); }
 .row.smart .symbol { font-weight: 600; font-size: 13px; }
 .row.smart .sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .row.smart-action { border-left: 3px solid #ef4444; }

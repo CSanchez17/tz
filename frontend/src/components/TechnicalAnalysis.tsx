@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, type PositionRow, type Strategies, type YoungListing } from "../api";
+import { api, type NewsSignal, type PositionRow, type Strategies, type YoungListing } from "../api";
 import { day, price } from "../format";
+import { NewsSignalBox } from "./NewsMark";
 import SpokenSummary from "./SpokenSummary";
 import VerdictBox from "./VerdictBox";
 
@@ -42,10 +43,16 @@ function NewListing({ y }: { y: YoungListing }) {
 export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdings = [] }: Props) {
   const [data, setData] = useState<Strategies | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [news, setNews] = useState<NewsSignal | null>();
 
   useEffect(() => {
     let cancelled = false;
     setData(null);
+    setNews(undefined);
+    api
+      .newsSignals(symbol)
+      .then((r) => !cancelled && setNews(r[symbol]))
+      .catch(() => !cancelled && setNews(null));
     api
       .strategies(symbol)
       .then((res) => {
@@ -76,6 +83,7 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Loading…</p>}
       {data && <VerdictBox verdict={data.verdict} holdingTimes={data.holding_times} currency={currency} asOf={`${day(data.bar_ts)} close`} saved={data.stale} />}
+      <NewsSignalBox signal={news} />
       {data?.vertical_rise && (
         <p className="news-note" data-testid="vertical-rise">
           <b>Vertical rise.</b> {data.vertical_rise}

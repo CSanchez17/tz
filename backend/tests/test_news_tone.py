@@ -1,0 +1,52 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app.agents.news_tone import signal, tone
+
+NOW = datetime(2026, 12, 23, 12, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize(("headline", "names", "mark"), [
+    ("Nvidia falls 4% as AMD wins a big contract", ["Nvidia"], "bad"),  # one headline, two companies
+    ("Nvidia falls 4% as AMD wins a big contract", ["AMD"], "good"),
+    ("BMO Adjusts Price Target on PayPal Holdings to $56 From $59", ["PayPal"], "bad"),
+    ("Evercore Adjusts Moderna Price Target to $100 From $80", ["Moderna"], "good"),
+    ("Salesforce Downgraded at KeyBanc", ["Salesforce"], "bad"),
+    ("Ford Sued Over 2 Deaths Linked to Leak", ["Ford"], "bad"),
+    ("Apple beats estimates and raises guidance", ["Apple"], "good"),
+    ("Merck and Moderna Receive U.S. FDA Priority Review for Therapy", ["Moderna"], "good"),
+    ("Dow, S&P 500, Nasdaq slip ahead of inflation data", ["S&P 500"], "bad"),
+    ("Can Caterpillar Stock Jump 50% From Here?", ["Caterpillar"], "neutral"),  # question
+    ("Airbnb vs. Target: which stock rises faster", ["Airbnb"], "neutral"),  # comparison
+    ("Tesla could soar in 2027", ["Tesla"], "neutral"),  # forecast
+    ("Nike Just Dropped NBA Star Kevin Durant", ["Nike"], "neutral"),  # not the price
+    ("Strategy opposes a mandatory upgrade for Bitcoin", ["Strategy"], "neutral"),
+    ("Microsoft sues a former supplier", ["Microsoft"], "neutral"),  # it acts, it is not hit
+])
+def test_mark_is_about_the_named_asset(headline, names, mark):
+    assert tone(headline, names)["mark"] == mark
+
+
+def test_a_ticker_is_not_an_ordinary_word():
+    assert tone("Stocks now fall sharply", [], "NOW")["mark"] == "neutral"
+    assert tone("NOW falls 5% after results", [], "NOW")["mark"] == "bad"
+
+
+def news(headline, hours):
+    return {"headline": headline, "url": None, "source": "X", "datetime": (NOW - timedelta(hours=hours)).isoformat(),
+            "tone": tone(headline, ["Acme"])}
+
+
+def test_signal_counts_recent_events_only():
+    good, bad = news("Acme wins $5 million contract", 5), news("Acme sued by investors", 8)
+    assert signal([good], NOW)["signal"] == "GOOD"
+    assert signal([bad], NOW)["signal"] == "BAD"
+    assert signal([good, bad], NOW)["signal"] == "MIXED"
+    assert signal([news("Acme falls 5% on Monday", 2), news("Acme sued by investors", 100)], NOW)["signal"] == "NONE"
+
+
+def test_signal_names_each_reason_once():
+    s = signal([news("Acme sued by investors", 1), news("Acme sued by shareholders", 2), news("Acme recalls cars", 3)], NOW)
+    assert s["bad"] == 3
+    assert [n["headline"] for n in s["headlines"]] == ["Acme sued by investors", "Acme recalls cars"]

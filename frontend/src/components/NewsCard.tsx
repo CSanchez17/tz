@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type AssetBackground, type NewsItem } from "../api";
 import { day, time } from "../format";
+import { Headline, ToneBadge } from "./NewsMark";
 
 export default function NewsCard({ symbol }: { symbol: string }) {
   const [items, setItems] = useState<NewsItem[] | null>(null);
@@ -21,15 +22,14 @@ export default function NewsCard({ symbol }: { symbol: string }) {
       cancelled = true;
     };
   }, [symbol]);
-  const count = (kind: string) => items?.filter((n) => n.check?.kind === kind).length ?? 0;
-  const warnings = count("warning");
+  const count = (mark: string) => items?.filter((n) => n.tone.mark === mark).length ?? 0;
   return (
     <section className="card news-card" aria-label="News">
       <div className="card-title">
         <h2>News · {symbol}</h2>
         {items && items.length > 0 && (
-          <span className={`badge ${warnings ? "news-warning" : "news-ok"}`} data-testid="news-check">
-            {warnings ? `${warnings} warning${warnings > 1 ? "s" : ""}` : "No warnings"}
+          <span className="news-count" data-testid="news-count">
+            <span className="up">▲ {count("good")} good</span> <span className="down">▼ {count("bad")} bad</span>
           </span>
         )}
       </div>
@@ -61,14 +61,8 @@ export default function NewsCard({ symbol }: { symbol: string }) {
         <ul className="news">
           {items.map((n, i) => (
             <li key={i}>
-              {n.url ? (
-                <a href={n.url} target="_blank" rel="noreferrer">
-                  {n.headline}
-                </a>
-              ) : (
-                <span>{n.headline}</span>
-              )}
-              {n.check && <span className={`badge news-${n.check.kind}`}>{n.check.tag}</span>}
+              <Headline item={n} />{" "}
+              <ToneBadge tone={n.tone} />
               <small className="muted">
                 {[n.source, n.datetime && time(n.datetime)].filter(Boolean).join(" · ")}
               </small>
@@ -78,9 +72,8 @@ export default function NewsCard({ symbol }: { symbol: string }) {
       )}
       {items && items.length > 0 && (
         <p className="muted small">
-          News check: headlines are scanned for warning signs (share offerings, lawsuits, probes, short-seller reports),
-          good news and hype, using word lists, not AI. {count("good")} good, {count("hype")} hype. Read the article
-          before acting on a tag.
+          Good or bad for {symbol}, by word rules on the headline, not AI. Questions, opinions and unclear headlines stay
+          neutral. Read the article before acting on a mark.
         </p>
       )}
     </section>
