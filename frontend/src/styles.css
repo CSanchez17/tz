@@ -245,7 +245,8 @@ button.notify.denied { color: #f87171; }
 
 /* what to do now */
 .verdict-box { background: var(--panel-2); border-left: 4px solid #64748b; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
-.verdict-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.verdict-head { display: flex; flex-wrap: wrap; gap: 2px 10px; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.verdict-title { font-size: 15px; margin: 0; }
 .verdict-head small { color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; font-size: 11px; }
 .spoken { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; font-size: 13px; }
 .spoken label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -279,6 +280,27 @@ button.notify.denied { color: #f87171; }
 .chart-card { min-height: max(340px, 62vh); }
 .chart-card.grow { flex: 1 0 auto; }
 
+/* patterns */
+.pattern-titles { position: absolute; top: 22px; left: 6px; z-index: 3; margin: 0; padding: 0; list-style: none; font-size: 12px; pointer-events: none; }
+.pattern-titles li { pointer-events: auto; width: fit-content; background: rgba(15, 22, 35, 0.75); border-radius: 4px; padding: 0 5px; color: #cbd5e1; }
+.pattern-titles b { font-size: 13px; }
+.read-patterns { border-top: 1px solid var(--border); margin: 10px 0; padding-top: 8px; }
+.read-patterns h3 { font-size: 14px; margin: 0 0 4px; }
+.read-patterns p { margin: 0 0 4px; }
+.read-period { display: grid; grid-template-columns: 56px 1fr; gap: 8px; }
+.pattern-groups { flex-wrap: wrap; width: fit-content; }
+.pattern-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+.pattern-card { background: var(--panel-2); border-radius: 8px; padding: 12px; font-size: 13px; }
+.pattern-card h3 { font-size: 16px; margin: 0 0 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pattern-card p { margin: 6px 0; }
+.pattern-card details { background: var(--panel); }
+.pattern-card figure { margin: 10px 0 0; }
+.pattern-bias { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.neutral { color: var(--amber); }
+.pattern-chart { display: block; width: 100%; background: #0b111c; border-radius: 6px; }
+.patterns-now td, .patterns-now th { text-align: left; vertical-align: top; }
+.pattern-hit { display: block; text-align: left; font-size: 13px; }
+
 /* portfolio */
 .position-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0 14px; }
 .position-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
@@ -289,7 +311,8 @@ button.link-plain { background: none; border: none; color: inherit; padding: 0; 
 button.link-plain:hover { text-decoration: underline; }
 .holding { margin: -2px 0 8px; font-size: 13px; background: var(--panel-2); border-radius: 8px; padding: 6px 10px; }
 
-.rule-picker { flex: none; flex-wrap: wrap; align-self: flex-start; margin-top: 10px; }
+.rule-row { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
+.rule-picker { flex-wrap: wrap; }
 
 .chart-title { flex-wrap: wrap; }
 /* The tools wrap beside the Full size button instead of pushing it onto a row of its own. */

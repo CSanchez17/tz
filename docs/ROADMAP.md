@@ -99,7 +99,7 @@ Full list of features: [FEATURES.md](FEATURES.md).
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (109), pytest (225) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (115), pytest (284) | [README](../README.md#tests) |
 
 ## In progress
 
@@ -167,6 +167,9 @@ January 2000 to December 2026 for the 126 markets with prices for the whole time
 - Portfolios of well-known investors, September 2000 to December 2026 (per year, worst loss): S&P 500 8.0%, 55%; All Weather
   6.3%, 22%; Permanent 6.8%, 18%; dual momentum 9.5%, 32%; Keller's hybrid 9.4%, 21%. Since 2013 the S&P 500 beat all four.
 - Picking US stocks by quality, value or Piotroski score since 2010: no lead large enough to rule out luck.
+- 52 chart patterns on 116 markets, daily prices since 2000: 83,900 confirmed shapes reached their textbook target within 60 days in
+  43.5% of the cases, random days with the same target and stop in 43.6%. The same on hourly (43.6% and 43.6%) and weekly prices
+  (44.9% and 44.0%). No pattern with enough cases stood out, so patterns are information only.
 - All collected markets are used up as test data. Only new live trades can confirm a rule.
 
 ## Monetization path

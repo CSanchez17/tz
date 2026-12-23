@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, type ChartRead } from "../api";
+import { api, type ChartRead, type PatternPeriod, type Patterns } from "../api";
+import { lean, patternText } from "../chart/patterns";
 import { price } from "../format";
 
 interface Props {
@@ -14,9 +15,17 @@ const STRUCTURE: Record<string, string> = {
   unclear: "Unclear",
 };
 
+const PERIODS: [PatternPeriod, string][] = [
+  ["1h", "Hour"],
+  ["1d", "Day"],
+  ["1M", "Month"],
+  ["1Y", "Year"],
+];
+
 /** What an analyst would say looking at the daily chart, computed from the prices (no picture involved). */
 export default function ChartReading({ symbol, refreshKey }: Props) {
   const [data, setData] = useState<ChartRead | null>(null);
+  const [patterns, setPatterns] = useState<Patterns | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,6 +35,11 @@ export default function ChartReading({ symbol, refreshKey }: Props) {
       .chartRead(symbol)
       .then((d) => !cancelled && (setData(d), setError(null)))
       .catch((e: Error) => !cancelled && setError(e.message));
+    setPatterns(null);
+    api
+      .patterns(symbol)
+      .then((p) => !cancelled && setPatterns(p))
+      .catch(() => undefined); // the reading works without them
     return () => {
       cancelled = true;
     };
@@ -57,6 +71,28 @@ export default function ChartReading({ symbol, refreshKey }: Props) {
               <p key={i}>{line}</p>
             ))}
           </div>
+          {patterns && (
+            <div className="read-patterns" data-testid="read-patterns">
+              <h3>Patterns</h3>
+              {PERIODS.map(([id, label]) => (
+                <div key={id} className="read-period">
+                  <b className="muted">{label}</b>
+                  <div>
+                    {patterns[id]?.map((p) => (
+                      <p key={p.id + p.start}>
+                        <b className={lean(p) > 0 ? "up" : lean(p) < 0 ? "down" : ""}>{p.name}.</b> {patternText(p, id === "1h")}
+                      </p>
+                    ))}
+                    {!patterns[id]?.length && <p className="muted">No named pattern</p>}
+                  </div>
+                </div>
+              ))}
+              <p className="muted small">
+                Examples of every pattern are in the Patterns tab. In our test they were no better than random days, so they are not
+                part of the advice.
+              </p>
+            </div>
+          )}
           <p className="muted small">
             Computed from daily prices: turning points, how often each level was touched, closes beyond them and RSI.
             Pick "Chart reading" under the chart to see the levels and marks. Sweeps and false breakouts are a

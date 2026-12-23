@@ -8,6 +8,15 @@ export function VerdictBadge({ action }: { action: Verdict["action"] }) {
   return <span className={`badge verdict ${verdictClass(action)}`}>{action}</span>;
 }
 
+/** The advice word in plain words, shown as a title beside it. */
+export const VERDICT_MEANING: Record<Verdict["action"], string> = {
+  "BUY / HOLD": "Buy or keep it",
+  HOLD: "Keep it, don't buy more",
+  WAIT: "Don't buy more, keep what you own",
+  "STAY OUT": "Sell and stay out",
+  "N/A": "Not enough price history yet",
+};
+
 interface Props {
   verdict: Verdict;
   holdingTimes?: HoldingTime[];
@@ -21,8 +30,10 @@ export default function VerdictBox({ verdict: v, holdingTimes = [], currency, as
   return (
     <div className={`verdict-box ${verdictClass(v.action)}`} aria-label={saved ? "What the saved prices said" : "What to do now"}>
       <div className="verdict-head">
+        <h3 className="verdict-title">
+          <VerdictBadge action={v.action} /> {VERDICT_MEANING[v.action]}
+        </h3>
         <small>{saved ? "From saved prices, not current" : "What to do now"}{asOf ? ` · ${asOf}` : ""}</small>
-        <VerdictBadge action={v.action} />
       </div>
       <strong>{v.headline}.</strong> {v.detail}
       {v.today.length > 0 && <p className="verdict-today">Signal today: {v.today.join(", ")}.</p>}

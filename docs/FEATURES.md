@@ -14,6 +14,7 @@ Everything the app does today (2026-12-23), what each feature shows and where it
 - [Dashboard: what to do](#dashboard-what-to-do)
 - [Dashboard: news and company](#dashboard-news-and-company)
 - [Analysis tab](#analysis-tab)
+- [Patterns tab](#patterns-tab)
 - [Setups tab (on trial)](#setups-tab-on-trial)
 - [Portfolio tab](#portfolio-tab)
 - [Simulation tab](#simulation-tab)
@@ -48,6 +49,7 @@ flowchart LR
 | :--- | :--- |
 | Dashboard | One symbol in detail: chart, advice, trade setup, buy plan, news, company check |
 | Analysis | All symbols in one table, market regime, market mood, calendar |
+| Patterns | Named chart patterns on the watchlist, and the library with examples |
 | Setups | Daily search of about 3,700 US stocks for two setups on trial |
 | Portfolio | What you own, profit or loss, exit plan, target weights |
 | Simulation | Your own trades with pretend money, and 1,000 per asset traded by the app |
@@ -61,7 +63,7 @@ Default watchlist: Apple, NVIDIA, Microsoft, SpaceX, Anthropic, SPY, QQQ, EUNL.D
 
 | Counts in the advice ("What to do now") | Can block an hourly setup | Information only |
 | :--- | :--- | :--- |
-| The four daily rules | Company results and big US releases, news check, risk limits | News marks, dots and news signal, coming events, company check, market mood, chart reading, everything on trial |
+| The four daily rules | Company results and big US releases, news check, risk limits | News marks, dots and news signal, coming events, company check, market mood, chart reading, chart patterns, everything on trial |
 
 The market regime does not change "What to do now", but the buy plan uses it for the first purchase.
 
@@ -77,6 +79,7 @@ The market regime does not change "What to do now", but the buy plan uses it for
 | Rule arrows | Past buy and sell days of one daily rule, and the closes that would trigger the next signal |
 | Trade levels | Entry zone, stop and two targets when there is an hourly setup |
 | Chart reading marks | Support, resistance, breakouts and divergences drawn on the chart |
+| Chart patterns | Name, outline and deciding closes of the patterns in the current view; see [Patterns tab](#patterns-tab) |
 | Measure | Change in percent and price, bars and days between two points |
 | Drawings | Horizontal line, ray, trend line, vertical line; move, color, delete. Saved per symbol |
 | USD / EUR | The chart in the other currency, with each day's exchange rate |
@@ -102,6 +105,8 @@ Four rules run on closed daily bars:
 | HOLD | 2 | Keep it, don't add |
 | WAIT | 1 | Don't buy more, keep what you own |
 | STAY OUT | 0 | Sell |
+
+The meaning stands as a title beside the word.
 
 - **Next close:** the exact prices that would change the advice, and what it would become.
 - **Holding time:** separate lines for days (broad index funds only), months and long term.
@@ -168,6 +173,28 @@ flowchart LR
 | Market calendar | Next 30 days: Fed, inflation, jobs, results, option expiries, holidays and short days, share releases of SpaceX and Anthropic |
 
 A banner on the dashboard shows the high-impact days of the next three days.
+
+## Patterns tab
+
+52 patterns in five groups: reversal (W, M, head and shoulders), continuation (flags, pennants, cup), between two lines
+(triangles, wedges, channels), harmonic (Gartley, Bat, Butterfly, Crab) and candles. Fixed rules find them; no picture or AI.
+
+| Feature | What it does |
+| :--- | :--- |
+| On your watchlist now | Open and just decided patterns per symbol for hour, day, month and year; a click opens that chart view |
+| Library | A drawn example per pattern, what confirms and cancels it, and its test result. The app must recognise each example itself; a test checks it |
+| Real examples | The latest decided cases on the daily prices of your symbols, good and bad ones |
+
+| View | Candles | Patterns |
+| :--- | :--- | :--- |
+| 1h | Hourly | All sizes |
+| 1d | Daily | All sizes |
+| 1M | Daily | Started in the last 30 days |
+| 1Y | Daily | Large ones of the last 12 months |
+| All | Weekly | All sizes; loaded when first opened |
+
+Information only: no alert and no effect on the advice, because they were no better than random days
+([test](ROADMAP.md#signal-findings)). Elliott waves are left out, because their count is not a fixed rule.
 
 ## Setups tab (on trial)
 
@@ -321,6 +348,7 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Paper order | `services/broker.py` | `/api/signals/{id}/paper-order` | `SignalPanel.tsx` |
 | Buy plan | `core/buy_plan.py` | `/api/buy-plan` | `BuyPlan.tsx` |
 | Chart reading | `core/chart_read.py`, `core/chart_commentary.py` | `/api/chart-read` | `ChartReading.tsx` |
+| Chart patterns, library | `core/patterns.py`, `core/pattern_library.py`, `core/pattern_stats.py`, `services/patterns.py` | `/api/patterns`, `/api/patterns/library` | `Patterns.tsx`, `PatternChart.tsx`, `chart/patterns.ts` |
 | New listings | `core/young_listing.py` | `/api/strategies` | `TechnicalAnalysis.tsx` |
 | Read aloud | `core/brief.py` | `/api/brief` | `SpokenSummary.tsx` |
 | News and marks | `services/news_sources.py`, `services/filings.py`, `agents/news_tone.py` | `/api/news`, `/api/news-marks`, `/api/news-signals` | `NewsCard.tsx`, `NewsMark.tsx` |

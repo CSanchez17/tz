@@ -213,6 +213,16 @@ export default function Guide({ onStartTour }: Props) {
             commentary is written from those numbers only. Pick <b>Chart reading</b> under the chart to draw
             the levels and marks.
           </dd>
+          <dt>Chart patterns</dt>
+          <dd>
+            The app looks for 52 named patterns, such as W, head and shoulders, flag, pennant, triangle and hammer. Their names stand at
+            the top of the chart, with the closes that decide them: <b>1h</b> uses hourly candles, <b>1d</b>, <b>1M</b> and{" "}
+            <b>1Y</b> daily ones (1M what started in the last 30 days, 1Y the large patterns of the last 12 months) and{" "}
+            <b>All</b> weekly ones. The button <b>Chart patterns</b> under the chart hides them. The <b>Patterns</b> tab lists what is open on your watchlist and
+            has the library: a drawn example of each pattern, what confirms and cancels it, how it did in our test, and real
+            cases from your symbols. On 116 markets since 2000, confirmed patterns reached their target about as often as
+            random days did, so they are information and never change the advice.
+          </dd>
           <dt>Exit plan</dt>
           <dd>
             For each position: a starting stop 2 ATR below the buy price, target 1 at 2x that risk (sell part, move the

@@ -6,6 +6,7 @@ import {
   type SmartAlert,
   type PositionRow,
   type DataStatus,
+  type PatternPeriod,
   type PlanLimits,
   type PublicConfig,
   type SignalRecord,
@@ -17,6 +18,7 @@ import Analysis from "./components/Analysis";
 import Guide from "./components/Guide";
 import Performance from "./components/Performance";
 import Portfolio from "./components/Portfolio";
+import Patterns from "./components/Patterns";
 import Setups from "./components/Setups";
 import SignalFeed from "./components/SignalFeed";
 import Practice from "./components/Practice";
@@ -50,11 +52,12 @@ const NOTIFY_TITLE: Record<NotifyState, string> = {
 const STATUS_POLL_MS = 30_000;
 const SOURCE_NAME: Record<string, string> = { stock: "Stocks and funds", crypto: "Crypto" };
 
-type Tab = "dashboard" | "analysis" | "setups" | "portfolio" | "simulation" | "performance" | "guide" | "users";
+type Tab = "dashboard" | "analysis" | "patterns" | "setups" | "portfolio" | "simulation" | "performance" | "guide" | "users";
 
 const TABS: [Tab, string][] = [
   ["dashboard", "Dashboard"],
   ["analysis", "Analysis"],
+  ["patterns", "Patterns"],
   ["setups", "Setups"],
   ["portfolio", "Portfolio"],
   ["simulation", "Simulation"],
@@ -166,8 +169,14 @@ export default function App({ account }: { account?: AppAccount }) {
     setTourOpen(true);
   };
 
-  const openChart = (symbol: string) => {
+  const openTab = (id: Tab) => {
+    setTab(id);
+    setChartView("1d");
+  };
+  const [chartView, setChartView] = useState<PatternPeriod>("1d");
+  const openChart = (symbol: string, view: PatternPeriod = "1d") => {
     setSelected(symbol);
+    setChartView(view);
     setTab("dashboard");
   };
   const onPortfolio = useCallback((p: { positions: PositionRow[] }) => setHoldings(p.positions), []);
@@ -185,7 +194,7 @@ export default function App({ account }: { account?: AppAccount }) {
         </div>
         <nav className="tabs" data-tour="tabs">
           {[...TABS.filter(([id]) => id !== "setups" || config?.setups), ...(account?.role === "admin" ? ([["users", "Users"]] as [Tab, string][]) : [])].map(([id, label]) => (
-            <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
+            <button key={id} className={tab === id ? "active" : ""} onClick={() => openTab(id)}>
               {label}
             </button>
           ))}
@@ -260,6 +269,7 @@ export default function App({ account }: { account?: AppAccount }) {
                 saved={saved}
                 reloadKey={reloads}
                 newsKey={newsMarks}
+                openWith={chartView}
               />
             )}
             {selected && <TechnicalAnalysis
@@ -286,6 +296,8 @@ export default function App({ account }: { account?: AppAccount }) {
         </main>
       ) : tab === "analysis" ? (
         <Analysis refreshKey={refreshKey} onOpenChart={openChart} />
+      ) : tab === "patterns" ? (
+        <Patterns onOpenChart={openChart} />
       ) : tab === "setups" ? (
         <Setups watched={watchlist.map((w) => w.symbol)} onOpenChart={openChart} onChanged={refresh} />
       ) : tab === "portfolio" ? (

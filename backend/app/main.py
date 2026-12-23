@@ -21,7 +21,7 @@ from app import auth, scanner
 from app.agents import news_tone
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
-from app.core import brief, buy_plan, chart_commentary, chart_read, combined, extreme_fear, paper, strategies
+from app.core import brief, buy_plan, chart_commentary, chart_read, combined, extreme_fear, paper, pattern_library, strategies
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
@@ -31,7 +31,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, positions, practice, quality, simulation, source
+from app.services import analysis, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, patterns, positions, practice, quality, simulation, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -355,6 +355,32 @@ def get_chart_read(symbol: str, uid: int = UserId) -> dict:
     r = chart_read.read(get_bars(symbol, ac, "1d", 1500))
     return {"symbol": symbol, "reading": r, "lang": "en",
             "commentary": chart_commentary.commentary(symbol, r) if r else []}
+
+
+@app.get("/api/patterns")
+def get_patterns(symbol: str, period: Literal["All"] | None = None, uid: int = UserId) -> dict[str, list[dict]]:
+    """Named chart patterns that are open or were just decided, per chart view. All needs the weekly history, so it is
+    only sent when asked for. Information only, not part of the advice."""
+    ac = wl_service.current(uid)[_known(symbol, uid)]
+    return patterns.for_symbol(symbol, ac, (period,) if period else patterns.PERIODS)
+
+
+@app.get("/api/patterns/watchlist")
+def get_watchlist_patterns(uid: int = UserId) -> list[dict]:
+    return patterns.for_watchlist(wl_service.current(uid))
+
+
+@app.get("/api/patterns/library")
+def get_pattern_library(_: int = UserId) -> dict:
+    return patterns.catalog()
+
+
+@app.get("/api/patterns/library/{pattern_id}/examples")
+def get_pattern_examples(pattern_id: str, uid: int = UserId) -> list[dict]:
+    """Real past cases on the watched symbols."""
+    if pattern_id not in pattern_library.BY_ID:
+        raise HTTPException(404, "Unknown pattern")
+    return patterns.real_examples(pattern_id, wl_service.current(uid))
 
 
 def _headwind() -> bool:

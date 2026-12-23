@@ -6,7 +6,7 @@ import MarketRegime from "./MarketRegime";
 import { day, price } from "../format";
 import { NewsSignalBox, SignalBadge } from "./NewsMark";
 import Sparkline from "./Sparkline";
-import VerdictBox, { VerdictBadge } from "./VerdictBox";
+import VerdictBox, { VerdictBadge, VERDICT_MEANING } from "./VerdictBox";
 
 /** "SELL: RSI(2) pullback (Connors)" -> a small "SELL today · RSI(2) pullback" tag next to the verdict. The verdict
  * itself follows the trend rules; a same-day signal of one rule is shown here so the row doesn't read HOLD alone. */
@@ -122,7 +122,12 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                         ) : (
                           <>
                             <td>
-                              {r.verdict && <VerdictBadge action={r.verdict.action} />}
+                              {r.verdict && (
+                                <>
+                                  <VerdictBadge action={r.verdict.action} />
+                                  <div className="muted small">{VERDICT_MEANING[r.verdict.action]}</div>
+                                </>
+                              )}
                               {r.verdict?.today.map((t) => (
                                 <TodayMarker key={t} text={t} />
                               ))}

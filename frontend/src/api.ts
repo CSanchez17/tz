@@ -489,6 +489,63 @@ export interface ChartRead {
   } | null;
 }
 
+export interface PatternPoint {
+  time: string;
+  price: number;
+}
+
+/** A named chart pattern. `up` and `down` are the closes that decide it: today's while it is open. */
+export interface Pattern {
+  id: string;
+  name: string;
+  candle: boolean;
+  bias: 1 | 0 | -1;
+  status: "forming" | "confirmed" | "failed" | "expired";
+  direction: 1 | 0 | -1;
+  start: string;
+  end: string;
+  decided: string | null;
+  up: number;
+  down: number;
+  target: number | null;
+  result: "target" | "stopped" | "open" | "none" | null;
+  outline: PatternPoint[];
+  lines: [PatternPoint, PatternPoint][];
+}
+
+export type PatternPeriod = "1h" | "1d" | "1M" | "1Y" | "All";
+export type Patterns = Partial<Record<PatternPeriod, Pattern[]>>;
+
+export interface PatternExample {
+  symbol?: string;
+  bars: { time: string; open: number; high: number; low: number; close: number }[];
+  pattern: Pattern;
+}
+
+export interface PatternEntry {
+  id: string;
+  name: string;
+  also: string;
+  group: string;
+  bias: 1 | 0 | -1;
+  looks: string;
+  confirm: string;
+  cancel: string;
+  stats: { cases: number; gain20: number; target?: number; ordinary?: number } | null;
+  example: PatternExample;
+}
+
+export interface PatternLibrary {
+  groups: Record<string, string>;
+  entries: PatternEntry[];
+}
+
+export interface PatternRow {
+  symbol: string;
+  patterns: Patterns | null;
+  error: string | null;
+}
+
 export interface PositionIn {
   symbol: string;
   quantity: number;
@@ -867,6 +924,12 @@ export const api = {
   mood: () => request<MarketMood>("/api/mood"),
   background: (symbol: string) => request<AssetBackground>(`/api/background?symbol=${encodeURIComponent(symbol)}`),
   chartRead: (symbol: string) => request<ChartRead>(`/api/chart-read?symbol=${encodeURIComponent(symbol)}`),
+  /** Hour, day, month and year at once; All separately, because it loads the whole history. */
+  patterns: (symbol: string, all = false) =>
+    request<Patterns>(`/api/patterns?symbol=${encodeURIComponent(symbol)}${all ? "&period=All" : ""}`),
+  watchlistPatterns: () => request<PatternRow[]>("/api/patterns/watchlist"),
+  patternLibrary: () => request<PatternLibrary>("/api/patterns/library"),
+  patternExamples: (id: string) => request<PatternExample[]>(`/api/patterns/library/${id}/examples`),
   brief: (symbol: string) => request<Brief>(`/api/brief?symbol=${encodeURIComponent(symbol)}`),
   buyPlan: (symbol: string) => request<BuyPlan>(`/api/buy-plan?symbol=${encodeURIComponent(symbol)}`),
   setTarget: (symbol: string, weight_pct: number | null) =>

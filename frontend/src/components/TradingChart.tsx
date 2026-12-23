@@ -17,11 +17,12 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type MarketEvent, type NewsItem, type SignalRecord, type Strategies, type Timeframe } from "../api";
+import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type MarketEvent, type NewsItem, type Pattern, type PatternPeriod, type Patterns, type SignalRecord, type Strategies, type Timeframe } from "../api";
 import { compact, price, toLocalChartTime } from "../format";
 import { DRAW_COLORS } from "../chart/drawings";
 import NewsDots, { eventRoom } from "../chart/NewsDots";
 import { useDrawings } from "../chart/useDrawings";
+import { lean, PATTERN_COLOR, patternLevels, patternText } from "../chart/patterns";
 import { buyVolume, VOLUME_COLORS } from "../chart/volume";
 
 interface Props {
@@ -32,6 +33,7 @@ interface Props {
   saved?: boolean; // the price source does not answer: these are saved bars
   reloadKey?: number; // changes when the price source is back
   newsKey?: number; // changes when the user marks a headline
+  openWith?: PatternPeriod; // view to start with
 }
 
 type Key = keyof Candle;
@@ -78,7 +80,7 @@ const INDICATORS: Indicator[] = [
 // What the buttons above the chart show: the candles, and how many days of them are in view. 1M and 1Y zoom the
 // daily candles that are already loaded; All loads the whole history as weekly candles, only when it is opened.
 interface View {
-  label: string;
+  label: PatternPeriod;
   timeframe: Timeframe;
   days?: number;
   title: string;
@@ -92,6 +94,7 @@ const VIEWS: View[] = [
 ];
 const BARS: Record<Timeframe, number> = { "1h": 300, "1d": 400, "1w": 5000 }; // 400 days cover a year of crypto
 const NO_NEWS: NewsItem[] = [];
+const NO_PATTERNS: Pattern[] = [];
 const DEFAULT_INDICATORS = ["ema20", "ema200", "volume"];
 
 const stored = <T,>(key: string, fallback: T): T => {
@@ -185,7 +188,7 @@ function levelsOf(record: SignalRecord | null, info: Strategies | null, read: Ch
   return out;
 }
 
-export default function TradingChart({ symbol, name, record, currency: native = "USD", saved, reloadKey, newsKey }: Props) {
+export default function TradingChart({ symbol, name, record, currency: native = "USD", saved, reloadKey, newsKey, openWith = "1d" }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -196,7 +199,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const measureLine = useRef<ISeriesApi<"Line"> | null>(null);
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   // Daily by default: the buy/sell rules and "What to do now" are decided on daily closes.
-  const [view, setView] = useState<View>(VIEWS[1]);
+  const [view, setView] = useState<View>(() => VIEWS.find((v) => v.label === openWith)!);
   const timeframe = view.timeframe;
   const [info, setInfo] = useState<Strategies | null>(null);
   const [read, setRead] = useState<ChartRead | null>(null);
@@ -218,6 +221,10 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const [showNews, setShowNews] = useState<boolean>(() => stored("traderz.newsDots", true));
   const [coming, setComing] = useState<MarketEvent[]>([]);
   const [showComing, setShowComing] = useState<boolean>(() => stored("traderz.eventDots", true));
+  const [showPatterns, setShowPatterns] = useState<boolean>(() => stored("traderz.patterns", true));
+  const [patterns, setPatterns] = useState<Patterns>({});
+  const patternSeries = useRef<ISeriesApi<"Line">[]>([]);
+  const patternTitles = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const loaded = data.length;
 
   const convertible = native === "USD" || native === "EUR";
@@ -261,6 +268,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
       crosshairMarkerVisible: false,
     });
     markers.current = createSeriesMarkers(candles.current, []);
+    patternTitles.current = createSeriesMarkers(candles.current, []);
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     chart.current = c;
     return () => c.remove();
@@ -388,6 +396,68 @@ export default function TradingChart({ symbol, name, record, currency: native = 
       cancelled = true;
     };
   }, [symbol, showComing, reloadKey]);
+
+  // Named patterns of this view: outline, the lines that decide it, and its name as a title.
+  useEffect(() => localStorage.setItem("traderz.patterns", JSON.stringify(showPatterns)), [showPatterns]);
+  const wholeHistory = view.label === "All"; // asked for only in this view, see VIEWS
+  useEffect(() => {
+    let cancelled = false;
+    setPatterns({});
+    if (!showPatterns) return;
+    api
+      .patterns(symbol, wholeHistory)
+      .then((p) => !cancelled && setPatterns(p))
+      .catch(() => undefined); // the chart works without them
+    return () => {
+      cancelled = true;
+    };
+  }, [symbol, showPatterns, wholeHistory, record?.id, reloadKey]);
+  const shownPatterns = (showPatterns && loaded > 0 && patterns[view.label]) || NO_PATTERNS;
+  useEffect(() => {
+    const c = chart.current;
+    if (!c) return;
+    patternSeries.current.forEach((s) => c.removeSeries(s));
+    patternSeries.current = [];
+    const first = data[0]?.time ?? 0;
+    const at = (iso: string) => Date.parse(iso) / 1000;
+    const visible = shownPatterns.filter((p) => at(p.start) >= first); // older bars than the chart has would stretch it
+    const local = (iso: string) => toLocalChartTime(at(iso)) as UTCTimestamp;
+    for (const p of visible) {
+      const color = PATTERN_COLOR[lean(p)];
+      for (const [points, dashed] of [[p.outline, false], ...p.lines.map((l) => [l, true] as const)] as const) {
+        if (points.length < 2) continue;
+        const series = c.addSeries(LineSeries, {
+          color,
+          lineWidth: 2,
+          lineStyle: dashed ? LineStyle.Dashed : LineStyle.Solid,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+        });
+        series.setData(points.map((q) => ({ time: local(q.time), value: q.price * fx })));
+        patternSeries.current.push(series);
+      }
+    }
+    // A number at the middle of each pattern; its name is in the titles at the top, where no candle covers it.
+    patternTitles.current?.setMarkers(
+      visible
+        .map((p) => {
+          const middle = data.reduce((best, d) => {
+            const goal = (at(p.start) + at(p.end)) / 2;
+            return Math.abs(d.time - goal) < Math.abs(best - goal) ? d.time : best;
+          }, first);
+          return {
+            time: toLocalChartTime(middle) as UTCTimestamp,
+            position: lean(p) > 0 ? ("belowBar" as const) : ("aboveBar" as const),
+            color: PATTERN_COLOR[lean(p)],
+            shape: "square" as const,
+            size: 0.5,
+            text: String(shownPatterns.indexOf(p) + 1),
+          };
+        })
+        .sort((x, y) => x.time - y.time),
+    );
+  }, [data, shownPatterns, fx]);
 
   const reading = timeframe === "1d" && rule === "chart_read";
   useEffect(() => {
@@ -690,6 +760,18 @@ export default function TradingChart({ symbol, name, record, currency: native = 
             )}
           </div>
         )}
+        {shownPatterns.length > 0 && !measuring && !tool && !draw.selected && (
+          <ul className="pattern-titles num" aria-label="Patterns on the chart">
+            {shownPatterns.map((p, i) => (
+              <li key={p.id + p.start} data-testid="pattern-title" title={patternText(p, timeframe === "1h", fx)}>
+                <b style={{ color: PATTERN_COLOR[lean(p)] }}>
+                  {i + 1} {p.name}
+                </b>{" "}
+                {patternLevels(p, fx)}
+              </li>
+            ))}
+          </ul>
+        )}
         {tool && (
           <div className="measure-box" data-testid="draw-hint" aria-live="polite">
             {draw.placing?.kind === "trend" ? "Now the end point" : TOOLS.find((t) => t.kind === tool)!.hint} · Esc to cancel
@@ -743,15 +825,25 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           </div>
         )}
       </div>
-      {timeframe === "1d" && (
-        <div className="tabs small rule-picker" role="group" aria-label="Arrows for rule">
-          {RULES.map((r) => (
-            <button key={r.id} className={r.id === rule ? "active" : ""} aria-pressed={r.id === rule} onClick={() => setRule(r.id)}>
-              {r.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="rule-row">
+        {timeframe === "1d" && (
+          <div className="tabs small rule-picker" role="group" aria-label="Arrows for rule">
+            {RULES.map((r) => (
+              <button key={r.id} className={r.id === rule ? "active" : ""} aria-pressed={r.id === rule} onClick={() => setRule(r.id)}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          className={`tool ${showPatterns ? "active" : ""}`}
+          aria-pressed={showPatterns}
+          title="Draw the named patterns of this view, such as W, triangle or flag. Information only."
+          onClick={() => setShowPatterns((s) => !s)}
+        >
+          Chart patterns
+        </button>
+      </div>
       <ul className="legend num" aria-label="Chart levels">
         {timeframe === "1d" &&
           (reading ? (
