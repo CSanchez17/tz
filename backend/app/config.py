@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     alpaca_api_key: str = ""
     alpaca_secret_key: str = ""
     alpaca_feed: Literal["sip", "iex"] = "sip"
+    twelve_data_api_key: str = ""  # second source for daily US prices (services/backup_prices.py)
     finnhub_api_key: str = ""
     sec_user_agent: str = "Traderz research admin@example.com"
     crypto_exchange: str = "kraken"

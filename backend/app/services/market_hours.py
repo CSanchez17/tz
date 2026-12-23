@@ -48,6 +48,12 @@ def last_session(now: datetime | None = None) -> date:
     return _calendar("XNYS").previous_close(now).date()
 
 
+def sessions(symbol: str, start: pd.Timestamp, end: pd.Timestamp) -> pd.DatetimeIndex:
+    """Trading days of the symbol's exchange from `start` to `end`, as midnight UTC."""
+    days = _calendar(calendar_code(symbol)).sessions_in_range(start.tz_localize(None), end.tz_localize(None))
+    return days.tz_localize("UTC")
+
+
 def session_after(symbol: str, asset_class: str, last: pd.Timestamp, sessions: int) -> str | None:
     """Date of the trading day `sessions` days after `last` (crypto trades every day). None past the calendar's end."""
     if sessions <= 0:

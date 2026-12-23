@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from app.config import AssetClass, settings
-from app.services import bar_store, source
+from app.services import backup_prices, bar_store, source
 from app.services.market_hours import regular_hours_only
 
 Timeframe = Literal["1h", "1d", "1w"]  # 1w is only the chart's "All" view: downloaded when it is opened, never ahead
@@ -62,7 +62,30 @@ def get_bars(
             if df.empty:
                 raise
             log.warning("no update for %s %s, serving %d saved bars: %s", symbol, timeframe, len(df), e.__cause__ or e)
+        if timeframe == "1d" and backup_prices.covers(symbol, asset_class):
+            df = _fill_missing_days(symbol, df, wait)
     return drop_open_bar(df, timeframe).tail(limit)
+
+
+def _fill_missing_days(symbol: str, df: pd.DataFrame, wait: float) -> pd.DataFrame:
+    """Ask the second source for recent days without a bar. The usual source replaces them if it sends them later."""
+    missing = backup_prices.missing_days(symbol, df, RECHECK["1d"])
+    if missing.empty:
+        return df
+
+    def update() -> pd.DataFrame:
+        bars = backup_prices.fill(symbol, df, missing)
+        log.info("%s: %d missing day(s) filled from the second source", symbol, len(bars) - len(df))
+        bar_store.save(symbol, "1d", bars[bars.index >= missing[0]])
+        complete = missing.isin(bars.index).all()  # then as good as confirmed by the usual source
+        _cache[(symbol, "1d")] = (time.monotonic() if complete else _cache[(symbol, "1d")][0], bars)
+        return bars
+
+    try:
+        return source.call("backup", symbol, update, wait)
+    except source.SourceDown as e:
+        log.warning("%s: %d day(s) still missing: %s", symbol, len(missing), e.__cause__ or e)
+        return df
 
 
 def all_history(symbol: str, asset_class: AssetClass, limit: int) -> pd.DataFrame:
@@ -131,17 +154,18 @@ def _update(symbol: str, asset_class: AssetClass, timeframe: Timeframe, stored: 
     """Stored bars plus the ones the source closed since the last stored bar.
 
     The fetch starts RECHECK bars back, so a day the source left out at first is filled in later; a stored day it
-    leaves out now is kept. The last stored bar is fetched again too: it replaces the stored copy, and when it is missing (a gap the source can no longer fill) or its close moved (a split re-based the history), the
-    whole history is fetched again instead. No bars at all means that the source failed: yfinance reports
+    leaves out now is kept. The bars fetched again replace the stored copies. When none of them comes back (a gap the
+    source can no longer fill) or the latest one's close moved (a split re-based the history), the whole history is
+    fetched again instead. No bars at all means that the source failed: yfinance reports
     connection errors as an empty result.
     """
     if not stored.empty:
-        since = stored.index[-1]
         start = stored.index[-min(RECHECK[timeframe], len(stored))]
         new = _clean(_fetch_bars(symbol, asset_class, timeframe, FULL_HISTORY[timeframe], since=start))
         if new.empty:
             raise source.SourceDown(f"no bars for {symbol} {timeframe}")
-        if since in new.index and abs(new.at[since, "close"] / stored.at[since, "close"] - 1) <= ADJUSTED:
+        shared = new.index.intersection(stored.index)  # not only `since`: that day may come from the second source
+        if len(shared) and abs(new.at[shared[-1], "close"] / stored.at[shared[-1], "close"] - 1) <= ADJUSTED:
             new = new[new.index >= start]
             bars = pd.concat([stored[~stored.index.isin(new.index)], new]).sort_index()
             bar_store.save(symbol, timeframe, bars[bars.index >= start])

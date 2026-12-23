@@ -276,6 +276,7 @@ What was tested and why most ideas were rejected: [ROADMAP.md](ROADMAP.md#signal
 | Data | Source | Without it |
 | :--- | :--- | :--- |
 | Stocks, funds, indices | Alpaca with keys, otherwise Yahoo Finance | Saved prices, with a warning |
+| Missing daily prices, US stocks and funds | Twelve Data with a free key (`TWELVE_DATA_API_KEY`) | The day stays missing until Yahoo sends it |
 | Crypto | Kraken | Saved prices, with a warning |
 | News | See [news](#dashboard-news-and-company) | The other sources still show |
 | Filings, company numbers | SEC | US companies only |
@@ -328,7 +329,7 @@ Setup and commands: [README.md](../README.md).
 ## Limits
 
 - The app does not trade. The only order it can send goes to an Alpaca **paper** account.
-- Yahoo prices are unofficial and can arrive late or with gaps. A missing day is filled in if Yahoo sends it within the next ten trading days.
+- Yahoo prices are unofficial and can arrive late or with gaps. A missing day is filled in if Yahoo sends it within the next ten trading days, or from Twelve Data (US stocks and funds, needs a free key).
 - Marks and reasons of news come from word rules and can be wrong. The first close after a news item can have other causes.
 - Results dates are estimates until the company confirms them.
 - In rising markets, the daily rules usually earn less than holding, in exchange for smaller losses.
