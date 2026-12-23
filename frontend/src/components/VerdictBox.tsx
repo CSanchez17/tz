@@ -1,5 +1,5 @@
 import type { HoldingTime, Verdict } from "../api";
-import { price } from "../format";
+import { days, price } from "../format";
 
 export const verdictClass = (a: Verdict["action"]) =>
   `verdict-${a.toLowerCase().replace(/[^a-z]+/g, "")}`;
@@ -23,9 +23,10 @@ interface Props {
   currency?: string;
   asOf?: string;
   saved?: boolean; // from saved prices, the source does not answer
+  estimated?: string[]; // days whose price is built from hourly prices
 }
 
-export default function VerdictBox({ verdict: v, holdingTimes = [], currency, asOf, saved }: Props) {
+export default function VerdictBox({ verdict: v, holdingTimes = [], currency, asOf, saved, estimated = [] }: Props) {
   const cur = currency && currency !== "USD" ? ` ${currency}` : "";
   return (
     <div className={`verdict-box ${verdictClass(v.action)}`} aria-label={saved ? "What the saved prices said" : "What to do now"}>
@@ -36,6 +37,11 @@ export default function VerdictBox({ verdict: v, holdingTimes = [], currency, as
         <small>{saved ? "From saved prices, not current" : "What to do now"}{asOf ? ` · ${asOf}` : ""}</small>
       </div>
       <strong>{v.headline}.</strong> {v.detail}
+      {estimated.length > 0 && (
+        <p className="verdict-today" data-testid="estimated-days">
+          Estimated from hourly prices: {days(estimated)}. The daily price has not arrived yet and can change this advice.
+        </p>
+      )}
       {v.today.length > 0 && <p className="verdict-today">Signal today: {v.today.join(", ")}.</p>}
       {holdingTimes.length > 0 && (
         <div className="scenarios">

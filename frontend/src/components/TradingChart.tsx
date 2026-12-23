@@ -18,7 +18,7 @@ import {
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type MarketEvent, type NewsItem, type Pattern, type PatternPeriod, type Patterns, type SignalRecord, type Strategies, type Timeframe } from "../api";
-import { compact, price, toLocalChartTime } from "../format";
+import { compact, days, price, toLocalChartTime } from "../format";
 import { DRAW_COLORS } from "../chart/drawings";
 import NewsDots, { eventRoom } from "../chart/NewsDots";
 import { useDrawings } from "../chart/useDrawings";
@@ -226,6 +226,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const patternSeries = useRef<ISeriesApi<"Line">[]>([]);
   const patternTitles = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const loaded = data.length;
+  const estimated = data.filter((d) => d.estimated).slice(-3).map((d) => new Date(d.time * 1000).toISOString());
 
   const convertible = native === "USD" || native === "EUR";
   const shown = convertible && choice ? choice : native;
@@ -718,6 +719,11 @@ export default function TradingChart({ symbol, name, record, currency: native = 
         {saved && (
           <span className="badge saved" data-testid="chart-saved">
             Saved prices, not current
+          </span>
+        )}
+        {estimated.length > 0 && (
+          <span className="badge saved" data-testid="chart-estimated" title="Built from hourly prices. The real daily price replaces it when it arrives.">
+            Estimated: {days(estimated)}
           </span>
         )}
         {last && <span className="muted num">{last.action} setup · R:R {record?.risk?.reward_risk ?? "–"}</span>}

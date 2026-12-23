@@ -91,7 +91,7 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
       <SpokenSummary symbol={symbol} />
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Loading…</p>}
-      {data && <VerdictBox verdict={data.verdict} holdingTimes={data.holding_times} currency={currency} asOf={`${day(data.bar_ts)} close`} saved={data.stale} />}
+      {data && <VerdictBox verdict={data.verdict} holdingTimes={data.holding_times} currency={currency} asOf={`${day(data.bar_ts)} close`} saved={data.stale} estimated={data.estimated_days} />}
       <NewsSignalBox signal={news} />
       {data?.vertical_rise && (
         <p className="news-note" data-testid="vertical-rise">

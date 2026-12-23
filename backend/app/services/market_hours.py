@@ -54,6 +54,14 @@ def sessions(symbol: str, start: pd.Timestamp, end: pd.Timestamp) -> pd.Datetime
     return days.tz_localize("UTC")
 
 
+def session_hours(symbol: str, day: pd.Timestamp) -> tuple[pd.Timestamp, pd.Timestamp] | None:
+    """Open and close (UTC) of a trading day. None on other days: the VIX, for example, also has prices on holidays."""
+    cal, session = _calendar(calendar_code(symbol)), day.tz_localize(None)
+    if not cal.is_session(session):
+        return None
+    return cal.session_open(session), cal.session_close(session)
+
+
 def session_after(symbol: str, asset_class: str, last: pd.Timestamp, sessions: int) -> str | None:
     """Date of the trading day `sessions` days after `last` (crypto trades every day). None past the calendar's end."""
     if sessions <= 0:

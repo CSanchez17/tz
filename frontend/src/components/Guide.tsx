@@ -33,6 +33,7 @@ export default function Guide({ onStartTour }: Props) {
           <li>
             <b>Data.</b> Closed bars only: hourly bars for entries, daily bars for the trend. Stocks and ETFs come from
             Alpaca (if keys are set) or Yahoo Finance (development only, can lag); crypto from Kraken.
+            A daily price that is missing is estimated from the hourly prices and marked, until the real one arrives.
           </li>
           <li>
             <b>Playbook (hourly).</b> Trade only with the daily trend, buy pullbacks to a value area on quiet volume,

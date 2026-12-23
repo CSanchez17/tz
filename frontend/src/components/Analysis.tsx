@@ -174,7 +174,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                         <tr className="details-row">
                           <td colSpan={COLUMNS.length + 7}>
                             {r.verdict && (
-                              <VerdictBox verdict={r.verdict} holdingTimes={r.holding_times} currency={r.currency} asOf={r.bar_ts ? `${day(r.bar_ts)} close` : undefined} saved={r.stale} />
+                              <VerdictBox verdict={r.verdict} holdingTimes={r.holding_times} currency={r.currency} asOf={r.bar_ts ? `${day(r.bar_ts)} close` : undefined} saved={r.stale} estimated={r.estimated_days} />
                             )}
                             <NewsSignalBox signal={news[r.symbol]} />
                             <ul className="guidance" aria-label={`What to do: ${r.symbol}`}>

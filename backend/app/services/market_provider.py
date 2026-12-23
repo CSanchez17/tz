@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from app.config import AssetClass, settings
-from app.services import backup_prices, bar_store, source
+from app.services import backup_prices, bar_store, estimated_days, source
 from app.services.market_hours import regular_hours_only
 
 Timeframe = Literal["1h", "1d", "1w"]  # 1w is only the chart's "All" view: downloaded when it is opened, never ahead
@@ -64,6 +64,8 @@ def get_bars(
             log.warning("no update for %s %s, serving %d saved bars: %s", symbol, timeframe, len(df), e.__cause__ or e)
         if timeframe == "1d" and backup_prices.covers(symbol, asset_class):
             df = _fill_missing_days(symbol, df, wait)
+    if timeframe == "1d" and asset_class != "CRYPTO" and symbol not in estimated_days.NOT_FOR:
+        df = _estimate_missing_days(symbol, asset_class, df, wait)
     return drop_open_bar(df, timeframe).tail(limit)
 
 
@@ -86,6 +88,25 @@ def _fill_missing_days(symbol: str, df: pd.DataFrame, wait: float) -> pd.DataFra
     except source.SourceDown as e:
         log.warning("%s: %d day(s) still missing: %s", symbol, len(missing), e.__cause__ or e)
         return df
+
+
+def _estimate_missing_days(symbol: str, asset_class: AssetClass, df: pd.DataFrame, wait: float) -> pd.DataFrame:
+    """Days that no source has yet, built from hourly bars. Never saved, so the real bar takes over when it arrives."""
+    missing = backup_prices.missing_days(symbol, df, estimated_days.WINDOW)
+    if missing.empty:
+        return df
+    try:
+        hourly = get_bars(symbol, asset_class, "1h", FULL_HISTORY["1h"], wait)
+    except (source.SourceDown, source.NoData):
+        return df
+    return estimated_days.add(symbol, df, hourly, missing)
+
+
+def estimated(symbol: str, daily: pd.DataFrame) -> list[pd.Timestamp]:
+    """The days of `daily` (from get_bars) that are built from hourly bars."""
+    if settings.data_mode == "demo" or (symbol, "1d") not in _cache:
+        return []
+    return list(daily.index.difference(_cache[(symbol, "1d")][1].index))
 
 
 def all_history(symbol: str, asset_class: AssetClass, limit: int) -> pd.DataFrame:

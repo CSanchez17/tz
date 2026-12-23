@@ -173,6 +173,7 @@ export interface Brief {
 export interface Strategies {
   bar_ts: string;
   stale: boolean; // from saved bars: the source did not answer
+  estimated_days: string[]; // latest daily bars built from hourly prices
   close: number;
   verdict: Verdict;
   holding_times: HoldingTime[];
@@ -194,6 +195,7 @@ export interface AnalysisRow {
   error: string | null;
   bar_ts?: string;
   stale?: boolean;
+  estimated_days?: string[];
   close?: number;
   verdict?: Verdict;
   holding_times?: HoldingTime[];
@@ -649,6 +651,7 @@ export interface Candle {
   close: number;
   volume: number;
   fx: number; // multiplier applied to convert from the symbol's own currency
+  estimated: boolean; // daily candle built from hourly prices, the real one has not arrived
   ema20: number | null;
   ema50: number | null;
   ema200: number | null;

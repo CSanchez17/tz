@@ -16,3 +16,7 @@ export const time = (iso: string) =>
 // (DST-aware) so the time axis matches the viewer's clock.
 export const toLocalChartTime = (utcSeconds: number) =>
   utcSeconds - new Date(utcSeconds * 1000).getTimezoneOffset() * 60;
+
+/** Trading days ("2026-12-22") as "Dec 18, Dec 21". */
+export const days = (list: string[]) =>
+  list.map((d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })).join(", ");

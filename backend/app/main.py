@@ -33,7 +33,7 @@ from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
 from app.services import analysis, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, patterns, positions, practice, quality, simulation, source
 from app.services import watchlist as wl_service
-from app.services.market_provider import all_history, get_bars, saved_until, source_of
+from app.services.market_provider import all_history, estimated, get_bars, saved_until, source_of
 from app.services.quotes import quotes
 
 logging.basicConfig(level=logging.INFO)
@@ -262,6 +262,7 @@ def candles(
         df = all_history(symbol, asset_class, limit + 200)
     else:
         df = get_bars(symbol, asset_class, timeframe, limit + 200)  # type: ignore[arg-type]
+    estimates = set(estimated(symbol, df)) if timeframe == "1d" else set()
     try:
         fx_factor = fx.factors(df.index, native, target)
     except ValueError as e:
@@ -284,6 +285,7 @@ def candles(
             "close": r.close,
             "volume": r.volume,
             "fx": round(float(fx_factor[ts]), 6),
+            "estimated": ts in estimates,  # daily bar built from hourly prices
             **{k: num(getattr(r, k)) for k in CHART_INDICATORS},
         }
         for ts, r in df.iterrows()

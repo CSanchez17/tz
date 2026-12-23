@@ -37,6 +37,7 @@ def source(tmp_path, monkeypatch):
     monkeypatch.setattr(mp, "drop_open_bar", lambda df, tf, now=None: df[df.index + mp.TF_DELTA[tf] <= NOW])
     src = Source(bars("2025-01-01", 600))
     monkeypatch.setattr(mp, "_fetch_bars", src)
+    monkeypatch.setattr(mp, "_estimate_missing_days", lambda symbol, asset_class, df, wait: df)  # its own tests cover it
     mp._cache.clear()
     src_calls.reset()
     yield src

@@ -163,7 +163,9 @@ for bars it closed since the last stored one (`services/market_provider.py` `get
 The last 10 daily bars are asked for again each time, so a day that Yahoo sent late is filled in.
 With `TWELVE_DATA_API_KEY`, a day of a US stock or fund that is still missing comes from Twelve Data
 (`services/backup_prices.py`), also while Yahoo is down. It is refused if the closes of the days before differ by more
-than 1 %, and Yahoo's bar replaces it when it arrives. Off with `AUTH_MODE=on` (personal use only). A per-process memory cache (60 s for 1h, 5 min for 1d, 1 h for 1w) sits in front, so most reads touch neither the database
+than 1 %, and Yahoo's bar replaces it when it arrives. Off with `AUTH_MODE=on` (personal use only).
+A day that is still missing is built from the hourly bars when they are complete (`services/estimated_days.py`). It is
+never saved, so the real bar takes over when it arrives; the chart and the advice name these days. A per-process memory cache (60 s for 1h, 5 min for 1d, 1 h for 1w) sits in front, so most reads touch neither the database
 nor the source. Demo mode bypasses both. Weekly bars (`1w`, the whole history) are downloaded only when somebody opens
 the chart's All view, never in advance.
 
