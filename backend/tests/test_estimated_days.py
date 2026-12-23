@@ -55,6 +55,13 @@ def test_an_old_gap_before_the_hourly_history_does_not_stop_the_estimate(feed):
     assert mp.estimated("SPY", mp.get_bars("SPY", "ETF", "1d", 1000)) == [DAYS[-3], DAYS[-1]]
 
 
+def test_the_advice_names_only_days_that_can_still_arrive(feed):
+    feed["1d"] = frame(DAYS).drop([DAYS[-20], DAYS[-1]])
+    feed["1h"] = hours("SPY", DAYS[-30:])
+    assert mp.estimated("SPY", mp.get_bars("SPY", "ETF", "1d", 1000)) == [DAYS[-20], DAYS[-1]]
+    assert analysis.strategy_states("SPY", "ETF")["estimated_days"] == [DAYS[-1].date().isoformat()]
+
+
 def test_no_estimate_from_incomplete_hours_or_other_prices(feed):
     feed["1h"] = feed["1h"].drop(feed["1h"].index[-1])  # the last hour before the close is missing
     df = mp.get_bars("SPY", "ETF", "1d", 1000)

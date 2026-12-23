@@ -13,7 +13,7 @@ from app.config import BROAD_INDEX, AssetClass, symbol_info
 from app.core import combined, setups, young_listing
 from app.core.strategies import STRATEGIES, by_holding_time, current_states, deep_fall_state, events, verdict
 from app.services.market_hours import session_after
-from app.services.market_provider import estimated, get_bars, is_current
+from app.services.market_provider import RECHECK, estimated, get_bars, is_current
 
 log = logging.getLogger(__name__)
 TTL_SECONDS = 600
@@ -39,7 +39,8 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
     return {
         "bar_ts": daily.index[-1].isoformat(),
         "stale": not is_current(symbol, "1d"),
-        "estimated_days": [d.date().isoformat() for d in estimated(symbol, daily)[-3:]],  # built from hourly prices
+        # built from hourly prices, only days that the source can still send
+        "estimated_days": [d.date().isoformat() for d in estimated(symbol, daily.tail(RECHECK["1d"]))[-3:]],
         "close": close,
         "verdict": v,
         "holding_times": by_holding_time(states, v["action"], symbol in BROAD_INDEX),
