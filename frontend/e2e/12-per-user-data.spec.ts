@@ -18,6 +18,7 @@ test("two accounts never see each other's watchlist, holdings or drawings", asyn
   expect((await a.api.post("/api/watchlist", { data: { symbol: "ANACO", asset_class: "ETF" } })).status()).toBe(201);
   const pos = await (await a.api.post("/api/positions", { data: { symbol: "DEMO", quantity: 3, entry_price: 100 } })).json();
   expect((await a.api.put("/api/targets", { data: { symbol: "DEMO", weight_pct: 40 } })).ok()).toBeTruthy();
+  expect((await a.api.post("/api/practice/trades", { data: { symbol: "DEMO", side: "BUY", amount: 100 } })).status()).toBe(201);
   const line = await (
     await a.api.post("/api/drawings", {
       data: { symbol: "DEMO", timeframe: "1d", kind: "hline", points: [{ time: 1765800000, price: 101 }] },
@@ -36,6 +37,7 @@ test("two accounts never see each other's watchlist, holdings or drawings", asyn
   expect(await mark(a.api)).toBe("good");
 
   // Ben sees none of it and cannot touch it.
+  expect((await (await b.api.get("/api/practice")).json()).trades).toHaveLength(0);
   expect(await mark(b.api)).toBe("neutral");
   expect(await symbols(b.api)).toEqual(defaults);
   expect((await (await b.api.get("/api/positions")).json()).positions).toHaveLength(0);

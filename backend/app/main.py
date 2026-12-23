@@ -31,7 +31,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, positions, quality, simulation, source
+from app.services import analysis, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, positions, practice, quality, simulation, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -103,6 +103,13 @@ class PositionIn(BaseModel):
     entry_price: float = Field(gt=0)
     opened_at: date | None = None
     note: str = Field("", max_length=200)
+
+
+class PracticeTradeIn(BaseModel):
+    symbol: str
+    side: Literal["BUY", "SELL"]
+    amount: float | None = Field(None, gt=0)  # BUY: base currency to spend
+    share: float | None = Field(None, gt=0, le=1)  # SELL: part of the holding, default all of it
 
 
 class ScanRequest(BaseModel):
@@ -431,6 +438,24 @@ def delete_position(position_id: int, db: Session = Depends(get_db), uid: int = 
         raise HTTPException(404, "position not found")
     db.delete(row)
     db.commit()
+
+
+@app.get("/api/practice")
+def practice_account(db: Session = Depends(get_db), uid: int = UserId) -> dict:
+    """The user's own pretend trades with 10,000 of pretend money."""
+    return practice.overview(db, uid)
+
+
+@app.post("/api/practice/trades", status_code=201)
+def practice_trade(body: PracticeTradeIn, db: Session = Depends(get_db), uid: int = UserId) -> dict:
+    symbol = body.symbol.strip().upper()
+    asset_class = practice.held_class(db, uid, symbol) if body.side == "SELL" else None  # also off the watchlist
+    asset_class = asset_class or wl_service.current(uid)[_known(symbol, uid)]
+    try:
+        practice.trade(db, uid, symbol, asset_class, body.side, body.amount, body.share)
+    except practice.PracticeError as e:
+        raise HTTPException(e.status, str(e)) from e
+    return practice.overview(db, uid)
 
 
 @app.get("/api/drawings")

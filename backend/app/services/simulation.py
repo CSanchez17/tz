@@ -23,12 +23,12 @@ from app.services import analysis
 from app.services import watchlist as wl_service
 from app.services.market_hours import is_open
 from app.services.market_provider import get_bars
+from app.services.practice import split_factor, trading_cost
 from app.services.quotes import quotes
 
 log = logging.getLogger(__name__)
 START_VALUE = 1_000.0
 MAX_AGE = timedelta(hours=2)  # of the latest hourly close
-SPLIT = 0.05  # a saved daily close that moved by more: the source re-based its prices after a split
 _lock = threading.Lock()
 
 
@@ -40,10 +40,6 @@ def _now() -> datetime:
     return settings.demo_now or datetime.now(timezone.utc)
 
 
-def _cost() -> float:
-    return (settings.fee_bps + settings.slippage_bps) / 10_000
-
-
 def _tradable(symbol: str, asset_class: AssetClass, quote: dict | None) -> bool:
     if not quote or quote["stale"] or not (asset_class == "CRYPTO" or is_open(symbol, _now())):
         return False
@@ -51,14 +47,9 @@ def _tradable(symbol: str, asset_class: AssetClass, quote: dict | None) -> bool:
 
 
 def _adjust_for_split(account: SimAccount, daily: pd.DataFrame) -> None:
-    """After a split the source divides all old prices: own more shares at a lower price, for the same money."""
-    ref = pd.Timestamp(account.ref_day, tz="UTC")
-    same_day = daily["close"][daily.index.normalize() == ref]
-    if not same_day.empty:
-        factor = account.ref_close / float(same_day.iloc[-1])
-        if abs(factor - 1) > SPLIT:
-            account.shares *= factor
-            account.start_price /= factor
+    factor = split_factor(daily, account.ref_day, account.ref_close)
+    account.shares *= factor
+    account.start_price /= factor
     account.ref_day, account.ref_close = daily.index[-1].date(), float(daily["close"].iloc[-1])
 
 
@@ -74,11 +65,11 @@ def _step(db: Session, symbol: str, asset_class: AssetClass, row: dict, price: f
     verdict = row["verdict"]
     if verdict["action"] == "BUY / HOLD" and not account.shares:
         side, amount = "BUY", account.cash
-        shares = amount / (price * (1 + _cost()))
+        shares = amount / (price * (1 + trading_cost()))
         account.shares, account.cash = shares, 0.0
     elif verdict["action"] == "STAY OUT" and account.shares:
         side, shares = "SELL", account.shares
-        amount = shares * price * (1 - _cost())
+        amount = shares * price * (1 - trading_cost())
         account.shares, account.cash = 0.0, amount
     else:
         return
@@ -143,7 +134,7 @@ def overview(db: Session) -> dict:
                     "since": _iso(bought[symbol].at if a.shares else a.started_at)}
             if quote:
                 value = a.cash + a.shares * quote["last"]
-                hold = START_VALUE * quote["last"] / (a.start_price * (1 + _cost()))
+                hold = START_VALUE * quote["last"] / (a.start_price * (1 + trading_cost()))
                 row |= {"value": round(value, 2), "return_pct": round((value / START_VALUE - 1) * 100, 2),
                         "hold_return_pct": round((hold / START_VALUE - 1) * 100, 2)}
                 t = totals.setdefault(info["currency"], {"currency": info["currency"], "start": 0.0, "value": 0.0, "hold": 0.0})
@@ -155,7 +146,7 @@ def overview(db: Session) -> dict:
     return {
         "start_value": START_VALUE,
         "since": min((_iso(a.started_at) for a in accounts.values()), default=None),
-        "cost_pct": round(_cost() * 100, 3),
+        "cost_pct": round(trading_cost() * 100, 3),
         "closed": len(closed), "won": sum(closed),
         "totals": [t | {k: round(t[k], 2) for k in ("start", "value", "hold")} for _, t in sorted(totals.items())],
         "accounts": rows,

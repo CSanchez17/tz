@@ -16,6 +16,7 @@ Everything the app does today (2026-12-23), what each feature shows and where it
 - [Analysis tab](#analysis-tab)
 - [Setups tab (on trial)](#setups-tab-on-trial)
 - [Portfolio tab](#portfolio-tab)
+- [Simulation tab](#simulation-tab)
 - [Performance tab](#performance-tab)
 - [Public track record](#public-track-record)
 - [Alerts](#alerts)
@@ -49,7 +50,8 @@ flowchart LR
 | Analysis | All symbols in one table, market regime, market mood, calendar |
 | Setups | Daily search of about 3,700 US stocks for two setups on trial |
 | Portfolio | What you own, profit or loss, exit plan, target weights |
-| Performance | Backtests, paper record, results of the hourly setups, simulation, model portfolios |
+| Simulation | Your own trades with pretend money, and 1,000 per asset traded by the app |
+| Performance | Backtests, paper record, results of the hourly setups, model portfolios |
 | Guide | Every feature and term in plain words, plus a guided tour |
 | Users | Accounts; only for admins with `AUTH_MODE=on` |
 
@@ -187,6 +189,15 @@ A banner on the dashboard shows the high-impact days of the next three days.
 
 `PERSONAL_ADVICE=false` removes keep or sell advice, exit plans, rebalancing amounts and alerts about your own holdings.
 
+## Simulation tab
+
+Only pretend money; no order goes to a broker.
+
+| Feature | What it does |
+| :--- | :--- |
+| Your trades | Buy and sell by hand with 10,000 of the base currency at the latest hourly price; shows cash, holdings and the result of each sale |
+| The app trades | 1,000 per watched asset, traded by "What to do now", with every trade and next to buying and holding |
+
 ## Performance tab
 
 | Feature | What it does |
@@ -194,7 +205,6 @@ A banner on the dashboard shows the high-impact days of the next three days.
 | Strategy backtest | The four daily rules per symbol against buy and hold: return, worst loss, Sharpe, win rate. The last 30% is shown separately; fees and slippage included, taxes not |
 | Paper record | Every live buy and sell alert as a pretend trade. A test on new prices, not a backtest |
 | Hourly setups | Win rate, profit factor and average result; blocked setups are tracked to see if the news check helps |
-| Simulation | 1,000 of pretend money per watched asset, traded by "What to do now", with every trade and next to buying and holding |
 | Model portfolios | Four portfolios of well-known investors against the S&P 500, with 10,000 USD of pretend money each |
 | AI spending | Cost of the current month against the budget |
 
@@ -322,7 +332,7 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Setups | `core/setups.py`, `services/market_scan.py` | `/api/setups` | `Setups.tsx` |
 | Portfolio, exit plan, weights | `services/positions.py`, `core/exit_plan.py` | `/api/positions`, `/api/targets` | `Portfolio.tsx` |
 | Performance, paper record | `core/outcome.py`, `core/paper.py` | `/api/performance`, `/api/paper`, `/api/strategies/backtest` | `Performance.tsx`, `PaperRecord.tsx`, `StrategyBacktest.tsx` |
-| Simulation | `services/simulation.py` | `/api/simulation` | `Simulation.tsx` |
+| Simulation | `services/simulation.py`, `services/practice.py` | `/api/simulation`, `/api/practice` | `Simulation.tsx`, `Practice.tsx` |
 | Model portfolios | `core/model_portfolios.py`, `services/model_portfolios.py` | `/api/model-portfolios` | `ModelPortfolios.tsx` |
 | Track record | `main.py` | `/api/track-record` | `TrackRecord.tsx` |
 | Alerts | `services/smart_alerts.py`, `services/telegram_notifier.py` | `/api/alerts`, `/api/smart-alerts` | `AlertFeed.tsx`, `notify.ts` |

@@ -18,13 +18,13 @@ export default function Simulation() {
   if (!data) return null;
   const currency = Object.fromEntries(data.accounts.map((a) => [a.symbol, a.currency]));
   return (
-    <section className="card paper-card" aria-label="Simulation">
+    <section className="card paper-card" aria-label="The app trades">
       <div className="card-title">
-        <h2>Simulation: {data.start_value.toLocaleString("en-US")} per asset</h2>
+        <h2>The app trades: {data.start_value.toLocaleString("en-US")} per asset</h2>
         {data.since && <span className="chip">since {time(data.since)}</span>}
       </div>
       <p className="muted small">
-        Pretend money, no real orders. Each asset has its own account that follows "What to do now": it buys at BUY / HOLD,
+        Pretend money, no real orders. You do nothing here: each asset has its own account that follows "What to do now": it buys at BUY / HOLD,
         sells at STAY OUT and otherwise changes nothing. Trades are made at the latest hourly price while the exchange is
         open and cost {data.cost_pct}% each. Dividends and taxes are not counted.
       </p>

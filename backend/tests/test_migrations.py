@@ -8,7 +8,7 @@ import pytest
 from app.db.models import OWNER_EMAIL, Base
 from app.db.session import BASELINE, BASELINE_TABLES, alembic_config, migrate
 
-HEAD = "0012"
+HEAD = "0013"
 ACCOUNT_TABLES = ("sessions", "email_tokens", "consents", "users")  # migration 0003
 
 

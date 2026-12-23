@@ -302,6 +302,37 @@ export interface CompanyQuality {
   price_to_profit: number | null;
 }
 
+/** The user's own pretend trades; amounts in `currency`, prices in the currency of the symbol. */
+export interface Practice {
+  currency: string;
+  start_value: number;
+  cash: number;
+  total: number;
+  pnl: number;
+  pnl_pct: number;
+  cost_pct: number;
+  holdings: {
+    symbol: string;
+    shares: number;
+    currency: string;
+    last: number | null;
+    cost: number;
+    value: number | null;
+    pnl: number | null;
+    pnl_pct: number | null;
+  }[];
+  trades: {
+    id: number;
+    symbol: string;
+    side: "BUY" | "SELL";
+    at: string;
+    price: number;
+    amount: number;
+    result: number | null;
+    result_pct: number | null;
+  }[];
+}
+
 /** 1,000 of pretend money per asset, traded by "What to do now". */
 export interface Simulation {
   start_value: number;
@@ -826,6 +857,9 @@ export const api = {
   },
   analysis: () => request<AnalysisRow[]>("/api/analysis"),
   setups: () => request<Setups>("/api/setups"),
+  practice: () => request<Practice>("/api/practice"),
+  practiceTrade: (t: { symbol: string; side: "BUY"; amount: number } | { symbol: string; side: "SELL"; share: number }) =>
+    request<Practice>("/api/practice/trades", { method: "POST", body: JSON.stringify(t) }),
   simulation: () => request<Simulation>("/api/simulation"),
   modelPortfolios: () => request<ModelPortfolios>("/api/model-portfolios"),
   quality: (symbol: string) => request<{ company: CompanyQuality | null }>(`/api/quality?symbol=${encodeURIComponent(symbol)}`),

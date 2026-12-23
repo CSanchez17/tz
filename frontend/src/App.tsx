@@ -19,6 +19,8 @@ import Performance from "./components/Performance";
 import Portfolio from "./components/Portfolio";
 import Setups from "./components/Setups";
 import SignalFeed from "./components/SignalFeed";
+import Practice from "./components/Practice";
+import Simulation from "./components/Simulation";
 import SignalPanel from "./components/SignalPanel";
 import TechnicalAnalysis from "./components/TechnicalAnalysis";
 import TradingChart from "./components/TradingChart";
@@ -48,13 +50,14 @@ const NOTIFY_TITLE: Record<NotifyState, string> = {
 const STATUS_POLL_MS = 30_000;
 const SOURCE_NAME: Record<string, string> = { stock: "Stocks and funds", crypto: "Crypto" };
 
-type Tab = "dashboard" | "analysis" | "setups" | "portfolio" | "performance" | "guide" | "users";
+type Tab = "dashboard" | "analysis" | "setups" | "portfolio" | "simulation" | "performance" | "guide" | "users";
 
 const TABS: [Tab, string][] = [
   ["dashboard", "Dashboard"],
   ["analysis", "Analysis"],
   ["setups", "Setups"],
   ["portfolio", "Portfolio"],
+  ["simulation", "Simulation"],
   ["performance", "Performance"],
   ["guide", "Guide"],
 ];
@@ -292,6 +295,11 @@ export default function App({ account }: { account?: AppAccount }) {
           onOpenChart={openChart}
           onLoaded={onPortfolio}
         />
+      ) : tab === "simulation" ? (
+        <main className="performance" aria-label="Simulation tab">
+          <Practice symbols={watchlist.filter((w) => w.asset_class !== "INDEX").map((w) => w.symbol)} />
+          <Simulation />
+        </main>
       ) : tab === "performance" ? (
         <Performance symbols={watchlist.map((w) => w.symbol)} />
       ) : tab === "users" ? (

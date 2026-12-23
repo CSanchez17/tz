@@ -390,3 +390,27 @@ class SimTrade(Base):
     shares: Mapped[float] = mapped_column(Float)
     amount: Mapped[float] = mapped_column(Float)  # money paid or received, costs included
     reason: Mapped[str] = mapped_column(String(160))
+
+
+class PracticeTrade(Base):
+    """A pretend trade the user made by hand (services/practice.py)."""
+
+    __tablename__ = "practice_trades"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    symbol: Mapped[str] = mapped_column(String(32))
+    asset_class: Mapped[str] = mapped_column(String(8))
+    side: Mapped[str] = mapped_column(String(4))  # BUY | SELL
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    price: Mapped[float] = mapped_column(Float)  # in the currency of the symbol
+    shares: Mapped[float] = mapped_column(Float)
+    amount: Mapped[float] = mapped_column(Float)  # base currency paid or received, costs included
+    # the latest daily close at that time, to notice when the source re-bases its prices after a split
+    ref_day: Mapped[date] = mapped_column(Date)
+    ref_close: Mapped[float] = mapped_column(Float)
+
+    def to_dict(self) -> dict:
+        at = self.at if self.at.tzinfo else self.at.replace(tzinfo=timezone.utc)  # SQLite drops the time zone
+        return {"id": self.id, "symbol": self.symbol, "side": self.side, "at": at.isoformat(), "price": self.price,
+                "amount": round(self.amount, 2)}

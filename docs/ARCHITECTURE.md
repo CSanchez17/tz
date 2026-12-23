@@ -341,6 +341,11 @@ Weather, Permanent Portfolio, dual momentum, Keller's hybrid and the S&P 500 wit
 - Stored in `sim_accounts` and `sim_trades`. Results stand next to buying and holding since the same moment.
 - Fees and slippage as in the backtests; no dividends or taxes. Share counts follow splits. Off with `AUTH_MODE=on`.
 
+**Practice account** (`services/practice.py`, `/api/practice`, `POST /api/practice/trades`): the user's own pretend trades
+with 10,000 of the base currency. Trades are made at the latest hourly close, also while the exchange is closed. Only the
+trades are stored (`practice_trades`, per user); cash, holdings and results are worked out from them. USD prices are
+converted at the latest daily EUR/USD rate.
+
 **Company check** (`services/quality.py`, `/api/quality`): Piotroski checks, return on capital, debt and price against the
 profit of the last four quarters, from SEC company facts, kept in memory for a day. US companies only; no checks for banks and
 insurers, which report no current assets. The comparison values in the card are from about 670 US companies in 2026.
