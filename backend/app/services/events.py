@@ -246,6 +246,7 @@ def fed_days(start: date, end: date) -> list[dict]:
 _earnings_cache: dict[str, tuple[float, list[date]]] = {}
 _announced: set[str] = set()  # symbols whose next earnings date the source marks as announced by the company
 EARNINGS_TTL = 12 * 3600.0
+NO_DATE_TTL = 900.0  # Yahoo also answers with an empty calendar when it refuses the request, so ask again soon
 
 
 def earnings_dates(symbol: str) -> list[date]:
@@ -254,7 +255,7 @@ def earnings_dates(symbol: str) -> list[date]:
         now = (settings.demo_now or datetime.now(timezone.utc)).date()
         return [now + timedelta(days=2)] if symbol == "DEMO" else []
     hit = _earnings_cache.get(symbol)
-    if hit and time.monotonic() - hit[0] < EARNINGS_TTL:
+    if hit and time.monotonic() - hit[0] < (EARNINGS_TTL if hit[1] else NO_DATE_TTL):
         return hit[1]
 
     def fetch() -> list[date]:
@@ -268,12 +269,17 @@ def earnings_dates(symbol: str) -> list[date]:
             ticker = _yf().Ticker(symbol)
             cal = ticker.calendar or {}
             dates = [d if isinstance(d, date) else pd.Timestamp(d).date() for d in cal.get("Earnings Date", [])]
-            _announced.discard(symbol)
+            if dates:
+                _announced.discard(symbol)
             try:
                 if dates and ticker.info.get("isEarningsDateEstimate") is False:
                     _announced.add(symbol)
             except Exception as e:  # the date is still useful without it
                 log.warning("no estimate mark for the earnings date of %s: %s", symbol, e)
+        if not dates:
+            log.warning("no earnings date for %s", symbol)
+            if hit and any(d >= datetime.now(timezone.utc).date() for d in hit[1]):
+                dates = hit[1]  # a known date does not disappear because of one empty answer
         _earnings_cache[symbol] = (time.monotonic(), dates)
         return dates
 

@@ -1,11 +1,15 @@
 """Coming events of one asset: share releases, crypto expiries, estimated dates and the size over results."""
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
-from app.services import background, events
+from app.services import background, events, market_provider
+
+
+real_earnings_dates = events.earnings_dates
 
 
 @pytest.fixture(autouse=True)
@@ -59,3 +63,22 @@ def test_estimated_results_date_and_size(monkeypatch):
     assert background.max_position_pct("MSFT") == 100
     monkeypatch.setattr(background, "usual_move", lambda s: None)
     assert background.size_text("MSFT") is None
+
+
+def test_an_empty_earnings_answer_is_asked_again_soon(monkeypatch):
+    clock, answers = [1000.0], []
+    ahead = datetime.now(timezone.utc).date() + timedelta(days=30)
+    ticker = lambda s: SimpleNamespace(calendar=answers.pop(0), info={"isEarningsDateEstimate": False})
+    monkeypatch.setattr(events.settings, "data_mode", "live")
+    monkeypatch.setattr(events.settings, "finnhub_api_key", "")
+    monkeypatch.setattr(market_provider, "_yf", lambda: SimpleNamespace(Ticker=ticker))
+    monkeypatch.setattr(events.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(events.source, "call", lambda kind, key, fetch, *a: fetch())
+    monkeypatch.setattr(events, "_earnings_cache", {})
+    answers += [{}, {"Earnings Date": [ahead]}, {}]
+    assert real_earnings_dates("MSFT") == []
+    clock[0] += events.NO_DATE_TTL + 1
+    assert real_earnings_dates("MSFT") == [ahead] and "MSFT" in events._announced
+    clock[0] += events.EARNINGS_TTL + 1
+    assert real_earnings_dates("MSFT") == [ahead] and "MSFT" in events._announced  # one empty answer changes nothing
+    assert answers == []
