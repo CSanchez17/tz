@@ -337,7 +337,7 @@ Weather, Permanent Portfolio, dual momentum, Keller's hybrid and the S&P 500 wit
 **Simulation** (`services/simulation.py`, `/api/simulation`): 1,000 of pretend money per watched asset, in its own currency.
 
 - It follows the verdict: buys everything at BUY / HOLD, sells everything at STAY OUT, does nothing at HOLD or WAIT.
-- A job every 15 minutes trades at the latest hourly close, only while the exchange is open. Indices never trade.
+- A job every 15 minutes trades at the latest hourly close, only while the exchange is open. An index trades at its own level.
 - Stored in `sim_accounts` and `sim_trades`. Results stand next to buying and holding since the same moment.
 - Fees and slippage as in the backtests; no dividends or taxes. Share counts follow splits. Off with `AUTH_MODE=on`.
 

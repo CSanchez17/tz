@@ -17,7 +17,7 @@ def market(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     m = type("Market", (), {})()
-    m.now, m.price, m.action, m.watch = NOON, 100.0, "BUY / HOLD", {"AAPL": "STOCK", "^GSPC": "INDEX"}
+    m.now, m.price, m.action, m.watch = NOON, 100.0, "BUY / HOLD", {"AAPL": "STOCK"}
     m.daily = pd.DataFrame({"close": [98.0, 99.0]}, index=pd.to_datetime(["2026-12-21", "2026-12-22"], utc=True))
     m.db = sessionmaker(engine)
     monkeypatch.setattr(sim, "SessionLocal", m.db)
@@ -48,7 +48,6 @@ def test_buys_keeps_and_sells_by_the_advice(market):
         sim.run()
     out = overview(market)
     assert [t["side"] for t in out["trades"]] == ["BUY"]
-    assert [a["symbol"] for a in out["accounts"]] == ["AAPL"]  # an index is never traded
     assert out["accounts"][0]["return_pct"] == out["accounts"][0]["hold_return_pct"] == pytest.approx(9.97, abs=0.01)
     market.action = "STAY OUT"
     sim.run()
@@ -75,6 +74,12 @@ def test_stocks_wait_for_the_exchange_and_crypto_does_not(market):
     market.now = NOON.replace(hour=11)
     sim.run()
     assert {a["symbol"]: a["state"] for a in overview(market)["accounts"]} == {"AAPL": "waiting", "BTC/USD": "invested"}
+
+
+def test_an_index_takes_part(market):
+    market.watch["^GSPC"] = "INDEX"
+    sim.run()
+    assert [a["state"] for a in overview(market)["accounts"]] == ["invested", "invested"]
 
 
 def test_an_old_price_is_not_used(market, monkeypatch):

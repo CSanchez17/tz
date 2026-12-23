@@ -297,7 +297,7 @@ export default function App({ account }: { account?: AppAccount }) {
         />
       ) : tab === "simulation" ? (
         <main className="performance" aria-label="Simulation tab">
-          <Practice symbols={watchlist.filter((w) => w.asset_class !== "INDEX").map((w) => w.symbol)} />
+          <Practice symbols={watchlist.map((w) => w.symbol)} />
           <Simulation />
         </main>
       ) : tab === "performance" ? (

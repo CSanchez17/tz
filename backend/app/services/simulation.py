@@ -4,6 +4,7 @@ It buys everything at BUY / HOLD, sells everything at STAY OUT and does nothing 
 daily close; the trade is made afterwards, at the latest hourly close while the exchange is open, so no trade uses a price
 from before the advice. Each account starts at its first such price and is never restarted: symbols taken off the watchlist
 go on. Fees and slippage are paid on each trade; dividends are not counted.
+An index is traded at its own level, as if it could be bought.
 """
 
 import logging
@@ -85,7 +86,7 @@ def run() -> None:
         with SessionLocal() as db:
             followed = {a.symbol: a.asset_class for a in db.scalars(select(SimAccount))}
             followed |= wl_service.current(auth.owner_id())
-            prices = quotes({s: ac for s, ac in followed.items() if ac != "INDEX"})
+            prices = quotes(followed)
             due = {s: followed[s] for s, q in prices.items() if _tradable(s, followed[s], q)}
             for row in analysis.overview(due) if due else []:
                 symbol = row["symbol"]
@@ -109,7 +110,7 @@ def _iso(at: datetime) -> str:
 
 def overview(db: Session) -> dict:
     accounts = {a.symbol: a for a in db.scalars(select(SimAccount))}
-    watched = {s: ac for s, ac in wl_service.current(auth.owner_id()).items() if ac != "INDEX"}
+    watched = wl_service.current(auth.owner_id())
     symbols = watched | {s: a.asset_class for s, a in accounts.items() if s not in watched}
     names = wl_service.names(auth.owner_id())
     prices = quotes(symbols)

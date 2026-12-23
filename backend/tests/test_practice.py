@@ -45,13 +45,18 @@ def test_buy_sell_and_results_in_the_base_currency(m):
 
 
 def test_refuses_what_is_not_possible(m):
-    for wrong in (lambda: m.buy(10_001), lambda: m.sell(1), lambda: m.buy(None), lambda: m.buy(10, symbol="^GSPC", ac="INDEX")):
+    for wrong in (lambda: m.buy(10_001), lambda: m.sell(1), lambda: m.buy(None)):
         with pytest.raises(practice.PracticeError):
             wrong()
     m.stale = True
     with pytest.raises(practice.PracticeError) as e:
         m.buy(10)
     assert e.value.status == 503 and m.view()["trades"] == []
+
+
+def test_an_index_can_be_bought(m):
+    m.buy(1000, symbol="^GSPC", ac="INDEX")
+    assert m.view()["holdings"][0]["symbol"] == "^GSPC"
 
 
 def test_accounts_are_separate(m):

@@ -2,6 +2,7 @@
 
 Everything is worked out from the list of trades. A trade is made at the latest hourly close, also while the exchange is
 closed, with the fees and slippage of the backtests. No order goes to a broker.
+An index is traded at its own level, as if it could be bought.
 """
 
 import threading
@@ -76,8 +77,6 @@ def held_class(db: Session, user_id: int, symbol: str) -> AssetClass | None:
 def trade(db: Session, user_id: int, symbol: str, asset_class: AssetClass, side: str, amount: float | None,
           share: float | None) -> None:
     """BUY for `amount` of the base currency, costs included, or SELL a `share` (0 to 1) of what is held."""
-    if asset_class == "INDEX":
-        raise PracticeError(400, f"{symbol} is an index and cannot be bought. Choose a fund that follows it.")
     quote = quotes({symbol: asset_class})[symbol]
     if not quote or quote["stale"]:
         raise PracticeError(503, f"No current price for {symbol}. Try again in a moment.")

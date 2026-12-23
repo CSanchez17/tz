@@ -26,7 +26,8 @@ export default function Simulation() {
       <p className="muted small">
         Pretend money, no real orders. You do nothing here: each asset has its own account that follows "What to do now": it buys at BUY / HOLD,
         sells at STAY OUT and otherwise changes nothing. Trades are made at the latest hourly price while the exchange is
-        open and cost {data.cost_pct}% each. Dividends and taxes are not counted.
+        open and cost {data.cost_pct}% each. An index is
+        traded as if you could buy it. Dividends and taxes are not counted.
       </p>
       {data.totals.length > 0 && (
         <div className="tiles num">

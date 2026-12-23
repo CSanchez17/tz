@@ -191,7 +191,7 @@ A banner on the dashboard shows the high-impact days of the next three days.
 
 ## Simulation tab
 
-Only pretend money; no order goes to a broker.
+Only pretend money; no order goes to a broker. Every asset on the watchlist takes part, indices included.
 
 | Feature | What it does |
 | :--- | :--- |
