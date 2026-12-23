@@ -484,6 +484,8 @@ export interface NewsTone {
   mark: "good" | "bad" | "neutral";
   tag: string | null;
   event: boolean;
+  /** Set by the user, in place of the mark of the app. */
+  manual?: boolean;
 }
 
 /** What the marked headlines of the last days say together. Not part of the advice. */
@@ -808,6 +810,9 @@ export const api = {
   alerts: () => request<Alert[]>("/api/alerts?limit=50"),
   smartAlerts: () => request<SmartAlert[]>("/api/smart-alerts?limit=50"),
   events: (days = 30) => request<MarketEvent[]>(`/api/events?days=${days}`),
+  /** `mark` null: back to the mark of the app. */
+  setNewsMark: (symbol: string, headline: string, mark: NewsTone["mark"] | null) =>
+    request<unknown>("/api/news-marks", { method: "PUT", body: JSON.stringify({ symbol, headline, mark }) }),
   /** Per symbol; null when no news source answered. */
   newsSignals: (symbol?: string) =>
     request<Record<string, NewsSignal | null>>(`/api/news-signals${symbol ? `?symbol=${encodeURIComponent(symbol)}` : ""}`),

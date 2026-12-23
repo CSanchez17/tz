@@ -116,7 +116,8 @@ export default function Guide({ onStartTour }: Props) {
             <br />
             Each headline is marked <b>▲ Good</b>, <b>▼ Bad</b> or <b>● Neutral</b> for the selected symbol, with the reason
             (for example "Weak results"). The marks come from word rules, not AI. Neutral means that no rule was sure:
-            questions, opinions, comparisons and headlines about other companies.
+            questions, opinions, comparisons and headlines about other companies. The buttons ▲ ▼ ● set your own mark, which
+            replaces the app's and counts in the news signal; "Undo" goes back.
           </dd>
           <dt>News signal</dt>
           <dd>

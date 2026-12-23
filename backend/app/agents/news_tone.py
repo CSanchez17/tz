@@ -118,6 +118,11 @@ def tone(headline: str, names: list[str], ticker: str = "") -> dict:
     return neutral
 
 
+def own(mark: str) -> dict:
+    """The tone of a headline the user marked by hand. It counts in the signal unless it is neutral."""
+    return {"mark": mark, "tag": "Your mark", "event": mark != "neutral", "manual": True}
+
+
 def signal(news: list[dict], now: datetime) -> dict:
     """What the marked headlines of the last days say together: GOOD, BAD, MIXED or NONE, and the headlines behind it.
     Headlines that only report a price move do not count: the price rules already see the move."""
@@ -128,7 +133,12 @@ def signal(news: list[dict], now: datetime) -> dict:
     kind = "NONE" if not marks else "MIXED" if len(marks) == 2 else marks.pop().upper()
     # One headline per reason first, so that five reports of one event do not hide another one.
     seen: set[str] = set()
-    first = [n for n in counted if not (n["tone"]["tag"] in seen or seen.add(n["tone"]["tag"]))]
+    first = []
+    for n in counted:
+        reason = n["headline"] if n["tone"].get("manual") else n["tone"]["tag"]
+        if reason not in seen:
+            seen.add(reason)
+            first.append(n)
     return {"signal": kind, "days": SIGNAL_DAYS,
             "good": sum(n["tone"]["mark"] == "good" for n in counted),
             "bad": sum(n["tone"]["mark"] == "bad" for n in counted),

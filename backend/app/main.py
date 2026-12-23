@@ -2,10 +2,12 @@ import asyncio
 import hmac
 import logging
 import threading
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
@@ -23,7 +25,7 @@ from app.core import brief, buy_plan, chart_commentary, chart_read, combined, ex
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
-from app.db.models import Drawing, Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
+from app.db.models import Drawing, NewsMark, Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
 from app.db.session import get_db, init_db
 from app import admin, plans
 from app.auth import current_plan, current_user_id
@@ -504,11 +506,40 @@ def market_events(days: int = Query(30, ge=1, le=120), db: Session = Depends(get
     return events.calendar(wl_service.current(uid), today, today + timedelta(days=days), held)
 
 
+def _own_marks(db: Session, uid: int) -> dict[str, dict[str, str]]:
+    """symbol -> headline -> mark the user set by hand."""
+    out: dict[str, dict[str, str]] = defaultdict(dict)
+    for m in db.scalars(select(NewsMark).where(NewsMark.user_id == uid)):
+        out[m.symbol][m.headline] = m.mark
+    return out
+
+
+class NewsMarkIn(BaseModel):
+    symbol: str
+    headline: str = Field(min_length=1, max_length=500)
+    mark: Literal["good", "bad", "neutral"] | None  # None: back to the mark of the app
+
+
+@app.put("/api/news-marks")
+def set_news_mark(body: NewsMarkIn, db: Session = Depends(get_db), uid: int = UserId) -> dict:
+    symbol = _known(body.symbol.strip().upper(), uid)
+    row = db.get(NewsMark, (uid, symbol, body.headline))
+    if body.mark is None:
+        if row:
+            db.delete(row)
+    elif row:
+        row.mark = body.mark
+    else:
+        db.add(NewsMark(user_id=uid, symbol=symbol, headline=body.headline, mark=body.mark))
+    db.commit()
+    return {"symbol": symbol, "headline": body.headline, "mark": body.mark}
+
+
 @app.get("/api/news")
-def news(symbol: str, uid: int = UserId) -> list[dict]:
+def news(symbol: str, db: Session = Depends(get_db), uid: int = UserId) -> list[dict]:
     try:
         name = wl_service.names(uid).get(_known(symbol, uid))
-        return news_sources.marked(symbol, wl_service.current(uid)[symbol], name)
+        return news_sources.marked(symbol, wl_service.current(uid)[symbol], name, _own_marks(db, uid).get(symbol))
     except HTTPException:
         raise
     except Exception as e:  # the news source is optional; the page keeps working without it
@@ -517,15 +548,15 @@ def news(symbol: str, uid: int = UserId) -> list[dict]:
 
 
 @app.get("/api/news-signals")
-def news_signals(symbol: str | None = None, uid: int = UserId) -> dict[str, dict | None]:
+def news_signals(symbol: str | None = None, db: Session = Depends(get_db), uid: int = UserId) -> dict[str, dict | None]:
     """What the marked headlines of the last days say per symbol: GOOD, BAD, MIXED or NONE; null when no source
     answered. Information only: the advice, the alerts and the playbook do not use it."""
     watched, names = wl_service.current(uid), wl_service.names(uid)
-    now = settings.demo_now or datetime.now(timezone.utc)
+    now, own = settings.demo_now or datetime.now(timezone.utc), _own_marks(db, uid)
 
     def one(s: str) -> dict | None:
         try:
-            return news_tone.signal(news_sources.marked(s, watched[s], names.get(s)), now)
+            return news_tone.signal(news_sources.marked(s, watched[s], names.get(s), own.get(s)), now)
         except Exception as e:
             log.warning("news signal failed for %s: %s", s, e)
             return None

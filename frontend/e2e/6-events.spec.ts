@@ -64,6 +64,34 @@ test.describe("events, news and exit alerts", () => {
     expect((await request.get("/api/news-signals?symbol=NOPE")).status()).toBe(404);
   });
 
+  test("a headline can be marked by hand and the news signal follows", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-DEMO").click();
+    const news = page.getByRole("region", { name: "News" });
+    const signal = page.getByRole("region", { name: "Technical analysis" }).getByTestId("news-signal");
+    await expect(signal).toContainText("▼ Bad");
+    const note = news.getByRole("listitem").filter({ hasText: "Analyst note" });
+    const offering = news.getByRole("listitem").filter({ hasText: "share offering" });
+    await note.getByRole("button", { name: "Mark as good" }).click();
+    await expect(note).toContainText("▲ Good · Your mark");
+    await expect(signal).toContainText("◆ Mixed");
+    await offering.getByRole("button", { name: "Mark as neutral" }).click();
+    await expect(signal).toContainText("▲ Good");
+    await expect(signal).toContainText("1 good, 0 bad");
+
+    await page.reload(); // saved
+    await page.getByTestId("watch-DEMO").click();
+    await expect(note).toContainText("▲ Good · Your mark");
+    await page.getByTestId("watch-CHOP").click(); // only for this symbol
+    await expect(news.getByTestId("news-count")).toHaveText("▲ 0 good ▼ 1 bad");
+    await page.getByTestId("watch-DEMO").click();
+    await note.getByRole("button", { name: "Undo" }).click();
+    await offering.getByRole("button", { name: "Undo" }).click();
+    await expect(note).toContainText("● Neutral");
+    await expect(offering).toContainText("▼ Bad · Dilution risk");
+    await expect(signal).toContainText("▼ Bad");
+  });
+
   test("analysis tab shows the market mood as background", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Analysis" }).click();

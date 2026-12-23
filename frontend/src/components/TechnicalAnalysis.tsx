@@ -10,6 +10,8 @@ interface Props {
   refreshKey: number | undefined;
   currency?: string;
   holdings?: PositionRow[];
+  /** Changes when the user marks a headline. */
+  newsKey?: number;
 }
 
 /** A recent IPO: what its short history shows, and when each daily rule gets enough data. */
@@ -40,7 +42,7 @@ function NewListing({ y }: { y: YoungListing }) {
   );
 }
 
-export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdings = [] }: Props) {
+export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdings = [], newsKey }: Props) {
   const [data, setData] = useState<Strategies | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [news, setNews] = useState<NewsSignal | null>();
@@ -48,11 +50,6 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
   useEffect(() => {
     let cancelled = false;
     setData(null);
-    setNews(undefined);
-    api
-      .newsSignals(symbol)
-      .then((r) => !cancelled && setNews(r[symbol]))
-      .catch(() => !cancelled && setNews(null));
     api
       .strategies(symbol)
       .then((res) => {
@@ -65,6 +62,18 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
       cancelled = true;
     };
   }, [symbol, refreshKey]);
+
+  useEffect(() => setNews(undefined), [symbol]);
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .newsSignals(symbol)
+      .then((r) => !cancelled && setNews(r[symbol]))
+      .catch(() => !cancelled && setNews(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [symbol, refreshKey, newsKey]);
 
   return (
     <section className="card ta-card" aria-label="Technical analysis" data-tour="ta">

@@ -187,6 +187,18 @@ class Drawing(Base):
                 "points": self.points, "color": self.color}
 
 
+class NewsMark(Base):
+    """A headline the user marked by hand for one asset. It replaces the mark of the word rules for this user."""
+
+    __tablename__ = "news_marks"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    headline: Mapped[str] = mapped_column(String(500), primary_key=True)
+    mark: Mapped[str] = mapped_column(String(8))  # good | bad | neutral
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class PriceBar(Base):
     """A closed OHLCV bar from the market data source, kept so later reads only fetch bars after the last one.
 

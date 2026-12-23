@@ -18,6 +18,31 @@ export function ToneBadge({ tone }: { tone: NewsTone }) {
   );
 }
 
+/** Lets the user correct the mark of the app, and go back to it. */
+export function MarkButtons({ tone, onMark }: { tone: NewsTone; onMark: (mark: NewsTone["mark"] | null) => void }) {
+  return (
+    <span className="mark-buttons" role="group" aria-label="Set your own mark">
+      {(["good", "bad", "neutral"] as const).map((mark) => (
+        <button
+          key={mark}
+          className={`mark-${mark}`}
+          title={`Mark as ${mark}`}
+          aria-label={`Mark as ${mark}`}
+          aria-pressed={tone.mark === mark}
+          onClick={() => onMark(mark)}
+        >
+          {MARKS[mark].symbol}
+        </button>
+      ))}
+      {tone.manual && (
+        <button title="Back to the mark of the app" onClick={() => onMark(null)}>
+          Undo
+        </button>
+      )}
+    </span>
+  );
+}
+
 export function Headline({ item }: { item: NewsItem }) {
   return item.url ? (
     <a href={item.url} target="_blank" rel="noreferrer">

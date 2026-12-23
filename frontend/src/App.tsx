@@ -118,6 +118,7 @@ export default function App({ account }: { account?: AppAccount }) {
   // Price sources that do not answer (no internet). When one is back, everything is loaded again.
   const [status, setStatus] = useState<DataStatus>({});
   const [reloads, setReloads] = useState(0);
+  const [newsMarks, setNewsMarks] = useState(0); // the news signal follows the marks set in the News card
   const down = Object.entries(status).filter(([, s]) => !s.ok);
   const wasDown = useRef<string[]>([]);
   useEffect(() => {
@@ -263,6 +264,7 @@ export default function App({ account }: { account?: AppAccount }) {
                 refreshKey={item?.last?.id}
                 currency={item?.currency}
                 holdings={holdings.filter((h) => h.symbol === selected)}
+                newsKey={newsMarks}
               />}
             {selected && <ChartReading key={`read-${reloads}`} symbol={selected} refreshKey={item?.last?.id} />}
             {selected && <BuyPlan key={`plan-${reloads}`} symbol={selected} refreshKey={item?.last?.id} />}
@@ -274,7 +276,7 @@ export default function App({ account }: { account?: AppAccount }) {
               paperTrading={config?.paper_trading ?? false}
               onOrdered={refresh}
             />
-            {selected && <NewsCard key={`news-${reloads}`} symbol={selected} />}
+            {selected && <NewsCard key={`news-${reloads}`} symbol={selected} onMarked={() => setNewsMarks((n) => n + 1)} />}
             {selected && <CompanyCheck key={`company-${reloads}`} symbol={selected} />}
           </aside>
         </main>

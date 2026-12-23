@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.agents.news_tone import signal, tone
+from app.agents.news_tone import own, signal, tone
 
 NOW = datetime(2026, 12, 23, 12, tzinfo=timezone.utc)
 
@@ -58,3 +58,10 @@ def test_signal_names_each_reason_once():
     s = signal([news("Acme sued by investors", 1), news("Acme sued by shareholders", 2), news("Acme recalls cars", 3)], NOW)
     assert s["bad"] == 3
     assert [n["headline"] for n in s["headlines"]] == ["Acme sued by investors", "Acme recalls cars"]
+
+
+def test_marks_set_by_hand_count_and_are_all_named():
+    a, b = (news(h, 1) | {"tone": own("good")} for h in ("Acme opens a shop", "Acme hires a chef"))
+    hidden = news("Acme sued by investors", 2) | {"tone": own("neutral")}
+    s = signal([a, b, hidden], NOW)
+    assert (s["signal"], len(s["headlines"])) == ("GOOD", 2)

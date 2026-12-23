@@ -317,6 +317,12 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .today-event summary { cursor: pointer; color: #fcd34d; }
 .today-event p { margin: 6px 0 2px; color: #e5e9f0; }
 .news-card { flex: none; }
+.mark-buttons { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.mark-buttons button { padding: 1px 7px; font-size: 11px; color: var(--muted); }
+.mark-buttons .mark-good[aria-pressed="true"] { color: var(--green); border-color: var(--green); }
+.mark-buttons .mark-bad[aria-pressed="true"] { color: var(--red); border-color: var(--red); }
+.mark-buttons .mark-neutral[aria-pressed="true"] { color: var(--text); border-color: var(--muted); }
+@media (pointer: coarse) { .mark-buttons { gap: 8px; } .mark-buttons button { min-width: 36px; min-height: 32px; } }
 .news-count { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .news-signal { margin: 0 0 10px; font-size: 13px; }
 .news-signal .news { margin-top: 8px; }

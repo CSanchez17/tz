@@ -23,13 +23,20 @@ test("two accounts never see each other's watchlist, holdings or drawings", asyn
       data: { symbol: "DEMO", timeframe: "1d", kind: "hline", points: [{ time: 1765800000, price: 101 }] },
     })
   ).json();
+  const headline = "Analyst note on DEMO (demo)";
+  expect((await a.api.put("/api/news-marks", { data: { symbol: "DEMO", headline, mark: "good" } })).ok()).toBeTruthy();
   await a.api.post("/api/scan", { data: { symbols: ["ANACO"] } });
 
   expect(await symbols(a.api)).toEqual([...defaults, "ANACO"]);
   expect((await (await a.api.get("/api/positions")).json()).positions).toHaveLength(1);
   expect(await (await a.api.get("/api/drawings?symbol=DEMO&timeframe=1d")).json()).toHaveLength(1);
 
+  const mark = async (api: typeof a.api) =>
+    (await (await api.get("/api/news?symbol=DEMO")).json()).find((n: { headline: string }) => n.headline === headline).tone.mark;
+  expect(await mark(a.api)).toBe("good");
+
   // Ben sees none of it and cannot touch it.
+  expect(await mark(b.api)).toBe("neutral");
   expect(await symbols(b.api)).toEqual(defaults);
   expect((await (await b.api.get("/api/positions")).json()).positions).toHaveLength(0);
   expect(await (await b.api.get("/api/drawings?symbol=DEMO&timeframe=1d")).json()).toHaveLength(0);
