@@ -17,6 +17,9 @@ NOW = datetime(2026, 12, 23, 12, tzinfo=timezone.utc)
     ("Apple beats estimates and raises guidance", ["Apple"], "good"),
     ("Merck and Moderna Receive U.S. FDA Priority Review for Therapy", ["Moderna"], "good"),
     ("Dow, S&P 500, Nasdaq slip ahead of inflation data", ["S&P 500"], "bad"),
+    ("BlackRock investors pour $101 million into Ethereum as its Bitcoin ETF loses $119 million", ["Ethereum"], "good"),
+    ("BlackRock investors pour $101 million into Ethereum as its Bitcoin ETF loses $119 million", ["Bitcoin"], "bad"),
+    ("Dow ends flat, Nasdaq sharply lower as chip stocks fall", ["Nasdaq"], "bad"),
     ("Can Caterpillar Stock Jump 50% From Here?", ["Caterpillar"], "neutral"),  # question
     ("Airbnb vs. Target: which stock rises faster", ["Airbnb"], "neutral"),  # comparison
     ("Tesla could soar in 2027", ["Tesla"], "neutral"),  # forecast
@@ -31,6 +34,11 @@ def test_mark_is_about_the_named_asset(headline, names, mark):
 def test_a_ticker_is_not_an_ordinary_word():
     assert tone("Stocks now fall sharply", [], "NOW")["mark"] == "neutral"
     assert tone("NOW falls 5% after results", [], "NOW")["mark"] == "bad"
+
+
+def test_a_fall_after_export_rules_is_an_event():
+    t = tone("Nvidia, other chip stocks slide after Congress passes export-control legislation", ["Nvidia"])
+    assert (t["mark"], t["event"]) == ("bad", True)
 
 
 def news(headline, hours):

@@ -56,7 +56,8 @@ EVENTS = [
                                 r"|{N}{G}(?:sued|accused)\b|\b(?:sues?|suing|probes?|investigates?|probe (?:of|into)|investigation (?:of|into)|(?:lawsuits?|suits?|class action|complaint|case|charges) against|antitrust case against) {N}|{N} scandal\b"),
     ("bad", "Recall or safety", r"{N}{G}(?:recalls?|recalled|recalling)\b|\brecall of {N}|\b(?:grounds|crash of an?) {N}"),
     ("bad", "Hack or outage", r"{N}{G}(?:hacked|hack|data breach|breach|outage|cyberattack|exploit)\b"),
-    ("bad", "Ban or limit", r"\b(?:bans?|blocks?|curbs?|restricts?) (?:the )?(?:sale of |sales of |exports? of )?{N}|{N}{G}(?:banned|blocked|barred)\b"),
+    ("bad", "Ban or limit", r"\b(?:bans?|blocks?|curbs?|restricts?) (?:the )?(?:sale of |sales of |exports? of )?{N}|{N}{G}(?:banned|blocked|barred)\b"
+                            r"|{N}{L}{G}(?:slides?|falls?|sinks?|drops?|slips?|tumbles?)\b.*\bexport[- ](?:controls?|curbs?|limits?|rules?|bill|legislation)\b"),
     ("bad", "Write-down or restructuring", r"{N}.*\b(?:write-?down|writedown|restructuring costs|impairment)\b"),
     ("bad", "Delay or stop", r"{N}{G}(?:delays?|delayed|postpones?|postponed|scraps?|scrapped|suspends?|suspended|pauses?|paused|halts?|halted)\b"),
     ("good", "Joins an index", r"{N}{G}(?:joins?|added to|to join)\b.*\b(?:s&p|nasdaq|dow)\b"),
@@ -64,15 +65,15 @@ EVENTS = [
     ("good", "Contract or deal", r"{N}{G}(?:wins?|won|lands?|landed|secures?|secured|signs?|signed|inks?|inked|awarded|clinches|clinched)\b.*\b(?:contracts?|deals?|orders?|award|roles?|agreements?|pledges|commitments|partnership)\b"
                                  r"|\b(?:contract|order) (?:to|for) {N}"),
     ("bad", "Money flowing out", r"{N}.*\boutflows?\b|{N} etfs? (?:are )?(?:losing|loses?|lost|shed)\b"),
-    ("good", "Money flowing in", r"{N}.*\binflows?\b"),
+    ("good", "Money flowing in", r"{N}.*\binflows?\b|\bpours? \$?[\w.,]+ (?:million |billion )?into {N}"),
     ("bad", "Bad news", r"\b(?:bad news|threat|blow) (?:for|to) {N}|{N}{G}(?:bad|terrible|awful) news\b|{N}{G}(?:under|faces?|facing)\b.*\bpressure|\b(?:shorts?|shorting|bets? against) {N}"),
     ("good", "Good news", r"\b(?:(?:good|great) news|boost|great shield) for (?:[\w.]+ and )?{N}|{N}.*\b(?:milestone|breakthrough|successfully)\b|{N}.*\bsets?\b.*\brecord\b"),
 ]
 PRICE = [
     ("bad", "Price fell", r"{N}{L}{G}(?:falls?|fell|falling|dropp?(?:s|ed|ing)?(?=\s*(?:$|[,:;.%\d]|(?:as|after|on|in|amid|more|despite|today|than|for|sharply|by|from|again|premarket)\b))|sinks?|sank|sinking|slides?|slid|sliding|slips?|slipped|slipping|plunges?|plunged|plunging|tumbles?"
-                          r"|tumbled|tumbling|slumps?|slumped|plummets?|plummeted|declines?|declined|crash(?:es|ed)?|dips?|dipped|sell-?off|retreats?|down (?:by )?\d+|heads? for (?:its )?worst|los(?:es|ing) ground|(?:edges?|moves?|trades?|ends?|closes?) lower|(?:hits?|near) (?:an? )?[\w-]* ?low)\b"),
+                          r"|tumbled|tumbling|slumps?|slumped|plummets?|plummeted|declines?|declined|crash(?:es|ed)?|dips?|dipped|sell-?off|retreats?|down (?:by )?\d+|heads? for (?:its )?worst|los(?:es|ing) ground|(?:edges?|moves?|trades?|ends?|closes?|sharply) lower|(?:hits?|near) (?:an? )?[\w-]* ?low)\b"),
     ("good", "Price rose", r"{N}{L}{G}(?:rises?|rose|rising|gains?|gained|gaining|jumps?|jumped|jumping|climbs?|climbed|climbing|soars?|soared|soaring|surges?|surged|surging|rall(?:y|ies|ied)(?! could)"
-                           r"|advances?|advanced|ascends?|rebounds?|rebounded|pops?|popped|spikes?|spiked|skyrockets?|(?:edges?|moves?|trades?|ends?|closes?) higher|up \d+|reclaims?|heads? for (?:its )?best|(?:hits?|record) (?:an? )?[\w-]* ?high)\b"),
+                           r"|advances?|advanced|ascends?|rebounds?|rebounded|pops?|popped|spikes?|spiked|skyrockets?|(?:edges?|moves?|trades?|ends?|closes?|sharply) higher|up \d+|reclaims?|heads? for (?:its )?best|(?:hits?|record) (?:an? )?[\w-]* ?high)\b"),
 ]
 TARGET = re.compile(r"target.*?\bto \$?([\d,.]*\d).*?\bfrom \$?([\d,.]*\d)", re.I)
 SPLIT = re.compile(r"(?<=[?!:;])\s+|(?<!U\.S)\.\s+|\s+[—–|-]\s+|\s*[—–]\s*")
