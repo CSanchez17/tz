@@ -327,7 +327,8 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .volume-box { position: absolute; top: 4px; left: 6px; z-index: 3; pointer-events: none; font-size: 11px; color: var(--muted); background: rgba(15, 22, 35, 0.75); border-radius: 4px; padding: 1px 5px; }
 .volume-box b { color: var(--text); }
 .chart-wrap.measuring .chart { cursor: crosshair; }
-.news-dot { position: absolute; z-index: 4; transform: translate(-50%, -50%); width: 16px; height: 16px; padding: 0; border: 2px solid #0f1623; border-radius: 50%; font-size: 9px; font-weight: 700; line-height: 12px; color: #0b111c; background: #94a3b8; }
+.news-dot { position: absolute; z-index: 4; transform: translate(-50%, -50%); width: 18px; height: 18px; padding: 0; border: 2px solid #0f1623; border-radius: 50%; font-size: 9px; font-weight: 700; line-height: 14px; color: #0b111c; background: #94a3b8; }
+.news-dot .thumb.up, .news-dot .thumb.down { width: 11px; height: 11px; color: #0b111c; display: block; margin: auto; }
 .news-dot::after { content: ""; position: absolute; inset: -8px -2px; } /* easier to hit with a finger */
 .news-dot.good { background: #22c55e; } .news-dot.bad { background: #ef4444; } .news-dot.mixed { background: #f0b429; }
 .news-dot.ahead, .news-dot.ahead:hover:not(:disabled) { background: #0f1623; border-color: #94a3b8; color: #cbd5e1; } /* hollow: not happened yet */
@@ -348,6 +349,7 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .today-event summary { cursor: pointer; color: #fcd34d; }
 .today-event p { margin: 6px 0 2px; color: #e5e9f0; }
 .news-card { flex: none; }
+.thumb { width: 1.15em; height: 1.15em; vertical-align: -0.2em; } .thumb.up { color: var(--green); } .thumb.down { color: var(--red); }
 .mark-buttons { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
 .mark-buttons button { padding: 1px 7px; font-size: 11px; color: var(--muted); }
 .mark-buttons .mark-good[aria-pressed="true"] { color: var(--green); border-color: var(--green); }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type AssetBackground, type NewsItem, type NewsTone } from "../api";
 import { day, time } from "../format";
 import { Headline, MarkButtons, ToneBadge } from "./NewsMark";
+import Thumb from "./Thumb";
 
 interface Props {
   symbol: string;
@@ -50,7 +51,7 @@ export default function NewsCard({ symbol, onMarked }: Props) {
         <h2>News · {symbol}</h2>
         {items && items.length > 0 && (
           <span className="news-count" data-testid="news-count">
-            <span className="up">▲ {count("good")} good</span> <span className="down">▼ {count("bad")} bad</span>
+            <span className="up"><Thumb up /> {count("good")} good</span> <span className="down"><Thumb up={false} /> {count("bad")} bad</span>
           </span>
         )}
       </div>
@@ -97,7 +98,7 @@ export default function NewsCard({ symbol, onMarked }: Props) {
       {items && items.length > 0 && (
         <p className="muted small">
           Good or bad for {symbol}, by word rules on the headline, not AI. Questions, opinions and unclear headlines stay
-          neutral. Read the article before acting on a mark. If you disagree, set your own with ▲ ▼ ●: the news signal then uses yours.
+          neutral. Read the article before acting on a mark. If you disagree, set your own with <Thumb up /> <Thumb up={false} /> ●: the news signal then uses yours.
         </p>
       )}
     </section>

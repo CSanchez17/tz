@@ -1,9 +1,10 @@
 import type { NewsItem, NewsSignal, NewsTone } from "../api";
 import { time } from "../format";
+import Thumb from "./Thumb";
 
 const MARKS = {
-  good: { symbol: "▲", label: "Good" },
-  bad: { symbol: "▼", label: "Bad" },
+  good: { symbol: <Thumb up />, label: "Good" },
+  bad: { symbol: <Thumb up={false} />, label: "Bad" },
   neutral: { symbol: "●", label: "Neutral" },
 };
 
@@ -54,17 +55,21 @@ export function Headline({ item }: { item: NewsItem }) {
 }
 
 const SIGNALS = {
-  GOOD: { className: "news-good", text: "▲ Good" },
-  BAD: { className: "news-bad", text: "▼ Bad" },
-  MIXED: { className: "news-mixed", text: "◆ Mixed" },
-  NONE: { className: "news-neutral", text: "● None" },
+  GOOD: { className: "news-good", symbol: <Thumb up />, text: "Good" },
+  BAD: { className: "news-bad", symbol: <Thumb up={false} />, text: "Bad" },
+  MIXED: { className: "news-mixed", symbol: "◆", text: "Mixed" },
+  NONE: { className: "news-neutral", symbol: "●", text: "None" },
 };
 
 /** `signal`: undefined while loading, null when no news source answered. */
 export function SignalBadge({ signal }: { signal: NewsSignal | null | undefined }) {
   if (!signal) return <span className="muted">{signal === null ? "–" : "…"}</span>;
   const s = SIGNALS[signal.signal];
-  return <span className={`badge ${s.className}`}>{s.text}</span>;
+  return (
+    <span className={`badge ${s.className}`}>
+      {s.symbol} {s.text}
+    </span>
+  );
 }
 
 /** The news signal with the headlines behind it. */

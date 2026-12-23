@@ -2,6 +2,7 @@ import type { IChartApi, UTCTimestamp } from "lightweight-charts";
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import type { Candle, MarketEvent, NewsItem } from "../api";
 import { Headline, ToneBadge } from "../components/NewsMark";
+import Thumb from "../components/Thumb";
 import { toLocalChartTime } from "../format";
 
 const GAP = 18; // px: dots closer than this become one
@@ -150,7 +151,7 @@ export default function NewsDots({ chart, container, data, news, events, layout 
               setOpen(d.items);
             }}
           >
-            {d.items.length > 1 ? d.items.length : ""}
+            {d.items.length > 1 ? d.items.length : color === "good" || color === "bad" ? <Thumb up={color === "good"} /> : ""}
           </button>
         );
       })}

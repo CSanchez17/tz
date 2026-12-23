@@ -1,3 +1,5 @@
+import Thumb from "./Thumb";
+
 interface Props {
   onStartTour: () => void;
 }
@@ -118,15 +120,15 @@ export default function Guide({ onStartTour }: Props) {
             such days. After an unusually large daily move, another line says whether the company reported or the whole market
             moved, or shows the headlines of that day.
             <br />
-            Each headline is marked <b>▲ Good</b>, <b>▼ Bad</b> or <b>● Neutral</b> for the selected symbol, with the reason
+            Each headline is marked <b><Thumb up /> Good</b>, <b><Thumb up={false} /> Bad</b> or <b>● Neutral</b> for the selected symbol, with the reason
             (for example "Weak results"). The marks come from word rules, not AI. Neutral means that no rule was sure:
             questions, opinions, comparisons and headlines about other companies. Important news whose direction nobody can tell from
-            the headline, such as a new product, a new CEO or a merger, is neutral with its reason. The buttons ▲ ▼ ● set your own mark, which
+            the headline, such as a new product, a new CEO or a merger, is neutral with its reason. The buttons <Thumb up /> <Thumb up={false} /> ● set your own mark, which
             replaces the app's and counts in the news signal; "Undo" goes back.
           </dd>
           <dt>News dots on the chart</dt>
           <dd>
-            Dots along the bottom of the chart mark candles with important news: green good, red bad, yellow both, grey
+            Dots along the bottom of the chart mark candles with important news: green thumb up good, red thumb down bad, yellow both, grey
             unclear. A number means several headlines; click the dot to read them. US companies also have their past results
             days, colored by the price move on the first close after them, and their SEC filings of the last four years. New
             products, CEO changes and mergers get the color of the first close after them if the price moved more than on a
