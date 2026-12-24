@@ -78,6 +78,7 @@ test("every asset shows its Day, Month and Year move; a click opens card and cha
     await expect(line.getByRole("button", { name: `${symbol}, Month: ${month}` })).toBeVisible();
     await expect(line.getByRole("button", { name: `${symbol}, Year: ${year}` })).toBeVisible();
   }
+  await expect(page.getByTestId("game-DEMO").getByRole("button", { name: /^DEMO, Year: .*, sell below [\d.]+$/ })).toContainText("▼");
   await page.getByRole("button", { name: "CHOP, Month: Can buy" }).click();
   await expect(heading(page)).toHaveText("CHOP");
   await expect(move(page)).toHaveText("You can buy");
@@ -91,6 +92,34 @@ test("every asset shows its Day, Month and Year move; a click opens card and cha
   await page.getByRole("button", { name: "Dashboard" }).click();
   await page.getByRole("button", { name: "CHOP, Year: Can buy" }).click();
   await expect(card(page).getByRole("button", { name: "Year", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("each card names its sell price, or why there is none", async ({ page }) => {
+  type Sell = { price: number | null; change_pct: number | null; from: string | null; now: boolean; text: string };
+  const sell = (s: Partial<Sell>): Sell => ({ price: null, change_pct: null, from: null, now: false, text: "Why.", ...s });
+  await change(page, {
+    DEMO: (r) => Object.assign(r, { sell_prices: {
+      daily: sell({ price: 101.5, change_pct: -11.1 }),
+      monthly: sell({ price: 98, change_pct: -14.2, from: "2026-12-31" }),
+      long: sell({ text: "No sell price: broad index funds are always kept." }),
+    } }),
+  }, [{ ...own("DEMO", "HOLD"), plan: { action: "HOLD", text: "", stop: 105, target_1: 120, target_2: 130 } }]);
+  await openGame(page);
+  await pick(page, "DEMO");
+  const box = page.getByTestId("sell-at");
+  await expect(box).toContainText("Sell below101.50 (-11.1%)");
+  await expect(box).toContainText("not a forecast");
+  await expect(page.getByTestId("exit-plan")).toHaveText("Your exit plan: stop 105.00 · target 1 120.00 · target 2 130.00");
+  await page.keyboard.press("m");
+  await expect(box).toContainText("about 98.00 (-14.2%) · not before Dec 31");
+  await expect(page.getByTestId("exit-plan")).toHaveCount(0);
+  await page.keyboard.press("y");
+  await expect(box).toContainText("No price");
+  await expect(box).toContainText("always kept");
+  await page.unrouteAll({ behavior: "wait" });
+  await openGame(page);
+  await pick(page, "DEMOCOIN/USD");
+  await expect(box).toContainText("The move is sell already.");
 });
 
 test("plays with the keyboard, but not while typing or in the tour", async ({ page }) => {

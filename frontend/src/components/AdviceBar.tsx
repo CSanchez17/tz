@@ -1,5 +1,5 @@
 import type { AnalysisRow, Holding } from "../api";
-import { fullDay } from "../format";
+import { fullDay, price } from "../format";
 import { advice, HOLDING_TIMES, inShort, PERIOD, play, type Holdings, type Round } from "../round";
 import { VerdictBadge, verdictClass } from "./VerdictBox";
 
@@ -35,16 +35,19 @@ export function MoveText({ row, loading, holdings, holding }: MoveProps) {
 }
 
 /** Day, Month and Year for one asset. The one the user follows is marked. */
-export function Moves({ symbol, row, holdings, followed, viewed, onOpen }: {
+export function Moves({ symbol, row, holdings, followed, viewed, prices, onOpen }: {
   symbol: string;
   row?: AnalysisRow;
   holdings: Holdings;
   followed: Holding;
   viewed?: Holding;
+  /** Shows the sell price instead of the name, for a list with column titles. */
+  prices?: boolean;
   onOpen: (holding: Holding) => void;
 }) {
   return HOLDING_TIMES.map((h) => {
     const { text, tone } = inShort(row, holdings, h);
+    const sell = prices && !row?.stale ? row?.sell_prices?.[h] : null;
     const first = h !== "daily" && row?.longer?.first_move;
     const title = first ? `First move on ${fullDay(first)}` : h === followed ? "You follow this one" : undefined;
     return (
@@ -52,12 +55,13 @@ export function Moves({ symbol, row, holdings, followed, viewed, onOpen }: {
         key={h}
         className={`move-chip tone-${tone} ${h === followed ? "followed" : ""} ${h === viewed ? "viewed" : ""}`}
         title={title}
-        aria-label={`${symbol}, ${PERIOD[h].name}: ${text === "–" ? "no move yet" : text}${h === followed ? ", you follow this one" : ""}`}
+        aria-label={`${symbol}, ${PERIOD[h].name}: ${text === "–" ? "no move yet" : text}${h === followed ? ", you follow this one" : ""}${sell?.price ? `, sell below ${price(sell.price)}` : ""}`}
         aria-pressed={viewed && h === viewed}
         onClick={() => onOpen(h)}
       >
-        <small>{PERIOD[h].name}</small>
+        {!prices && <small>{PERIOD[h].name}</small>}
         {text}
+        {prices && <small className="num">{sell?.price ? `▼ ${price(sell.price)}` : "\u00a0"}</small>}
       </button>
     );
   });

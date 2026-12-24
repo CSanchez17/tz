@@ -94,6 +94,35 @@ function NextChange({ row, holding }: { row: AnalysisRow; holding: Holding }) {
   );
 }
 
+/** At which price this move turns to sell, or why there is no such price. Owned assets also show their exit plan. */
+function SellAt({ row, holding, holdings }: { row: AnalysisRow; holding: Holding; holdings: Holdings }) {
+  const sell = row.sell_prices?.[holding];
+  if (!sell) return null;
+  const plans = holding === "daily" ? (holdings ?? []).filter((h) => h.symbol === row.symbol && h.plan?.stop) : [];
+  const currency = row.currency === "USD" ? "" : ` ${row.currency}`;
+  return (
+    <div className="sell-at num" data-testid="sell-at">
+      <span>
+        <small>{holding === "long" ? "Sell half below" : "Sell below"}</small>
+        {sell.price !== null ? (
+          <>
+            <b>{sell.from ? "about " : ""}{price(sell.price)}{currency}</b> ({sell.change_pct! >= 0 ? "+" : ""}{sell.change_pct!.toFixed(1)}%)
+            {sell.from && ` · not before ${day(sell.from)}`}
+          </>
+        ) : (
+          <b>{sell.now ? "Now" : "No price"}</b>
+        )}
+      </span>
+      <small className="muted">{sell.text}{(sell.change_pct ?? 0) > 0 && " The price is below it now."}{sell.price !== null && " A level of the rules, not a forecast."}</small>
+      {plans.map((h) => (
+        <small key={h.id} data-testid="exit-plan">
+          <b>Your exit plan:</b> stop {price(h.plan!.stop)} · target 1 {price(h.plan!.target_1)} · target 2 {price(h.plan!.target_2)}
+        </small>
+      ))}
+    </div>
+  );
+}
+
 /** Progress of the rounds in use; a click opens the next card of that round. */
 function RoundTabs({ rounds, active, onSelect }: { rounds: Round[]; active: Holding; onSelect: (symbol: string) => void }) {
   return (
@@ -204,6 +233,9 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
     <main className="game" aria-label="Game">
       <section className="card game-list" aria-label="All assets">
         <RoundTabs rounds={rounds} active={followed} onSelect={(s) => show(s)} />
+        <div className="game-columns" aria-hidden="true">
+          {HOLDING_TIMES.map((h) => <small key={h}>{PERIOD[h].name}</small>)}
+        </div>
         <ul ref={list} aria-label="Day, Month and Year for every asset">
           {items.map((w) => (
             <li key={w.symbol} className={w.symbol === selected ? "selected" : ""} data-testid={`game-${w.symbol}`}>
@@ -219,13 +251,14 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
                 row={rows[w.symbol]}
                 holdings={holdings}
                 followed={holdingOf[w.symbol] ?? "daily"}
+                prices
                 viewed={w.symbol === selected ? viewed : undefined}
                 onOpen={(h) => show(w.symbol, h)}
               />
             </li>
           ))}
         </ul>
-        <p className="muted small game-legend">The outlined move is the one you follow. A dash means there is no move yet.</p>
+        <p className="muted small game-legend">Outlined: the move you follow. ▼: the price where it turns to sell. A dash: no move yet.</p>
       </section>
 
       <div className="game-main">
@@ -242,6 +275,7 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
             </div>
             <MoveText row={row} loading={loading} holdings={holdings} holding={viewed} />
             {p && <Lights row={row!} holding={viewed} />}
+            {p && <SellAt row={row!} holding={viewed} holdings={holdings} />}
             {p && <NextChange row={row!} holding={viewed} />}
           </div>
           <div className="game-actions">

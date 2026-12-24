@@ -334,6 +334,12 @@ button.notify.denied { color: #f87171; }
 .round-tabs button { flex: 1; padding: 5px 8px; font-size: 12px; white-space: nowrap; }
 .round-tabs button.active { border-color: var(--blue); }
 .round-tabs .round-bar { margin-top: 4px; }
+.game-columns { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 82px); gap: 5px; padding: 0 6px 0 9px; margin-bottom: -6px; text-align: center; color: var(--muted); }
+.game-columns small:first-child { grid-column: 2; }
+.sell-at { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 4px 0 8px; padding: 6px 10px; border-radius: 8px; background: var(--panel-2); }
+.sell-at span small { color: #f87171; margin-right: 6px; }
+.sell-at b { font-size: 16px; }
+.sell-at small b { font-size: inherit; }
 .game-list ul { position: relative; flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
 .game-list li { display: grid; grid-template-columns: minmax(0, 1fr) 18px repeat(3, 82px); align-items: center; gap: 5px; padding: 5px 6px; border-radius: 8px; border-left: 3px solid transparent; transition: background 0.2s ease; }
 .game-list li.selected { background: var(--panel-2); border-left-color: var(--blue); }
@@ -388,6 +394,7 @@ button.notify.denied { color: #f87171; }
   .game { grid-template-columns: 400px minmax(0, 1fr); }
   .game-list li { grid-template-columns: minmax(0, 1fr) 14px repeat(3, 70px); }
   .game-list .move-chip { font-size: 12px; }
+  .game-columns { grid-template-columns: minmax(0, 1fr) repeat(3, 70px); }
   .game-card { grid-template-columns: minmax(0, 1fr); }
   .game-keys { display: none; }
 }
@@ -406,6 +413,7 @@ button.notify.denied { color: #f87171; }
   .game-list ul { overflow: visible; }
   .game-list li { grid-template-columns: minmax(0, 1fr) 14px repeat(3, minmax(58px, 66px)); gap: 4px; padding: 5px 2px; }
   .game-list .round-tabs { flex-wrap: wrap; }
+  .game-columns { grid-template-columns: minmax(0, 1fr) repeat(3, 66px); gap: 4px; padding: 0 2px 0 5px; }
   .game-main .chart-card { min-height: 62vh; }
   .game-main .chart-wrap, .game-main .chart { min-height: 50vh; }
 }

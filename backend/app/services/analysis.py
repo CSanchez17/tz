@@ -47,6 +47,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "verdict": v,
         "holding_times": by_holding_time(states, longer["monthly"], longer["long"], symbol in BROAD_INDEX),
         "longer": longer,
+        "sell_prices": holding.sell_prices(symbol, asset_class, daily, states, v, longer),
         "young": young,
         "vertical_rise": setups.vertical_rise(daily, asset_class),
         "spark": [round(float(x), 6) for x in daily["close"].tail(120)],  # ~6 months of daily closes

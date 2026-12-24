@@ -175,6 +175,9 @@ Day, the last year for Month and Year.
 - **One card at a time:** **Got it** checks a card and opens the next one. Sales come first, then assets whose advice changed since they
   were last checked, then the order of the watchlist.
 - **Lights** name every rule and light up when it says buy. For Day, the closes that switch the next light are shown.
+- **Sell price:** the close where each move turns to sell (for Year, to keep only half), with the first day it can happen, or why
+  there is none. It is a level of the rules, not a forecast. The list shows it under every move; Day also shows the stop and targets of
+  an owned asset's exit plan.
 - **Result:** when every card is checked, the page lists what to sell, buy, keep and wait for.
 - **Again:** a card opens again after its next close (daily or month end) or when its advice changes. The browser remembers what was
   checked, so PC and phone each have their own round.
@@ -394,6 +397,7 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Chart, indicators, currency | `core/indicators.py`, `services/fx.py` | `/api/candles` | `TradingChart.tsx` |
 | Drawings | `main.py` | `/api/drawings` | `chart/drawings.ts` |
 | Game, line below the menu | uses `services/analysis.py`, `services/positions.py` | `/api/analysis`, `/api/positions` | `Game.tsx`, `AdviceBar.tsx`, `src/round.ts` |
+| Sell price | `core/sell_price.py`, `services/holding.py` | part of `/api/analysis` | `Game.tsx` |
 | Month and Year moves | `core/holding.py`, `services/holding.py`, `services/watchlist.py` | `/api/holding-time`, part of `/api/analysis` | `Game.tsx`, `src/round.ts` |
 | Daily advice | `core/strategies.py`, `services/analysis.py` | `/api/strategies`, `/api/analysis` | `VerdictBox.tsx`, `TechnicalAnalysis.tsx`, `Analysis.tsx` |
 | Hourly setups | `core/playbook.py`, `core/risk_engine.py`, `pipeline.py` | `/api/signals`, `/api/checks` | `SignalPanel.tsx`, `PlaybookChecks.tsx` |

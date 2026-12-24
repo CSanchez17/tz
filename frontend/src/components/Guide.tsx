@@ -115,6 +115,12 @@ export default function Guide({ onStartTour }: Props) {
             the next close. This browser remembers what you checked. Keys: → next card, ↑ and ↓ another asset, D, M and Y the
             holding time.
             <br />
+            <b>Sell below:</b> the closing price where the move turns to sell, for Day, Month and Year. It is a level of the rules, not
+            a forecast of the best price. Some lights change only at a month end, so the price can have a date, and it moves a little
+            until then. Without a price the card says why: broad index funds are always kept for Year, and the pullback light goes off
+            when the price rises, not when it falls. For an asset in your Portfolio, Day also shows the stop and targets of your exit
+            plan; a close below that stop already means sell.
+            <br />
             <b>Follow Day, Month or Year:</b> choose once per asset how long you want to hold it. Without a choice you follow Day.
             The Month and Year cards open after the last trading day of the month; prices in between change nothing. Month
             has three lights: higher than 12 months ago, above the 10-month average, and higher 6 months ago than 12 months ago. Two

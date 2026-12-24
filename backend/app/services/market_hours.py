@@ -76,6 +76,18 @@ def month_end(symbol: str, asset_class: str, day: str | None) -> str | None:
     return cal.date_to_session(end, direction="previous").date().isoformat()
 
 
+def coming_month_ends(symbol: str, asset_class: str, last: pd.Timestamp, months: int = 7) -> list[tuple[str, int]]:
+    """The next month ends after `last`, each with the number of trading days until then."""
+    out: list[tuple[str, int]] = []
+    day = session_after(symbol, asset_class, last, 1)
+    while day and len(out) < months and (end := month_end(symbol, asset_class, day)):
+        stop = pd.Timestamp(end, tz="UTC")
+        days = (stop - last).days if asset_class == "CRYPTO" else len(sessions(symbol, last + pd.Timedelta(days=1), stop))
+        out.append((end, days))
+        day = session_after(symbol, asset_class, stop, 1)
+    return out
+
+
 def session_after(symbol: str, asset_class: str, last: pd.Timestamp, sessions: int) -> str | None:
     """Date of the trading day `sessions` days after `last` (crypto trades every day). None past the calendar's end."""
     if sessions <= 0:

@@ -138,6 +138,15 @@ export interface LongerRule {
   lights: { on: boolean; text: string }[]; // empty: no lights needed, or not enough prices yet
 }
 
+/** The price where a move turns to sell: the level of its rules, not a forecast. */
+export interface SellPrice {
+  price: number | null; // null: `text` says why there is none
+  change_pct: number | null;
+  from: string | null; // first day on which it can happen; null: any daily close
+  now: boolean; // the move is sell already
+  text: string;
+}
+
 export interface Longer {
   monthly: LongerRule;
   long: LongerRule;
@@ -224,6 +233,7 @@ export interface AnalysisRow {
   verdict?: Verdict;
   holding_times?: HoldingTime[];
   longer?: Longer;
+  sell_prices?: Record<Holding, SellPrice | null>;
   spark?: number[];
   history_bars?: number;
   long_count?: number;
