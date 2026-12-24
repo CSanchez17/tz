@@ -1,21 +1,27 @@
 import { expect, test } from "@playwright/test";
 
 for (const [width, height] of [[390, 844], [412, 780], [1280, 720], [1366, 768], [1440, 900], [1920, 1080]]) {
-  test(`the advice is the first line on every page and stays there at ${width}x${height}`, async ({ page }) => {
+  test(`the advice is directly below the menu on every page and stays there at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.getByTestId("watch-BREAKOUT").click();
     const bar = page.getByTestId("advice-bar");
-    const isFirst = async () => {
+    const isBelowMenu = async () => {
       await expect(bar).toContainText("What to do now · BREAKOUT");
       await expect(bar.getByTestId("move")).toHaveText("You can buy");
-      await expect.poll(async () => (await bar.boundingBox())!.y).toBe(0);
+      await expect(bar.getByRole("button", { name: /^BREAKOUT, (Day|Month|Year): Can buy/ })).toHaveCount(3);
+      await expect
+        .poll(async () => {
+          const menu = (await page.locator("header").boundingBox())!;
+          return [menu.y, Math.round((await bar.boundingBox())!.y - menu.height)];
+        })
+        .toEqual([0, 0]);
     };
-    await isFirst();
+    await isBelowMenu();
     await page.getByRole("region", { name: "Buy plan" }).scrollIntoViewIfNeeded();
-    await isFirst();
+    await isBelowMenu();
     await page.getByRole("button", { name: "Guide" }).click();
-    await isFirst();
+    await isBelowMenu();
 
     // From any page a click opens the full box, below the part that stays at the top.
     await bar.getByRole("button", { name: "Details" }).click();

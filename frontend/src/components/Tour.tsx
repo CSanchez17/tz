@@ -17,7 +17,7 @@ const STEPS: Step[] = [
   {
     target: "round",
     title: "What to do now",
-    body: "One card per asset with one clear move: buy, keep, wait or sell. Each light is a rule that says buy. Press 'Got it' for the next asset. When all are checked, you are done until the next close. Choose how long you want to hold an asset: for months or years it moves to a round of its own, checked once a month.",
+    body: "The move for the open asset: buy, keep, wait or sell. Day, Month and Year show it for each holding time; the outlined one is yours. 'Play' opens the Game page: every asset, one card at a time, with its chart.",
   },
   {
     target: "watchlist",
@@ -61,8 +61,8 @@ const STEPS: Step[] = [
   },
   {
     target: "tabs",
-    title: "Analysis, Portfolio, Simulation, Performance and Guide",
-    body: "Analysis shows the strategies for every symbol in one table. Portfolio tracks what you own and says whether to keep or sell it. Simulation lets you trade with pretend money. Performance backtests the strategies per symbol against buy and hold. The Guide explains every feature; you can restart this tour there.",
+    title: "Game, Analysis, Portfolio, Simulation, Performance and Guide",
+    body: "Game goes through all your assets one card at a time. Analysis shows the strategies for every symbol in one table. Portfolio tracks what you own and says whether to keep or sell it. Simulation lets you trade with pretend money. Performance backtests the strategies per symbol against buy and hold. The Guide explains every feature; you can restart this tour there.",
   },
 ];
 

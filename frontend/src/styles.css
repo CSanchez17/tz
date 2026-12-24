@@ -12,7 +12,7 @@
   --violet: #a855f7;
   --radius: 10px;
   --header: 56px;
-  --advice: 122px;
+  --advice: 64px;
   --footer: 32px;
 }
 * { box-sizing: border-box; }
@@ -34,7 +34,8 @@ header { height: var(--header); display: flex; align-items: center; gap: 12px; p
 .brand { font-size: 17px; font-weight: 700; letter-spacing: 0.2px; margin-right: 8px; }
 .brand span { color: var(--blue); }
 .tabs { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 3px; }
-.tabs button { border: 0; background: none; padding: 5px 12px; color: var(--muted); }
+.tabs button { border: 0; background: none; padding: 5px 9px; color: var(--muted); }
+header button { white-space: nowrap; }
 .tabs button.active { background: var(--panel-2); color: var(--text); }
 .spacer { flex: 1; }
 .live { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -128,6 +129,7 @@ summary { cursor: pointer; }
 .kv dd { margin: 0; text-align: right; }
 
 /* Responsive */
+@media (max-width: 1360px) { .live span:last-child { display: none; } }
 @media (max-width: 1280px) {
   header { flex-wrap: wrap; height: auto; min-height: var(--header); padding: 8px 16px; }
   .grid { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(420px, 1fr) auto; height: auto; }
@@ -289,64 +291,123 @@ button.notify.denied { color: #f87171; }
 .chart-card { min-height: max(340px, 62vh); }
 .chart-card.grow { flex: 1 0 auto; }
 
-/* "What to do now": one card of today's round, first on every page. */
+/* "What to do now": below the menu on every page except the Game page. */
 :where(.advice-bar) { border-color: var(--border); }
-.advice-bar { height: var(--advice); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px) 310px; align-items: center; align-content: center; gap: 4px 28px; padding: 6px 16px; background: var(--panel); border-style: solid; border-width: 0 0 1px 6px; }
+.advice-bar { height: var(--advice); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 20px; padding: 6px 16px; background: var(--panel); border-style: solid; border-width: 0 0 1px 6px; }
 .advice-bar small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.card-move { min-width: 0; overflow: hidden; }
 .move { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .move > b { font-size: 20px; line-height: 1.25; }
 .advice-headline { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; }
-.round-tabs, .holding-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.round-tabs button, .holding-choice button { padding: 1px 10px; font-size: 12px; border-radius: 999px; }
-.card-top button.active { border-color: var(--blue); background: #10233f; }
-.card-top button.suggestion { border: 1px dashed var(--blue); }
-.holding-choice { margin-left: auto; }
-.phone-label { display: none; }
-.card-move { min-width: 0; }
-.card-links { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
-.others { overflow: hidden; text-overflow: ellipsis; }
+.moves, .bar-buttons { display: flex; align-items: center; gap: 6px; }
+.bar-buttons button { white-space: nowrap; }
+.card-links { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .card-links button { border: 0; background: none; padding: 0; color: #60a5fa; font-size: 13px; }
 .card-links button:hover { text-decoration: underline; }
-.card-levels { min-width: 0; font-size: 12px; }
-.lights { display: flex; align-items: center; gap: 10px; }
-.lights span { display: flex; gap: 6px; }
-.lights i { width: 16px; height: 16px; border-radius: 50%; background: #1b2536; border: 1px solid #475569; }
-.lights i.on { background: var(--green); border-color: var(--green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.55); }
-.level-track { position: relative; height: 6px; border-radius: 3px; margin: 8px 0 5px; background: var(--border); overflow: visible; }
-.level-track i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+
+/* One move as a coloured button; the holding time the user follows has an outline. */
+.move-chip { min-width: 74px; padding: 3px 8px; border: 2px solid transparent; font-size: 13px; font-weight: 600; line-height: 1.25; white-space: nowrap; transition: transform 0.12s ease, border-color 0.2s ease; }
+.move-chip small { display: block; font-size: 10px; font-weight: 400; color: inherit; opacity: 0.75; }
+.move-chip:hover { transform: translateY(-1px); }
+.move-chip.followed { border-color: currentColor; }
+.tone-buy { background: #0f2e1c; color: #4ade80; }
+.tone-keep { background: #10233f; color: #60a5fa; }
+.tone-half { background: #3a2a06; color: #fbbf24; }
+.tone-sell { background: #3a1212; color: #f87171; }
+.tone-wait { background: #1b2536; color: #aeb9cb; }
+.tone-none { background: none; color: var(--muted); }
+
+.level-track { position: relative; height: 6px; border-radius: 3px; margin: 10px 0 6px; background: var(--border); overflow: visible; }
+.level-track i { position: absolute; top: 0; bottom: 0; border-radius: 3px; transition: width 0.4s ease, left 0.4s ease; }
 .level-track .off { left: 0; background: #7f1d1d; }
 .level-track .on { right: 0; background: #166534; }
 .level-track b { position: absolute; left: 50%; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--text); border: 2px solid var(--blue); }
-.level-text { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
+.level-text { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin: 0; font-size: 13px; }
 .level-text .up { margin-left: auto; }
-.round { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.round button { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.round-done { color: #4ade80; font-weight: 600; }
-.round-bar { height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
-.round-bar i { display: block; height: 100%; background: var(--green); transition: width 0.3s ease; }
+.round-bar { display: block; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.round-bar i { display: block; height: 100%; background: var(--green); transition: width 0.4s ease; }
+
+/* Game page: all assets on the left, the open card above its chart. */
+.game { flex: none; display: grid; grid-template-columns: 470px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 12px; height: calc(100vh - var(--header) - var(--footer)); min-height: 620px; }
+.game-list { display: flex; flex-direction: column; gap: 10px; }
+.round-tabs { display: flex; gap: 6px; }
+.round-tabs button { flex: 1; padding: 5px 8px; font-size: 12px; white-space: nowrap; }
+.round-tabs button.active { border-color: var(--blue); }
+.round-tabs .round-bar { margin-top: 4px; }
+.game-list ul { position: relative; flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+.game-list li { display: grid; grid-template-columns: minmax(0, 1fr) 18px repeat(3, 82px); align-items: center; gap: 5px; padding: 5px 6px; border-radius: 8px; border-left: 3px solid transparent; transition: background 0.2s ease; }
+.game-list li.selected { background: var(--panel-2); border-left-color: var(--blue); }
+.game-list .move-chip { min-width: 0; padding: 3px 4px; }
+.game-list .move-chip.viewed { box-shadow: 0 0 0 2px var(--blue); }
+.game-asset { border: 0; background: none; padding: 2px 0; text-align: left; min-width: 0; }
+.game-asset b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-asset small { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.game-check { color: #4ade80; font-weight: 700; }
+.game-check span { display: inline-block; animation: pop 0.35s ease; }
+.game-legend { margin: 0; }
+.game-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; }
+.game-main > * { flex-shrink: 0; }
+.game-main .chart-card { flex: 1 0 auto; min-height: 420px; }
+.game-main .chart-wrap, .game-main .chart { min-height: 300px; }
+:where(.game-card) { border-color: var(--border); }
+.game-card { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 8px 24px; border-style: solid; border-width: 1px 1px 1px 6px; scroll-margin-top: 260px; transition: border-color 0.3s ease; }
+.game-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.game-head h2 { font-size: 16px; }
+.game-card .move { flex-wrap: wrap; margin: 2px 0 8px; }
+.game-card .move > b { font-size: 30px; animation: pop 0.35s ease; }
+.game-card .advice-headline { white-space: normal; }
+.game-in { animation: slide-in 0.28s ease; }
+.game-lights { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-bottom: 6px; }
+.game-lights ul { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.game-lights li { display: flex; align-items: center; gap: 6px; color: var(--muted); animation: pop 0.35s ease backwards; }
+.game-lights li.on { color: var(--text); }
+.game-lights i { width: 16px; height: 16px; border-radius: 50%; background: #1b2536; border: 1px solid #475569; }
+.game-lights .on i { background: var(--green); border-color: var(--green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.55); }
+.game-actions { display: flex; flex-direction: column; gap: 8px; }
+.game-periods { display: flex; gap: 4px; background: var(--panel-2); border-radius: 9px; padding: 3px; }
+.game-periods button { flex: 1; border: 0; background: none; color: var(--muted); padding: 5px; }
+.game-periods button.active { background: var(--blue); color: #fff; font-weight: 600; }
+.game-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 30px; }
+.game-follow button { padding: 3px 12px; border-color: var(--blue); }
+.got-it { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 9px 12px; }
+.game-result { animation: slide-in 0.28s ease; border-color: var(--green); }
+.game-result h2 { font-size: 16px; }
+.game-result dl { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 8px 0; }
+.game-result dt { font-size: 12px; color: var(--muted); }
+.game-result dd { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.game-result p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(28px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } 70% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+  .game *, .move-chip { animation: none !important; transition: none !important; }
+}
 @media (max-width: 1280px) {
-  .advice-bar { height: auto; min-height: var(--advice); grid-template-columns: minmax(0, 1fr) auto 230px; gap: 4px 18px; }
-  .round small { white-space: normal; }
-  .level-track { display: none; }
-  .level-text { flex-direction: column; gap: 0; margin-top: 4px; }
-  .level-text .up { margin-left: 0; }
+  .advice-bar { height: auto; min-height: var(--advice); }
+  .advice-bar .advice-headline { display: none; }
+  .game { grid-template-columns: 400px minmax(0, 1fr); }
+  .game-list li { grid-template-columns: minmax(0, 1fr) 14px repeat(3, 70px); }
+  .game-list .move-chip { font-size: 12px; }
+  .game-card { grid-template-columns: minmax(0, 1fr); }
+  .game-keys { display: none; }
 }
 @media (max-width: 820px) {
-  .advice-bar { min-height: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 6px 12px 8px; }
-  .advice-bar small { white-space: normal; }
-  .move { flex-wrap: wrap; }
-  .phone-label { display: inline; }
-  .round-tabs button, .holding-choice button { padding: 1px 8px; }
-  .round-tabs { gap: 4px; }
-  .holding-choice { margin-left: 0; }
-  .card-links { gap: 10px; }
-  .wide-label, .suggested, .advice-headline, .lights small, .card-links .practice, .round-label, .round-todo, .round-next { display: none; }
-  .round { grid-row: 2; grid-column: 2; align-items: flex-end; }
-  .round-done { font-size: 0; }
-  .round-done::before { content: "✓"; font-size: 24px; line-height: 1.2; }
-  .card-levels { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px 14px; }
-  .level-text { flex: 1; flex-flow: row wrap; justify-content: flex-end; gap: 0 12px; margin: 0; }
+  .advice-bar { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 12px 8px; gap: 4px 12px; }
+  .advice-bar .card-move small { white-space: normal; }
+  .advice-bar .move { flex-wrap: wrap; }
+  .advice-bar .moves { grid-row: 2; grid-column: 1 / -1; }
+  .advice-bar .move-chip { flex: 1; min-width: 0; }
+  .play-count { display: none; }
+  .game { display: flex; flex-direction: column; height: auto; min-height: 0; }
+  .game-main { order: -1; display: contents; }
+  .game-result { order: -3; }
+  .game-card { order: -2; }
+  .game-list { order: -1; }
+  .game-list ul { overflow: visible; }
+  .game-list li { grid-template-columns: minmax(0, 1fr) 14px repeat(3, minmax(58px, 66px)); gap: 4px; padding: 5px 2px; }
+  .game-list .round-tabs { flex-wrap: wrap; }
+  .game-main .chart-card { min-height: 62vh; }
+  .game-main .chart-wrap, .game-main .chart { min-height: 50vh; }
 }
 @media (max-width: 1280px) { .ta-card { scroll-margin-top: 240px; } } /* below the sticky top part */
 

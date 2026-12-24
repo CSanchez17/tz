@@ -19,38 +19,96 @@ const own = (symbol: string, plan: string | null = null) => ({
   id: 1, symbol, name: symbol, currency: "USD", quantity: 1, entry_price: 100, opened_at: null, note: "", on_watchlist: true, last: 100,
   cost: 100, value: 100, pnl: 0, pnl_pct: 0, action: null, advice: "", stop: null, plan: plan && { action: plan, text: "" },
 });
-const bar = (page: Page) => page.getByTestId("advice-bar");
+const card = (page: Page) => page.getByTestId("game-card");
+const heading = (page: Page) => card(page).getByRole("heading");
+const tab = (page: Page) => page.getByRole("group", { name: "Rounds" }).getByRole("button", { name: /^Daily round/ });
+const pick = (page: Page, symbol: string) => page.getByTestId(`game-${symbol}`).getByRole("button", { name: symbol }).first().click();
+async function openGame(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Play/ }).click();
+}
 const move = (page: Page) => page.getByTestId("move");
 const gotIt = (page: Page) => page.getByRole("button", { name: /^Got it/ });
 
-test("goes through the watchlist card by card and ends", async ({ page }) => {
-  await page.goto("/");
-  await expect(bar(page)).toContainText("DEMO · you don't own it");
+test("goes through the watchlist card by card and ends with what to do", async ({ page }) => {
+  await openGame(page);
+  await expect(heading(page)).toHaveText("DEMO");
   await expect(move(page)).toHaveText("You can buy");
-  await expect(bar(page).getByRole("img", { name: "4 of 4 rules say buy" })).toBeVisible();
-  await expect(bar(page)).toContainText("Today's round: 0 of 4 checked · 2 you can buy");
+  await expect(card(page).getByRole("list", { name: "4 of 4 lights on" }).getByRole("listitem")).toHaveCount(4);
+  await expect(tab(page)).toHaveText("Daily round · 0 of 4");
+  await expect(page.getByTestId("advice-bar")).toHaveCount(0); // the card says the same
 
   await gotIt(page).click();
-  await expect(bar(page)).toContainText("CHOP");
+  await expect(heading(page)).toHaveText("CHOP");
   await expect(move(page)).toHaveText("Wait");
   await expect(page.getByTestId("levels")).toHaveText(/Next light above [\d.]+ \(\+3\.8%\)/);
-  await expect(page.locator("[data-tour=chart] h2")).toContainText("CHOP"); // the page follows the card
+  await expect(page.locator("[data-tour=chart] h2")).toContainText("CHOP"); // the chart follows the card
+  await expect(page.getByTestId("chart")).not.toHaveAttribute("data-candles", "0");
+  await expect(page.getByTestId("game-DEMO").getByRole("img", { name: "Checked" })).toBeVisible();
 
-  // Any page keeps the round; a reload does too.
+  // Another page and a reload keep the round.
   await page.getByRole("button", { name: "Guide" }).click();
-  await gotIt(page).click();
-  await expect(bar(page)).toContainText("BREAKOUT");
-  await expect(page.getByRole("main", { name: "Guide" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play · 3 open" })).toBeVisible();
   await page.reload();
-  await expect(bar(page)).toContainText("BREAKOUT");
-  await expect(bar(page)).toContainText("2 of 4 checked");
+  await page.getByRole("button", { name: "Play · 3 open" }).click();
+  await expect(heading(page)).toHaveText("CHOP");
+  await gotIt(page).click();
+  await gotIt(page).click();
+  await expect(gotIt(page)).toHaveText("Got it, finish");
+  await gotIt(page).click();
 
-  await gotIt(page).click();
-  await expect(gotIt(page)).toHaveText("Got it, finish the round");
-  await gotIt(page).click();
-  await expect(bar(page)).toContainText("Round done: 4 of 4 checked");
-  await expect(bar(page)).toContainText("Next round after the next close");
+  await expect(tab(page)).toHaveText("Daily round · ✓ done");
   await expect(gotIt(page)).toHaveCount(0);
+  const result = page.getByRole("status", { name: "Result" });
+  await expect(result).toContainText("All 4 checked. This is what to do:");
+  await expect(result).toContainText(/You can buy\s*DEMO\s*BREAKOUT/);
+  await expect(result).toContainText(/Wait\s*CHOP\s*DEMOCOIN\/USD/);
+  await result.getByRole("button", { name: "BREAKOUT" }).click();
+  await expect(heading(page)).toHaveText("BREAKOUT");
+});
+
+test("every asset shows its Day, Month and Year move; a click opens card and chart", async ({ page }) => {
+  await openGame(page);
+  for (const [symbol, day, month, year] of [
+    ["DEMO", "Can buy", "Can buy", "Can buy"], ["CHOP", "Wait", "Can buy", "Can buy"],
+    ["BREAKOUT", "Can buy", "Can buy", "Can buy"], ["DEMOCOIN/USD", "Wait", "Wait", "Wait"],
+  ]) {
+    const line = page.getByTestId(`game-${symbol}`);
+    await expect(line.getByRole("button", { name: `${symbol}, Day: ${day}` })).toBeVisible();
+    await expect(line.getByRole("button", { name: `${symbol}, Month: ${month}` })).toBeVisible();
+    await expect(line.getByRole("button", { name: `${symbol}, Year: ${year}` })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "CHOP, Month: Can buy" }).click();
+  await expect(heading(page)).toHaveText("CHOP");
+  await expect(move(page)).toHaveText("You can buy");
+  await expect(card(page)).toContainText("above the 10-month average");
+  await expect(page.locator("[data-tour=chart]").getByRole("button", { name: "1Y" })).toHaveClass(/active/);
+  await card(page).getByRole("button", { name: "Day", exact: true }).click();
+  await expect(move(page)).toHaveText("Wait");
+  await expect(page.locator("[data-tour=chart]").getByRole("button", { name: "1d" })).toHaveClass(/active/);
+
+  // From another page a move opens its own card.
+  await page.getByRole("button", { name: "Dashboard" }).click();
+  await page.getByRole("button", { name: "CHOP, Year: Can buy" }).click();
+  await expect(card(page).getByRole("button", { name: "Year", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("plays with the keyboard, but not while typing or in the tour", async ({ page }) => {
+  await openGame(page);
+  await expect(heading(page)).toHaveText("DEMO");
+  await page.keyboard.press("m");
+  await expect(card(page)).toContainText("3 of 3 monthly lights were on");
+  await page.keyboard.press("ArrowRight");
+  await expect(heading(page)).toHaveText("CHOP");
+  await expect(tab(page)).toHaveText("Daily round · 1 of 4");
+  await page.keyboard.press("ArrowDown");
+  await expect(heading(page)).toHaveText("BREAKOUT");
+  await page.keyboard.press("ArrowUp");
+  await expect(heading(page)).toHaveText("CHOP");
+  await page.getByRole("button", { name: "Full size" }).click();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(heading(page)).toHaveText("CHOP");
 });
 
 for (const [action, owned, free] of [
@@ -70,9 +128,11 @@ for (const [action, owned, free] of [
       await change(page, rows, [...positions], personal);
       await page.goto("/");
       await page.getByTestId("watch-DEMO").click();
-      await expect(bar(page)).toContainText("· DEMO");
+      await expect(move(page)).toHaveText(text); // the line below the menu on the other pages
+      await page.getByRole("button", { name: /^Play/ }).click();
+      await expect(heading(page)).toHaveText("DEMO");
       await expect(move(page)).toHaveText(text);
-      if (!personal) await expect(bar(page).locator(".owned")).toHaveCount(0);
+      if (!personal) await expect(card(page)).not.toContainText("own it ·");
     }
   });
 }
@@ -80,56 +140,67 @@ for (const [action, owned, free] of [
 test("sales come first, also when only the stop of the exit plan is reached", async ({ page }) => {
   await change(page, {}, [own("BREAKOUT", "SELL"), own("CHOP", "TAKE PROFIT")]);
   await page.goto("/");
-  await expect(bar(page)).toContainText("BREAKOUT · you own it");
+  await expect(page.getByTestId("advice-bar")).toContainText("BREAKOUT · you own it");
+  await openGame(page);
+  await expect(heading(page)).toHaveText("BREAKOUT");
   await expect(move(page)).toHaveText("Sell");
-  await expect(bar(page)).toContainText("below the stop of your exit plan");
-  await expect(bar(page)).toContainText("1 to sell · 1 you can buy");
-  await page.getByTestId("watch-CHOP").click();
+  await expect(card(page)).toContainText("below the stop of your exit plan");
+  await expect(page.getByRole("button", { name: "BREAKOUT, Day: Sell" })).toBeVisible();
+  await pick(page, "CHOP");
   await expect(move(page)).toHaveText("Keep it");
-  await expect(bar(page)).toContainText("A target of your exit plan is reached");
+  await expect(card(page)).toContainText("A target of your exit plan is reached");
 });
 
 test("a new close opens the card again, changed advice first", async ({ page }) => {
-  await page.goto("/");
+  await openGame(page);
   for (let i = 0; i < 4; i++) await gotIt(page).click();
-  await expect(bar(page)).toContainText("Round done");
+  await expect(tab(page)).toContainText("done");
   await change(page, {
     CHOP: (r) => void (r.bar_ts = "2026-12-16T00:00:00+00:00"),
     BREAKOUT: (r) => Object.assign(r, { bar_ts: "2026-12-16T00:00:00+00:00", verdict: { ...r.verdict, action: "HOLD" } }),
   });
-  await page.reload();
-  await expect(bar(page)).toContainText("BREAKOUT");
-  await expect(bar(page)).toContainText("2 of 4 checked");
+  await openGame(page);
+  await expect(heading(page)).toHaveText("BREAKOUT");
+  await expect(tab(page)).toHaveText("Daily round · 2 of 4");
   await expect(gotIt(page)).toHaveText("Got it, next: CHOP");
 });
 
 test("no move from saved prices or without enough history", async ({ page }) => {
   await change(page, { DEMO: (r) => void (r.stale = true), CHOP: (r) => void (r.verdict.action = "N/A") });
-  await page.goto("/");
-  await expect(bar(page)).toContainText("BREAKOUT");
-  await expect(bar(page)).toContainText("0 of 2 checked");
-  await page.getByTestId("watch-DEMO").click();
-  await expect(bar(page)).toContainText("No move until the prices are current");
-  await page.getByTestId("watch-CHOP").click();
-  await expect(bar(page)).toContainText("No move yet: not enough price history");
+  await openGame(page);
+  await expect(heading(page)).toHaveText("BREAKOUT");
+  await expect(tab(page)).toHaveText("Daily round · 0 of 2");
+  await expect(page.getByRole("button", { name: /^DEMO, (Day|Month|Year): no move yet/ })).toHaveCount(3);
+  await pick(page, "DEMO");
+  await expect(card(page)).toContainText("No move until the prices are current");
+  await pick(page, "CHOP");
+  await expect(card(page)).toContainText("No move yet: not enough price history");
   await expect(move(page)).toHaveCount(0);
 });
 
 test("opens the practice account with the asset of the card", async ({ page }) => {
-  await page.goto("/");
-  await page.getByTestId("watch-BREAKOUT").click();
-  await bar(page).getByRole("button", { name: "Try it with pretend money" }).click();
+  await openGame(page);
+  await pick(page, "BREAKOUT");
+  await card(page).getByRole("button", { name: "Try it with pretend money" }).click();
   await expect(page.getByRole("form", { name: "Buy with pretend money" }).getByLabel("Asset")).toHaveValue("BREAKOUT");
 });
 
-test("on a phone the card stays small and nothing is cut off", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
-  for (let i = 0; i < 4; i++) {
-    await expect(move(page)).toBeVisible();
-    expect((await bar(page).boundingBox())!.height).toBeLessThan(150);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-    await gotIt(page).click();
-  }
-  await expect(bar(page)).toContainText("4 of 4 checked");
-});
+for (const [width, height] of [[360, 800], [390, 844], [1024, 768], [1366, 768], [1440, 900]]) {
+  test(`the Game page fits at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    expect((await page.getByTestId("advice-bar").boundingBox())!.height).toBeLessThan(width < 820 ? 130 : 80);
+    await openGame(page);
+    await expect(page.getByTestId("chart")).not.toHaveAttribute("data-candles", "0");
+    await expect(gotIt(page)).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // The chart does not cover the buttons under it.
+    const chart = (await page.getByTestId("chart").boundingBox())!;
+    const rules = (await page.getByRole("button", { name: "Momentum", exact: true }).boundingBox())!;
+    expect(rules.y).toBeGreaterThanOrEqual(chart.y + chart.height - 1);
+    if (width < 820) {
+      await pick(page, "BREAKOUT"); // the list is below the card: the page goes back up to it
+      await expect(move(page)).toBeInViewport({ ratio: 1 });
+    }
+  });
+}

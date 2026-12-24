@@ -34,7 +34,7 @@ interface Props {
   saved?: boolean; // the price source does not answer: these are saved bars
   reloadKey?: number; // changes when the price source is back
   newsKey?: number; // changes when the user marks a headline
-  openWith?: PatternPeriod; // view to start with
+  openWith?: PatternPeriod; // view to start with, and to switch to when it changes
 }
 
 type Key = keyof Candle;
@@ -201,6 +201,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   // Daily by default: the buy/sell rules and "What to do now" are decided on daily closes.
   const [view, setView] = useState<View>(() => VIEWS.find((v) => v.label === openWith)!);
+  useEffect(() => setView(VIEWS.find((v) => v.label === openWith)!), [openWith]);
   const timeframe = view.timeframe;
   const [info, setInfo] = useState<Strategies | null>(null);
   const [read, setRead] = useState<ChartRead | null>(null);

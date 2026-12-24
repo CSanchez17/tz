@@ -17,6 +17,13 @@ export type Holdings = PositionRow[] | null;
 export const HOLDING_TIMES: Holding[] = ["daily", "monthly", "long"];
 export type HoldingOf = Record<string, Holding | null>;
 
+/** Names of the three holding times: in the list, as a round, and in a sentence. */
+export const PERIOD: Record<Holding, { name: string; round: string; held: string }> = {
+  daily: { name: "Day", round: "Daily round", held: "followed daily" },
+  monthly: { name: "Month", round: "Monthly round", held: "held for months" },
+  long: { name: "Year", round: "Yearly round", held: "held for years" },
+};
+
 type Action = Exclude<Advice, "N/A">;
 const OWNED: Record<Action, Move> = {
   "BUY / HOLD": "Keep it", HOLD: "Keep it", WAIT: "Keep it", "KEEP HALF": "Keep only half", "STAY OUT": "Sell",
@@ -69,12 +76,16 @@ export function play(row: AnalysisRow | undefined, holdings: Holdings, holding: 
   return { move: owned, both: null, reason: action === "WAIT" ? `Don't buy more. ${reason}` : reason };
 }
 
-/** The move for another holding time in a few words, to compare. */
-export function inShort(row: AnalysisRow, holdings: Holdings, holding: Holding): string {
+const SHORT: Record<Move, string> = { Sell: "Sell", "Keep only half": "Half", "You can buy": "Can buy", "Keep it": "Keep", Wait: "Wait" };
+const TONE: Record<Move, string> = { Sell: "sell", "Keep only half": "half", "You can buy": "buy", "Keep it": "keep", Wait: "wait" };
+
+/** The move in one or two words with its colour, for the list of all assets. Both cases when the app must not tell which applies. */
+export function inShort(row: AnalysisRow | undefined, holdings: Holdings, holding: Holding): { text: string; tone: string } {
+  const p = play(row, holdings, holding);
   const action = advice(row, holding)?.action;
-  if (!action || action === "N/A") return "no move yet";
-  const words = holdings ? [play(row, holdings, holding)?.move ?? ""] : [OWNED[action], NOT_OWNED[action]];
-  return words.map((w) => w.toLowerCase().replace("you can", "can")).join(" / ");
+  if (!p || !action || action === "N/A") return { text: "–", tone: "none" };
+  if (holdings) return { text: SHORT[p.move], tone: TONE[p.move] };
+  return { text: `${SHORT[OWNED[action]]} / ${SHORT[NOT_OWNED[action]].toLowerCase()}`, tone: TONE[OWNED[action]] };
 }
 
 export function loadChecked(): Checked {

@@ -91,23 +91,10 @@ export default function Guide({ onStartTour }: Props) {
           </dd>
           <dt>What to do now</dt>
           <dd>
-            The top of every page is today's round through your watchlist, one asset per card. Each card shows one move:{" "}
-            <b>Sell</b>, <b>You can buy</b>, <b>Keep it</b> or <b>Wait</b>. It depends on the advice and on whether the asset is
-            in your Portfolio. If your exit plan says the stop is reached, the move is Sell as well. Each green light is a daily rule that says
-            buy; the closing prices beside the lights switch the next one on or off. <b>Got it</b> opens the next card: sales first, then assets whose
-            advice changed since you last checked them, then the rest. When all are checked, you are done until the next daily close.
-            This browser remembers what you checked.
-            <br />
-            <b>How long do you want to hold it?</b> Answer once per asset. <b>Days</b> keeps it in the daily round. <b>Months</b> and{" "}
-            <b>Years</b> move it to the monthly or the long-term round, which open after the last trading day of the month; prices in
-            between change nothing. The monthly round has three lights: higher than 12 months ago, above the 10-month average, and
-            higher 6 months ago than 12 months ago. Two mean buy, none means sell. In the long-term round broad index funds are always
-            kept. Of a stock or cryptocurrency you keep only half while the first two lights are off. The small line names what
-            the other holding times would do; follow only your own. Without an answer an asset stays in the daily round. A new
-            asset needs a year of prices first. In tests since 2000 simply holding index funds earned the most, with losses of
-            up to 60% on the way. The monthly rule is not proven yet, so the Performance tab records both with pretend money. Alerts
-            and the exit plan always follow the daily rules.
-            <br /> <b>Details</b> opens the full box.
+            The line below the menu is the move for the open asset: <b>Sell</b>, <b>You can buy</b>, <b>Keep it</b> or{" "}
+            <b>Wait</b>. It depends on the advice and on whether the asset is in your Portfolio. If your exit plan says the stop is
+            reached, the move is Sell as well. Day, Month and Year beside it show the move for each holding time; the outlined one
+            is the one you follow. <b>Details</b> opens the full box, <b>Play</b> opens the Game page.
             <br />
             The box on top of the technical analysis sums up the four rules in one action: <b>BUY / HOLD</b> (3-4 rules
             long, trend up: holding or buying with a stop fits the rules), <b>HOLD</b> (2 long: keep what you own, don't
@@ -116,8 +103,26 @@ export default function Guide({ onStartTour }: Props) {
             that would trigger the next sell or buy signal. It is based on the last closed day and changes at most once
             a day. Three lines below it give advice for one holding time each: <b>Days</b> (the pullback rule, only for broad
             index funds, where it was reliable), <b>Months</b> and <b>Long term</b>{" "}
-            (the rules of the two monthly rounds). Weeks are missing because no rule was reliable there. Pick one line per trade and follow
+            (the Month and Year moves of the Game page). Weeks are missing because no rule was reliable there. Pick one line per trade and follow
             it until that line says SELL or STAY OUT.
+          </dd>
+          <dt>Game</dt>
+          <dd>
+            Every asset with its move for <b>Day</b>, <b>Month</b> and <b>Year</b>, one open card and its chart. Click a move to
+            see its card. Each green light is a rule that says buy. For Day, the closing prices beside the lights switch the next
+            one on or off. <b>Got it</b> checks the card and opens the next one: sales first, then assets whose advice changed since
+            you last checked them, then the rest. When all are checked, the page lists what there is to do, and you are done until
+            the next close. This browser remembers what you checked. Keys: → next card, ↑ and ↓ another asset, D, M and Y the
+            holding time.
+            <br />
+            <b>Follow Day, Month or Year:</b> choose once per asset how long you want to hold it. Without a choice you follow Day.
+            The Month and Year cards open after the last trading day of the month; prices in between change nothing. Month
+            has three lights: higher than 12 months ago, above the 10-month average, and higher 6 months ago than 12 months ago. Two
+            mean buy, none means sell. For Year, broad index funds are always kept. Of a stock or cryptocurrency you keep only half
+            while the first two lights are off. The three moves can differ: act only on the one you follow. A new asset needs a
+            year of prices for Month and Year. In tests since 2000 simply holding index funds earned the most, with losses of up to
+            60% on the way. The monthly rule is not proven yet, so the Performance tab records both with pretend money. Alerts and
+            the exit plan always follow the daily rules.
           </dd>
           <dt>Market days banner and calendar</dt>
           <dd>

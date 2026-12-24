@@ -3,10 +3,16 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 type Rule = { action: string; as_of: string; text: string; lights: { on: boolean; text: string }[] };
 type Row = { symbol: string; longer: { monthly: Rule; long: Rule; suggested: string; next_check: string; first_move: string | null } };
 
-const bar = (page: Page) => page.getByTestId("advice-bar");
+const card = (page: Page) => page.getByTestId("game-card");
+const heading = (page: Page) => card(page).getByRole("heading");
 const move = (page: Page) => page.getByTestId("move");
 const gotIt = (page: Page) => page.getByRole("button", { name: /^Got it/ });
 const tab = (page: Page, name: RegExp) => page.getByRole("group", { name: "Rounds" }).getByRole("button", { name });
+const pick = (page: Page, symbol: string) => page.getByTestId(`game-${symbol}`).getByRole("button", { name: symbol }).first().click();
+async function openGame(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^(Play|Game: done)/ }).click();
+}
 const save = (request: APIRequestContext, symbol: string, holding: string | null) =>
   request.put("/api/holding-time", { data: { symbol, holding } });
 
@@ -37,23 +43,26 @@ test.afterAll(async ({ request }) => {
   for (const s of ["DEMO", "CHOP"]) await save(request, s, null);
 });
 
-test("the answer moves an asset to its round, on every device", async ({ page, browser }) => {
-  await page.goto("/");
-  await expect(page.getByRole("group", { name: "Rounds" })).toHaveCount(0); // only the daily round is in use
-  await page.getByTestId("watch-CHOP").click();
+test("following Month moves an asset to its round, on every page and device", async ({ page, browser }) => {
+  await openGame(page);
+  await expect(tab(page, /round/)).toHaveCount(1); // only the daily round is in use
+  await pick(page, "CHOP");
   await expect(move(page)).toHaveText("Wait");
-  const ask = page.getByRole("group", { name: "How long do you want to hold CHOP?" });
-  await expect(ask.getByRole("button")).toHaveText(["Days", "Months (suggested)", "Years"]);
-  await ask.getByRole("button", { name: "Months" }).click();
+  await expect(page.getByTestId("follow")).toContainText("Suggested: Month");
+  await card(page).getByRole("button", { name: "Month", exact: true }).click();
+  await expect(tab(page, /round/)).toHaveCount(1); // looking is not choosing
+  await card(page).getByRole("button", { name: "Follow Month" }).click();
 
-  await expect(bar(page)).toContainText("CHOP · held for months · you don't own it");
+  await expect(page.getByTestId("follow")).toContainText("You follow Month");
   await expect(move(page)).toHaveText("You can buy");
-  await expect(bar(page).getByRole("img", { name: "3 of 3 monthly lights were on at the end of November." })).toBeVisible();
-  await expect(bar(page)).toContainText("Checked at month end · next: Dec 31");
-  await expect(page.getByTestId("other-holding-times")).toHaveText("Daily: wait · Long term: can buy");
-  await expect(bar(page)).toContainText("Monthly round: 0 of 1 checked · 1 you can buy");
-  await expect(tab(page, /^Daily/)).toHaveText("Daily · 0 of 3");
-  // The rest of the page follows the choice too.
+  await expect(card(page).getByRole("list", { name: "3 of 3 lights on" })).toBeVisible();
+  await expect(card(page)).toContainText("Checked at month end · next: Dec 31");
+  await expect(tab(page, /^Monthly/)).toHaveText("Monthly round · 0 of 1");
+  await expect(tab(page, /^Daily/)).toHaveText("Daily round · 0 of 3");
+  // The other pages follow the choice too.
+  await page.getByRole("button", { name: "Dashboard" }).click();
+  await expect(page.getByTestId("advice-bar")).toContainText("CHOP · held for months · you don't own it");
+  await expect(move(page)).toHaveText("You can buy");
   await expect(page.getByTestId("watch-CHOP")).toContainText("BUY / HOLD");
   await expect(page.getByTestId("watch-CHOP")).toContainText("For months");
   await expect(page.getByLabel("Daily advice")).toContainText('follow the line "Months" below');
@@ -62,39 +71,37 @@ test("the answer moves an asset to its round, on every device", async ({ page, b
   await phone.addInitScript(() => localStorage.setItem("traderz.tourDone", "1"));
   await phone.goto(page.url());
   await phone.getByTestId("watch-CHOP").click();
-  await expect(bar(phone)).toContainText("held for months");
+  await expect(phone.getByTestId("advice-bar")).toContainText("held for months");
   await phone.close();
 
-  await bar(page).getByRole("button", { name: "Change holding time" }).click();
-  await ask.getByRole("button", { name: "Days" }).click();
-  await expect(bar(page)).toContainText("CHOP · followed daily");
-  await expect(move(page)).toHaveText("Wait");
-  await expect(page.getByRole("group", { name: "Rounds" })).toHaveCount(0);
+  await page.getByRole("button", { name: "CHOP, Day: Wait" }).click();
+  await card(page).getByRole("button", { name: "Follow Day" }).click();
+  await expect(page.getByTestId("follow")).toContainText("You follow Day");
+  await expect(tab(page, /round/)).toHaveCount(1);
 });
 
 test("one round leads to the next, and a new month opens it again", async ({ page }) => {
   await show(page, { CHOP: "monthly", DEMO: "long" });
-  await page.goto("/");
-  await expect(bar(page)).toContainText("BREAKOUT");
+  await openGame(page);
+  await expect(heading(page)).toHaveText("BREAKOUT");
   await gotIt(page).click();
   await expect(gotIt(page)).toHaveText("Got it, next: CHOP");
   await gotIt(page).click();
-  await expect(tab(page, /^Daily/)).toHaveText("Daily · ✓ done");
+  await expect(tab(page, /^Daily/)).toHaveText("Daily round · ✓ done");
   await expect(tab(page, /^Monthly/)).toHaveAttribute("aria-pressed", "true");
   await gotIt(page).click();
-  await expect(bar(page)).toContainText("DEMO · held for years");
-  await expect(gotIt(page)).toHaveText("Got it, finish the round");
+  await expect(heading(page)).toHaveText("DEMO");
+  await expect(card(page).getByRole("button", { name: "Year", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(gotIt(page)).toHaveText("Got it, finish");
   await gotIt(page).click();
-  await expect(bar(page)).toContainText("Next round after the close of Dec 31");
-  await tab(page, /^Daily/).click();
-  await expect(bar(page)).toContainText("Next round after the next close");
+  await expect(page.getByRole("status", { name: "Result" })).toContainText("the monthly ones after the close of Dec 31");
 
   await page.unrouteAll({ behavior: "wait" });
   await show(page, { CHOP: "monthly", DEMO: "long" }, (r) => void (r.longer.monthly.as_of = "2026-12-31"));
-  await page.reload();
-  await expect(bar(page)).toContainText("CHOP");
-  await expect(tab(page, /^Monthly/)).toHaveText("Monthly · 0 of 1");
-  await expect(tab(page, /^Long term/)).toHaveText("Long term · ✓ done");
+  await openGame(page);
+  await expect(heading(page)).toHaveText("CHOP");
+  await expect(tab(page, /^Monthly/)).toHaveText("Monthly round · 0 of 1");
+  await expect(tab(page, /^Yearly/)).toHaveText("Yearly round · ✓ done");
 });
 
 for (const [holding, action, owned, free] of [
@@ -127,15 +134,16 @@ test("a new asset shows the date of its first move, a broad index fund needs no 
     }
     if (r.symbol === "CHOP") Object.assign(r.longer.long, { lights: [], text: "Broad index fund: keep it." });
   });
-  await page.goto("/");
-  await page.getByTestId("watch-DEMO").click();
-  await expect(bar(page)).toContainText("No move yet: the first one comes on Jun 30, 2027");
-  await expect(gotIt(page)).toHaveCount(0);
+  await openGame(page);
+  await pick(page, "DEMO");
+  await expect(card(page)).toContainText("No move yet: the first one comes on Jun 30, 2027");
+  await expect(page.getByRole("button", { name: "DEMO, Month: no move yet" })).toHaveAttribute("title", "First move on Jun 30, 2027");
   await expect(tab(page, /^Monthly/)).toHaveCount(0);
-  await page.getByTestId("watch-CHOP").click();
+  await expect(page.getByRole("button", { name: "Next: BREAKOUT" })).toBeVisible(); // nothing to check on this card
+  await pick(page, "CHOP");
   await expect(move(page)).toHaveText("You can buy");
-  await expect(bar(page)).toContainText("Broad index fund: keep it.");
-  await expect(bar(page).locator(".lights")).toHaveCount(0);
+  await expect(card(page)).toContainText("Broad index fund: keep it.");
+  await expect(card(page).locator(".game-lights")).toHaveCount(0);
 });
 
 test("the Portfolio follows the holding time", async ({ page, request }) => {
@@ -150,17 +158,5 @@ test("the Portfolio follows the holding time", async ({ page, request }) => {
   } finally {
     await save(request, "DEMO", null);
     await request.delete(`/api/positions/${id}`);
-  }
-});
-
-test("on a phone all three rounds fit", async ({ page }) => {
-  await show(page, { CHOP: "monthly", DEMO: "long" });
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
-  for (const s of ["CHOP", "DEMO", "BREAKOUT"]) {
-    await page.getByTestId(`watch-${s}`).click();
-    await expect(move(page)).toBeVisible();
-    expect((await bar(page).boundingBox())!.height).toBeLessThan(180);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   }
 });

@@ -13,6 +13,7 @@ Everything the app does today (2026-12-23), what each feature shows and where it
 - [Dashboard: watchlist and chart](#dashboard-watchlist-and-chart)
 - [Dashboard: what to do](#dashboard-what-to-do)
 - [Dashboard: news and company](#dashboard-news-and-company)
+- [Game tab](#game-tab)
 - [Analysis tab](#analysis-tab)
 - [Patterns tab](#patterns-tab)
 - [Setups tab (on trial)](#setups-tab-on-trial)
@@ -48,6 +49,7 @@ flowchart LR
 | Tab | What it is for |
 | :--- | :--- |
 | Dashboard | One symbol in detail: chart, advice, trade setup, buy plan, news, company check |
+| Game | The move for Day, Month and Year for every asset, one card at a time, with its chart |
 | Analysis | All symbols in one table, market regime, market mood, calendar |
 | Patterns | Named chart patterns on the watchlist, and the library with examples |
 | Setups | Daily search of about 3,700 US stocks for two setups on trial |
@@ -108,60 +110,15 @@ Four rules run on closed daily bars:
 
 The meaning stands as a title beside the word.
 
-- **Always at the top:** the advice for the open symbol is the first thing on every page, as a card of
-  [today's round](#todays-round). **Details** opens the full box. It is hidden behind the full-size chart.
+- **Always in view:** the move for the open symbol is directly below the menu on every page, with its Day, Month and Year move. **Details**
+  opens the full box, **Play** opens the [Game tab](#game-tab). It is hidden behind the full-size chart.
 - **Next close:** the exact prices that would change the advice, and what it would become.
 - **Holding time:** separate lines for days (broad index funds only), months and long term. For an asset
-  [held for months or years](#monthly-and-long-term-rounds) the box points to its line.
+  [held for months or years](#the-moves) the box points to its line.
 - **Read aloud:** the browser speaks the advice, the reason and what is coming up; week and month background is optional.
 - **Vertical rise warning:** a stock rose 50% or more in five days.
 - **New listings:** below 253 trading days, a separate reading of the first-day range, highs and short averages, with
   the date each rule has enough history.
-
-### Today's round
-
-The top of every page goes through the watchlist one asset at a time, with one clear move per card.
-
-| Advice | In the Portfolio | Not in the Portfolio |
-| :--- | :--- | :--- |
-| BUY / HOLD | Keep it | You can buy |
-| HOLD | Keep it | Wait |
-| WAIT | Keep it, don't buy more | Wait |
-| STAY OUT | Sell | Wait |
-
-- **Exit plan:** the move is also Sell when the price closed below the stop of a position. A reached target is mentioned.
-- **Lights:** one per daily rule with enough history; green means the rule says buy. Three quarters of them are needed for a buy.
-- **Levels:** the closes that switch the next light on or off, and how far away they are.
-- **Order:** sales, then assets whose advice changed since they were last checked, then the order of the watchlist.
-- **Got it** checks a card and opens the next one. A card opens again after the next daily close or when its advice changes. The browser
-  remembers this, so PC and phone each have their own round.
-- **Try it with pretend money** opens the practice account with the asset selected (not on phones).
-- **No move** without enough price history or while only saved prices are available; such assets are not part of the round.
-- With `PERSONAL_ADVICE=false` every card shows both cases, owned and not owned.
-- **Holding time:** assets held for months or years have [rounds of their own](#monthly-and-long-term-rounds).
-- No points, streaks, rankings or messages that push to trade.
-
-### Monthly and long-term rounds
-
-"How long do you want to hold it?" is asked once per asset. The answer puts it in one round, so it has one clear move. It is saved in
-the database, the same on PC and phone. Without an answer the asset stays in the daily round.
-
-| Round | Lights on | In the Portfolio | Not in the Portfolio |
-| :--- | :--- | :--- | :--- |
-| Monthly | 2 or 3 of 3 | Keep it | You can buy |
-| Monthly | 1 | Keep it, don't buy more | Wait |
-| Monthly | 0 | Sell | Wait |
-| Long term, broad index fund | none needed | Keep it | You can buy |
-| Long term, stock or crypto | 1 or 2 of 2 | Keep it | You can buy |
-| Long term, stock or crypto | 0 | Keep only half | Wait |
-
-- **Lights:** higher than 12 months ago, above the 10-month average, higher 6 months ago than 12 months ago. Long term uses the first two.
-- **Once a month:** both rounds open after the last trading day of the month. Prices in between change nothing.
-- **Suggestion:** long term for broad index funds, monthly for the rest, daily for assets without a year of prices.
-- **Other holding times:** a small line names what they would do. Only the chosen one counts.
-- **New assets** show the date of their first move, after a year of prices.
-- The watchlist, the Portfolio and the read-aloud summary follow the choice. Exit plans are shown for daily assets only.
-- Alerts, the daily rules and the Simulation tab stay daily. Both rules are recorded on [trial](#signals-and-models-on-trial).
 
 ### Hourly setups
 
@@ -209,6 +166,46 @@ flowchart LR
 | Results line | Within 14 days: the results date, how much the stock usually moves on such days, and the size |
 | Why did it move? | After a move of 2.5 times a normal day: results, whole market or the headlines of that day |
 | Company check | Return on capital, debt, price against profit and nine health checks (Piotroski), from SEC filings. US companies; no health checks for banks and insurers |
+
+## Game tab
+
+All assets on the left, each with its move for Day, Month and Year. On the right the open card and the chart for it: daily candles for
+Day, the last year for Month and Year.
+
+- **One card at a time:** **Got it** checks a card and opens the next one. Sales come first, then assets whose advice changed since they
+  were last checked, then the order of the watchlist.
+- **Lights** name every rule and light up when it says buy. For Day, the closes that switch the next light are shown.
+- **Result:** when every card is checked, the page lists what to sell, buy, keep and wait for.
+- **Again:** a card opens again after its next close (daily or month end) or when its advice changes. The browser remembers what was
+  checked, so PC and phone each have their own round.
+- **Keys:** → next card, ↑ and ↓ another asset, D, M and Y the holding time.
+- **Try it with pretend money** opens the practice account with the asset selected.
+- With `PERSONAL_ADVICE=false` every card shows both cases, owned and not owned.
+- No points, streaks, rankings or messages that push to trade.
+
+### The moves
+
+| Follow | Lights on | In the Portfolio | Not in the Portfolio |
+| :--- | :--- | :--- | :--- |
+| Day | 3 or 4 of 4 | Keep it | You can buy |
+| Day | 2 | Keep it | Wait |
+| Day | 1 | Keep it, don't buy more | Wait |
+| Day | 0 | Sell | Wait |
+| Month | 2 or 3 of 3 | Keep it | You can buy |
+| Month | 1 | Keep it, don't buy more | Wait |
+| Month | 0 | Sell | Wait |
+| Year, broad index fund | none needed | Keep it | You can buy |
+| Year, stock or crypto | 1 or 2 of 2 | Keep it | You can buy |
+| Year, stock or crypto | 0 | Keep only half | Wait |
+
+- **Follow one:** the choice is made once per asset and saved in the database, the same on PC and phone. Without a choice it is Day. The
+  watchlist, the Portfolio and the read-aloud summary follow it.
+- **Suggestion:** Year for broad index funds, Month for the rest, Day for assets without a year of prices.
+- **Day:** the four daily rules. The move is also Sell when the price closed below the stop of a position's exit plan.
+- **Month and Year lights:** higher than 12 months ago, above the 10-month average, higher 6 months ago than 12 months ago. Year uses the
+  first two. They are checked after the last trading day of the month; prices in between change nothing.
+- **No move** without enough prices or while only saved prices are available. A new asset shows the date of its first Month and Year move.
+- Alerts, exit plans and the Simulation tab stay daily. The Month and Year rules are recorded on [trial](#signals-and-models-on-trial).
 
 ## Analysis tab
 
@@ -316,7 +313,7 @@ None of these count in the daily advice, send alerts or appear in the public tra
 | Deep fall | Stocks and funds: buy at RSI(14) below 30, sell above 50 |
 | Combined signal | Broad index funds: two trends plus a market filter, smaller size in restless markets |
 | Extreme fear | All but crypto: buy when the VIX closes above 40, sell below 25 |
-| Monthly and long-term rounds | The rules [above](#monthly-and-long-term-rounds), for every watched asset. They are shown as advice only when that holding time is chosen |
+| Month and Year moves | The rules [above](#the-moves), for every watched asset. They are shown as advice only when that holding time is chosen |
 | Setups | Breakouts and episodic pivots, see [above](#setups-tab-on-trial) |
 | Model portfolios | All Weather, Permanent Portfolio, dual momentum, hybrid allocation |
 | News score | Saves headlines and their score daily, to test later if they say anything about prices |
@@ -395,8 +392,8 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Watchlist | `services/watchlist.py`, `services/quotes.py` | `/api/watchlist` | `Watchlist.tsx` |
 | Chart, indicators, currency | `core/indicators.py`, `services/fx.py` | `/api/candles` | `TradingChart.tsx` |
 | Drawings | `main.py` | `/api/drawings` | `chart/drawings.ts` |
-| Today's round | uses `services/analysis.py`, `services/positions.py` | `/api/analysis`, `/api/positions` | `AdviceBar.tsx`, `src/round.ts` |
-| Monthly and long-term rounds | `core/holding.py`, `services/holding.py`, `services/watchlist.py` | `/api/holding-time`, part of `/api/analysis` | `AdviceBar.tsx`, `src/round.ts` |
+| Game, line below the menu | uses `services/analysis.py`, `services/positions.py` | `/api/analysis`, `/api/positions` | `Game.tsx`, `AdviceBar.tsx`, `src/round.ts` |
+| Month and Year moves | `core/holding.py`, `services/holding.py`, `services/watchlist.py` | `/api/holding-time`, part of `/api/analysis` | `Game.tsx`, `src/round.ts` |
 | Daily advice | `core/strategies.py`, `services/analysis.py` | `/api/strategies`, `/api/analysis` | `VerdictBox.tsx`, `TechnicalAnalysis.tsx`, `Analysis.tsx` |
 | Hourly setups | `core/playbook.py`, `core/risk_engine.py`, `pipeline.py` | `/api/signals`, `/api/checks` | `SignalPanel.tsx`, `PlaybookChecks.tsx` |
 | News check of a setup | `agents/news_check.py`, `agents/forensic_auditor.py` | part of `/api/signals` | `SignalPanel.tsx` |

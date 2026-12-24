@@ -20,6 +20,7 @@ import { advice, buildRounds, loadChecked, openAfter, saveChecked } from "./roun
 import AdviceBar from "./components/AdviceBar";
 import AlertFeed from "./components/AlertFeed";
 import Analysis from "./components/Analysis";
+import Game from "./components/Game";
 import Guide from "./components/Guide";
 import Performance from "./components/Performance";
 import Portfolio from "./components/Portfolio";
@@ -57,10 +58,11 @@ const NOTIFY_TITLE: Record<NotifyState, string> = {
 const STATUS_POLL_MS = 30_000;
 const SOURCE_NAME: Record<string, string> = { stock: "Stocks and funds", crypto: "Crypto" };
 
-type Tab = "dashboard" | "analysis" | "patterns" | "setups" | "portfolio" | "simulation" | "performance" | "guide" | "users";
+type Tab = "dashboard" | "game" | "analysis" | "patterns" | "setups" | "portfolio" | "simulation" | "performance" | "guide" | "users";
 
 const TABS: [Tab, string][] = [
   ["dashboard", "Dashboard"],
+  ["game", "Game"],
   ["analysis", "Analysis"],
   ["patterns", "Patterns"],
   ["setups", "Setups"],
@@ -87,6 +89,7 @@ export default function App({ account }: { account?: AppAccount }) {
   const [holdings, setHoldings] = useState<PositionRow[]>([]);
   const [ownKnown, setOwnKnown] = useState<boolean | null>(null); // null: holdings not loaded; false: no advice about them
   const [checked, setChecked] = useState(loadChecked);
+  const [gameStart, setGameStart] = useState<Holding>();
   const [practiceSymbol, setPracticeSymbol] = useState<string>();
   const [tourOpen, setTourOpen] = useState(() => !localStorage.getItem(TOUR_DONE_KEY));
   const [selected, setSelected] = useState<string | null>(null);
@@ -190,6 +193,7 @@ export default function App({ account }: { account?: AppAccount }) {
   const openTab = (id: Tab) => {
     setTab(id);
     setPracticeSymbol(undefined);
+    setGameStart(undefined);
     setChartView("1d");
   };
   const [chartView, setChartView] = useState<PatternPeriod>("1d");
@@ -263,30 +267,27 @@ export default function App({ account }: { account?: AppAccount }) {
   const itemSource = status[item?.asset_class === "CRYPTO" ? "crypto" : "stock"];
   const saved = itemSource?.ok === false;
 
+  const chart = (view: PatternPeriod) =>
+    selected && (
+      <TradingChart
+        symbol={selected}
+        name={item?.name}
+        record={item?.last ?? null}
+        currency={item?.currency}
+        saved={saved}
+        reloadKey={reloads}
+        newsKey={newsMarks}
+        openWith={view}
+      />
+    );
+  const openPractice = () => {
+    setPracticeSymbol(selected ?? undefined);
+    setTab("simulation");
+  };
+
   return (
     <div className="app">
       <div className="top">
-        {selected && (
-          <AdviceBar
-            symbol={selected}
-            row={analysis[selected]}
-            loading={Object.keys(analysis).length === 0}
-            holdings={own}
-            holding={holdingOf[selected] ?? null}
-            rounds={rounds}
-            onHolding={chooseHolding}
-            onSelect={(symbol) => {
-              chosen.current = true;
-              setSelected(symbol);
-            }}
-            onOpen={openAdvice}
-            onPractice={() => {
-              setPracticeSymbol(selected);
-              setTab("simulation");
-            }}
-            onChecked={checkCard}
-          />
-        )}
         <header>
           <div className="brand">
             Trader<span>z</span>
@@ -330,6 +331,22 @@ export default function App({ account }: { account?: AppAccount }) {
             </div>
           )}
         </header>
+        {selected && tab !== "game" && (
+          <AdviceBar
+            symbol={selected}
+            row={analysis[selected]}
+            loading={Object.keys(analysis).length === 0}
+            holdings={own}
+            holding={holdingOf[selected] ?? null}
+            rounds={rounds}
+            onOpen={openAdvice}
+            onGame={(holding) => {
+              setGameStart(holding);
+              setTab("game");
+              window.scrollTo({ top: 0 });
+            }}
+          />
+        )}
         {down.length > 0 && (
           <div className="offline" role="alert" data-testid="offline">
             <b>No connection to the price sources. These are saved prices, not current ones.</b>{" "}
@@ -365,18 +382,7 @@ export default function App({ account }: { account?: AppAccount }) {
           </aside>
           <section className="col center">
             <TodayBanner refreshKey={refreshKey} today={config?.today ?? new Date().toISOString().slice(0, 10)} />
-            {selected && (
-              <TradingChart
-                symbol={selected}
-                name={item?.name}
-                record={item?.last ?? null}
-                currency={item?.currency}
-                saved={saved}
-                reloadKey={reloads}
-                newsKey={newsMarks}
-                openWith={chartView}
-              />
-            )}
+            {chart(chartView)}
             {selected && <TechnicalAnalysis
                 key={`ta-${reloads}`}
                 symbol={selected}
@@ -400,6 +406,27 @@ export default function App({ account }: { account?: AppAccount }) {
             {selected && <CompanyCheck key={`company-${reloads}`} symbol={selected} />}
           </aside>
         </main>
+      ) : tab === "game" ? (
+        selected && (
+          <Game
+            items={watchlist}
+            rows={analysis}
+            holdings={own}
+            holdingOf={holdingOf}
+            rounds={rounds}
+            selected={selected}
+            start={gameStart}
+            chart={chart}
+            onSelect={(symbol) => {
+              chosen.current = true;
+              setSelected(symbol);
+            }}
+            onHolding={chooseHolding}
+            onDetails={openAdvice}
+            onPractice={openPractice}
+            onChecked={checkCard}
+          />
+        )
       ) : tab === "analysis" ? (
         <Analysis refreshKey={refreshKey} holdingOf={holdingOf} onOpenChart={openChart} />
       ) : tab === "patterns" ? (
