@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-traderz}   # set in .env next to this file
       POSTGRES_DB: traderz
     ports:
-      - "127.0.0.1:${DB_PORT:-8502}:5432"   # local access only (psql, running the backend outside Docker)
+      - "${DB_BIND:-127.0.0.1}:${DB_PORT:-8502}:5432"   # this computer only; DB_BIND=0.0.0.0 in .env lets other devices connect
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

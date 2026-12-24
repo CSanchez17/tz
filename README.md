@@ -79,7 +79,7 @@ flowchart LR
 - One image: the dashboard is built in a Node stage and served by FastAPI; the app runs as a non-root user with a health check.
 - `DATABASE_URL` is set by compose to the `db` service; app settings come from `backend/.env`.
 - Ports (range 8500-8599 reserved for this stack): app 8500, PostgreSQL 8502 (localhost only), Vite dev server 8501,
-  Playwright test server 8503. Override with `APP_PORT` / `DB_PORT`.
+  Playwright test server 8503. Override with `APP_PORT` / `DB_PORT`. `DB_BIND=0.0.0.0` in `.env` next to `docker-compose.yml` opens the database port to other devices.
 - Database password: `powershell -ExecutionPolicy Bypass -File set-db-password.ps1` sets a new random one, saves it as
   `DB_PASSWORD` in `.env` next to `docker-compose.yml` and in `credentials.txt` (both ignored by git), and redeploys.
   Without it the password is `traderz`.
