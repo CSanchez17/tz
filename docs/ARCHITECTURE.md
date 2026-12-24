@@ -315,6 +315,16 @@ Extreme fear (`core/extreme_fear.py`, `test_extreme_fear`, everything except cry
 when it closes below 25. Exchanges outside the US close before the VIX does, so their assets use its close of the day before.
 A buy missed while the app was off is still recorded for five trading days.
 
+Dip trade (`core/dip.py`, `test_dip_half` and `test_dip_full`, symbols in `dip.SYMBOLS`):
+
+- signal: the 10-day change and the move from open to close are both in the lowest quarter of the last 750 days;
+- buy: limit order for the next session, half or one average daily range (14 days) below the close;
+- sell: first close more than 0.2% above the buy price, else the close of the fifth trading day.
+
+Trades are stored at the order price, not at the close. A sale is stamped 12 hours after the start of its day, because a
+trade can open and close on one day. Days missed while the app was off are filled in from the daily bars; signals before
+2026-12-24 are never recorded.
+
 The news score (`services/news_scores.py`, table `news_scores`) saves the headlines of the last 24 hours per symbol at the
 first scan of each day, with their good and warning counts from `news_check`. Nothing reads it yet; it is for a later test.
 

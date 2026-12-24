@@ -233,6 +233,8 @@ export interface AnalysisRow {
   test_signal?: { in_position: boolean; started: boolean; since: string | null; rsi: number } | null;
   /** Combined signal on trial, broad index funds only; not part of the advice. `share` of the planned amount, 0 to 1. */
   combined_test?: { share: number; text: string } | null;
+  /** Dip trade on trial, five US assets only: its open order or trade. Null when there is none; not part of the advice. */
+  dip_test?: string | null;
 }
 
 export interface BacktestStats {

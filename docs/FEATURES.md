@@ -313,6 +313,7 @@ None of these count in the daily advice, send alerts or appear in the public tra
 | Deep fall | Stocks and funds: buy at RSI(14) below 30, sell above 50 |
 | Combined signal | Broad index funds: two trends plus a market filter, smaller size in restless markets |
 | Extreme fear | All but crypto: buy when the VIX closes above 40, sell below 25 |
+| Dip trade | Apple, Microsoft, Nvidia, SPY and QQQ: after a weak 10 days and a weak day, a limit order below the close for the next session; sold at the first close in profit or after 5 trading days. Two limit depths. The Analysis tab shows the open order or trade |
 | Month and Year moves | The rules [above](#the-moves), for every watched asset. They are shown as advice only when that holding time is chosen |
 | Setups | Breakouts and episodic pivots, see [above](#setups-tab-on-trial) |
 | Model portfolios | All Weather, Permanent Portfolio, dual momentum, hybrid allocation |

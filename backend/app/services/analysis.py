@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 
 from app.config import BROAD_INDEX, AssetClass, symbol_info
-from app.core import combined, setups, young_listing
+from app.core import combined, dip, setups, young_listing
 from app.core.strategies import STRATEGIES, by_holding_time, current_states, deep_fall_state, events, verdict
 from app.services import holding
 from app.services.market_hours import session_after
@@ -56,6 +56,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "strategies": states,
         "test_signal": deep_fall_state(daily, asset_class),
         "combined_test": _combined_test(symbol, daily),
+        "dip_test": dip.state(symbol, daily),
         "events": events(daily),
     }
 

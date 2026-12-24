@@ -21,7 +21,7 @@ from app import auth, scanner
 from app.agents import news_tone
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
-from app.core import brief, buy_plan, chart_commentary, chart_read, combined, extreme_fear, holding, paper, pattern_library, strategies
+from app.core import brief, buy_plan, chart_commentary, chart_read, combined, dip, extreme_fear, holding, paper, pattern_library, strategies
 from app.core.holding import Holding
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
@@ -718,7 +718,7 @@ def list_smart_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_
 
 # paper record only
 ON_TRIAL = {strategies.DEEP_FALL.id: strategies.DEEP_FALL.name, combined.ID: combined.NAME, extreme_fear.ID: extreme_fear.NAME,
-            **holding.NAMES}
+            **dip.NAMES, **holding.NAMES}
 
 
 @app.get("/api/alerts")

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.agents import forensic_auditor
 from app.agents.triage import triage
 from app.config import BROAD_INDEX, AssetClass, settings
-from app.core import combined, extreme_fear
+from app.core import combined, dip, extreme_fear
 from app.core.holding import ID_LONG, ID_MONTHLY
 from app.core.indicators import add_features
 from app.core.outcome import simulate
@@ -123,6 +123,29 @@ def record_extreme_fear(db: Session, symbol: str, asset_class: AssetClass) -> No
     _record(db, extreme_fear.ID, symbol, asset_class, daily, "SELL" if is_open else "BUY", f"Test signal, not advice. VIX {st['vix']}.")
 
 
+def record_dip(db: Session, symbol: str, asset_class: AssetClass) -> None:
+    """Record the dip trade on trial for the paper record; it sends no alert.
+
+    The rule is fixed, so days missed while the app was off are filled in from the daily bars.
+    """
+    if symbol not in dip.SYMBOLS:
+        return
+    daily = get_bars(symbol, asset_class, "1d", 1500)
+    if len(daily) < dip.MIN_BARS:
+        return
+    for sid, depth in dip.DEPTHS.items():
+        last = _last_record(db, sid, symbol)
+        known = (last.action, _utc(last.bar_ts), last.price) if last is not None else None
+        for e in dip.replay(daily, depth, known)[0]:
+            _record(db, sid, symbol, asset_class, daily, e["action"], f"Test signal, not advice. {e['text']}",
+                    at=(e["ts"].to_pydatetime(), e["price"]))
+
+
+def _utc(ts: datetime) -> pd.Timestamp:
+    t = pd.Timestamp(ts)
+    return t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+
+
 def record_holding_rules(db: Session, symbol: str, asset_class: AssetClass) -> None:
     """Record the monthly and the long-term rule for the paper record; they send no alert.
 
@@ -148,16 +171,18 @@ def _last_record(db: Session, strategy: str, symbol: str) -> StrategyAlert | Non
 
 def _record(
     db: Session, strategy: str, symbol: str, asset_class: AssetClass, daily: pd.DataFrame, action: str, guidance: str,
-    share: float | None = None,
+    share: float | None = None, at: tuple[datetime, float] | None = None,
 ) -> None:
+    """`at` is the time and price of the pretend trade; without it, the latest close."""
+    ts, price = at or (daily.index[-1].to_pydatetime(), float(daily["close"].iloc[-1]))
     db.add(
         StrategyAlert(
             strategy=strategy,
             symbol=symbol,
             asset_class=asset_class,
-            bar_ts=daily.index[-1].to_pydatetime(),
+            bar_ts=ts,
             action=action,
-            price=float(daily["close"].iloc[-1]),
+            price=price,
             share=share,
             guidance=guidance,
         )

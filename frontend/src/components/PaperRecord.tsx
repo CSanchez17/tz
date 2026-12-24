@@ -25,10 +25,11 @@ export default function PaperRecord() {
       <p className="muted small">
         Every BUY and SELL alert the app gives is recorded here as a pretend trade at that day's close, with costs. No
         money is used. After a few months this shows whether following the alerts would really have made money. Aim for
-        at least 200 closed trades or 3 months before trusting it with real money. Five signals
+        at least 200 closed trades or 3 months before trusting it with real money. Six signals
         are on trial, only recorded here, and do not change the daily advice: "Deep fall (test)" for stocks and ETFs, "Combined
         signal (test)" for broad index funds, which often buys only part of the planned amount, and "Extreme fear (test)"
-        for stocks, ETFs and indices, which buys when the VIX closes above 40 and sells when it closes below 25. "Monthly round (test)" and "Long-term round (test)" are the rules behind the
+        for stocks, ETFs and indices, which buys when the VIX closes above 40 and sells when it closes below 25. "Dip trade (test)" buys
+        a short drop in Apple, Microsoft, Nvidia, SPY and QQQ with a limit order, at two depths. "Monthly round (test)" and "Long-term round (test)" are the rules behind the
         rounds for assets held for months or years.
       </p>
       {error && <p className="error">{error}</p>}

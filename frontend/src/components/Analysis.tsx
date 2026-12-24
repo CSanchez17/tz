@@ -138,6 +138,11 @@ export default function Analysis({ refreshKey, holdingOf, onOpenChart }: Props) 
                                   Test: deep fall
                                 </span>
                               )}
+                              {r.dip_test && (
+                                <span className="today-marker muted" title="A signal on trial. It is not part of the advice.">
+                                  Test: dip trade
+                                </span>
+                              )}
                             </td>
                             <td className="wide-only" data-testid={`news-${r.symbol}`}>
                               <SignalBadge signal={news[r.symbol]} />
@@ -200,6 +205,12 @@ export default function Analysis({ refreshKey, holdingOf, onOpenChart }: Props) 
                                 <li>
                                   <span className="badge">TEST</span> <strong>Combined signal:</strong>{" "}
                                   <span className="num">{r.combined_test.text} On trial, not part of the advice above.</span>
+                                </li>
+                              )}
+                              {r.dip_test && (
+                                <li>
+                                  <span className="badge">TEST</span> <strong>Dip trade:</strong>{" "}
+                                  <span className="num">{r.dip_test} On trial, not part of the advice above.</span>
                                 </li>
                               )}
                             </ul>

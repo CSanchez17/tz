@@ -111,6 +111,7 @@ Full list of features: [FEATURES.md](FEATURES.md).
 | Deep-fall trial | Enough live trades to judge the signal before it can become part of the advice | Started 2026-12-22; one or two trades per stock and year, so a longer watchlist gives an answer sooner |
 | Combined-signal trial | See whether it also beats the verdict on broad index funds with new prices | Started 2026-12-22; it trades rarely, so expect years, not months, for a clear answer |
 | Extreme-fear trial | See whether buying after a VIX close above 40 pays with new prices | Started 2026-12-22; only 11 cases since 1998, so it can stay empty for years |
+| Dip-trade trial | See whether both limit depths keep winning with new prices | Started 2026-12-24; about 45 trades a year at half a range and 20 at a full range, over five assets that often fall together |
 | Setups trial | Judge breakouts and episodic pivots after 200 closed trades each: keep one only if it averages more than +0.10 R and beats random stocks of the same days | Started 2026-12-22; about 7 months for pivots and a year for breakouts. Opening-range alerts only after that |
 | News-score trial | Save each asset's headlines and their score every day, then test whether they say anything about later prices | Started 2026-12-22; judge after at least six months |
 | Model portfolios | See how four portfolios of well-known investors do against the S&P 500 with new prices | Starts with the first run; they differ most in a falling market, so expect years |
@@ -170,6 +171,10 @@ January 2000 to December 2026 for the 126 markets with prices for the whole time
 - 52 chart patterns on 116 markets, daily prices since 2000: 83,900 confirmed shapes reached their textbook target within 60 days in
   43.5% of the cases, random days with the same target and stop in 43.6%. The same on hourly (43.6% and 43.6%) and weekly prices
   (44.9% and 44.0%). No pattern with enough cases stood out, so patterns are information only.
+- Trades per asset, about 20 million combinations of signal, order and exit: only buying a short drop with a limit order kept
+  winning on later years. Chosen on 1995-2019; Apple, Microsoft, Nvidia, SPY and QQQ 2020-2026: 324 trades, 82% won, 0.77% per
+  trade after 0.1% costs, worst trade -20%. With a full range as limit: 157 trades, 87%, 1.47%. It failed on EUNL.DE, SXR8.DE,
+  Bitcoin and Ethereum. Hourly trades, short selling and signals for one to six months gave nothing reliable. On trial.
 - All collected markets are used up as test data. Only new live trades can confirm a rule.
 
 ## Monetization path
