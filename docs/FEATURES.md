@@ -182,10 +182,10 @@ Day, the last year for Month and Year.
 - **Again:** a card opens again after its next close (daily or month end) or when its advice changes. The browser remembers what was
   checked, so PC and phone each have their own round.
 - **Keys:** → next card, ↑ and ↓ another asset, D, M and Y the holding time.
-- **Credits:** 10,000 of pretend money in the base currency. Every card can buy, sell half and sell all; the account's worth and result
+- **Credits:** 12,000 of pretend money in the base currency. Every card can buy, sell half and sell all; the account's worth and result
   stand above the list.
-- **Auto mode** (off at first): the app trades the credits by the move followed for each asset. "You can buy" buys an equal part of the
-  account, "Sell" sells everything, "Keep only half" sells half once. It checks right away and every 15 minutes, and trades only while
+- **Auto mode** (off at first): the app trades the credits by the move followed for each asset. "You can buy" buys for 1,000,
+  "Sell" sells everything, "Keep only half" sells half once. It checks right away and every 15 minutes, and trades only while
   the exchange is open. The exit plan does not count. What was bought by hand is sold by the same moves, and trading by hand is off.
 - **Trades** lists what the credits are in and every trade: when, price, result, who made it and why.
 - With `PERSONAL_ADVICE=false` every card shows both cases, owned and not owned.
@@ -278,7 +278,7 @@ Only pretend money; no order goes to a broker. Every asset on the watchlist take
 
 | Feature | What it does |
 | :--- | :--- |
-| Your trades | The credits of the [Game tab](#game-tab): buy and sell by hand with 10,000 of the base currency at the latest hourly price; shows cash, holdings and the result of each sale |
+| Your trades | The credits of the [Game tab](#game-tab): buy and sell by hand with 12,000 of the base currency at the latest hourly price; shows cash, holdings and the result of each sale |
 | The app trades | 1,000 per watched asset and holding time, traded by the Day, Month and Year moves, with every trade and next to buying and holding |
 
 ## Performance tab

@@ -1,6 +1,6 @@
 """Auto mode of the practice account: the app trades the pretend money by the move the user follows for each asset.
 
-It buys an equal part of the account at BUY / HOLD, sells everything at STAY OUT, sells half once at KEEP HALF and does
+It buys for 1,000 of the base currency at BUY / HOLD, sells everything at STAY OUT, sells half once at KEEP HALF and does
 nothing in between. An asset is traded while its exchange is open. What the user bought by hand is sold by the same moves.
 No order goes to a broker.
 """
@@ -22,6 +22,7 @@ from app.services.simulation import HALF, advice, tradable
 
 log = logging.getLogger(__name__)
 PERIOD = {"daily": "Day", "monthly": "Month", "long": "Year"}
+PER_ASSET = 1_000.0
 MIN_PART = 0.5  # of the planned amount: with less free money it waits instead of buying crumbs
 _lock = threading.Lock()  # one run at a time, so no asset is bought twice
 
@@ -78,10 +79,10 @@ def _follow(db: Session, user: User) -> None:
     if not buys:
         return
     account = practice.overview(db, user.id)
-    cash, part = account["cash"], account["total"] / len(watched)
+    cash = account["cash"]
     values = {h["symbol"]: h["value"] or h["cost"] for h in account["holdings"]}
     for symbol, reason in buys:
-        wanted = part - values.get(symbol, 0.0)
+        wanted = PER_ASSET - values.get(symbol, 0.0)
         amount = round(min(wanted, cash), 2)
         if amount >= max(wanted * MIN_PART, 1.0) and trade(symbol, "BUY", amount, None, reason):
             cash -= amount

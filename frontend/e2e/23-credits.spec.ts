@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const total = async (page: Page) => Number((await page.getByTestId("credits-total").innerText()).replace(",", ""));
 const trades = (page: Page) => page.getByRole("list", { name: "All trades" }).getByRole("listitem");
 const pick = (page: Page, symbol: string) => page.getByTestId(`game-${symbol}`).getByRole("button", { name: symbol }).first().click();
 
@@ -38,7 +37,6 @@ test("auto mode trades by the moves the user follows, and hand trading is off", 
   await pick(page, "BREAKOUT");
   const auto = page.getByRole("switch", { name: "Auto mode" });
   await expect(auto).toHaveAttribute("aria-checked", "false");
-  const part = (await total(page)) / 4; // four assets on the list
   await auto.click();
   await expect(auto).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("trade-box")).toContainText("Auto mode follows Day here.");
@@ -48,7 +46,7 @@ test("auto mode trades by the moves the user follows, and hand trading is off", 
   await expect(held).toHaveCount(2); // DEMO and BREAKOUT say buy; CHOP waits, the coin is a sell
   await expect(trades(page).nth(0)).toContainText("App, Day: ");
   const { trades: made } = await (await request.get("/api/practice")).json();
-  expect(made[0].amount).toBeCloseTo(part, 0);
+  expect(made[0].amount).toBe(1000);
 
   const refused = await request.post("/api/practice/trades", { data: { symbol: "DEMO", side: "BUY", amount: 10 } });
   expect(refused.status()).toBe(409);

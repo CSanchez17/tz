@@ -41,13 +41,13 @@ def m(monkeypatch):
         yield m
 
 
-def test_off_until_switched_on_and_buys_an_equal_part_once(m):
+def test_off_until_switched_on_and_buys_for_1000_once(m):
     m.action["AAPL"] = "BUY / HOLD"
     auto_trade.run()
     assert m.view()["auto"] is False and m.trades() == []
     m.switch(True)
     auto_trade.run()
-    assert m.view()["auto"] is True and m.trades() == [("AAPL", "BUY", 2500)]
+    assert m.view()["auto"] is True and m.trades() == [("AAPL", "BUY", 1000)]
     assert m.view()["trades"][0]["reason"] == "Day: rules"
     m.action["AAPL"] = "STAY OUT"
     m.switch(False)
@@ -56,14 +56,14 @@ def test_off_until_switched_on_and_buys_an_equal_part_once(m):
 
 
 def test_sells_first_and_uses_the_money_for_the_next_buy(m):
-    practice.trade(m.db, 1, "NVDA", "STOCK", "BUY", 10_000, None)
+    practice.trade(m.db, 1, "NVDA", "STOCK", "BUY", 12_000, None)
     m.action |= {"AAPL": "BUY / HOLD", "NVDA": "HOLD"}
     m.switch(True)
     assert len(m.trades()) == 1  # no free money: no crumbs, tried again later
     m.action["NVDA"] = "STAY OUT"
     auto_trade.run()
     assert [t[:2] for t in m.trades()] == [("NVDA", "BUY"), ("NVDA", "SELL"), ("AAPL", "BUY")]
-    assert m.trades()[2][2] == pytest.approx(2498.5, abs=0.1)
+    assert m.trades()[2][2] == 1000
 
 
 def test_year_sells_half_once_and_fills_up_again(m):
@@ -73,12 +73,12 @@ def test_year_sells_half_once_and_fills_up_again(m):
     m.long["AAPL"] = "KEEP HALF"
     auto_trade.run()
     auto_trade.run()
-    assert [t[1] for t in m.trades()] == ["BUY", "SELL"] and m.view()["holdings"][0]["value"] == pytest.approx(1250, abs=1)
+    assert [t[1] for t in m.trades()] == ["BUY", "SELL"] and m.view()["holdings"][0]["value"] == pytest.approx(500, abs=1)
     m.long["AAPL"] = "BUY / HOLD"
     auto_trade.run()
     auto_trade.run()
     assert [t[1] for t in m.trades()] == ["BUY", "SELL", "BUY"]
-    assert m.view()["holdings"][0]["value"] == pytest.approx(2500, abs=2)
+    assert m.view()["holdings"][0]["value"] == pytest.approx(1000, abs=2)
 
 
 def test_waits_for_the_exchange_and_sells_assets_off_the_watchlist(m):

@@ -18,7 +18,7 @@ from app.services.market_provider import get_bars
 from app.services.positions import to_base
 from app.services.quotes import quotes
 
-START_VALUE = 10_000.0
+START_VALUE = 12_000.0  # 1,000 for each asset of the default watchlist
 SPLIT = 0.05  # a saved daily close that moved by more: the source re-based its prices after a split
 _lock = threading.Lock()  # two quick clicks must not spend the same money twice
 

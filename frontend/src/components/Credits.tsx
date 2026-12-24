@@ -27,7 +27,7 @@ export function CreditsBar({ account }: { account: Account }) {
         <i aria-hidden="true" /> Auto mode
       </button>
       {data?.auto && (
-        <small className="muted">The app trades by the move you follow, an equal part for each asset, while its exchange is open.</small>
+        <small className="muted">The app trades by the move you follow, 1,000 for each asset, while its exchange is open.</small>
       )}
       {error && <small className="error" role="alert">{error}</small>}
     </div>

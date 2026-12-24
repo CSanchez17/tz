@@ -495,7 +495,7 @@ def delete_position(position_id: int, db: Session = Depends(get_db), uid: int = 
 
 @app.get("/api/practice")
 def practice_account(db: Session = Depends(get_db), uid: int = UserId) -> dict:
-    """The user's own pretend trades with 10,000 of pretend money."""
+    """The user's own pretend trades with 12,000 of pretend money."""
     return practice.overview(db, uid)
 
 

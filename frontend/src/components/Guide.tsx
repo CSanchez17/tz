@@ -121,8 +121,8 @@ export default function Guide({ onStartTour }: Props) {
             when the price rises, not when it falls. For an asset in your Portfolio, Day also shows the stop and targets of your exit
             plan; a close below that stop already means sell.
             <br />
-            <b>Credits and auto mode:</b> play with 10,000 of pretend money. Buy and sell on each card, or turn on Auto mode: the app then
-            trades your credits by the move you follow for each asset, with an equal part for each, while its exchange is open. While it is
+            <b>Credits and auto mode:</b> play with 12,000 of pretend money. Buy and sell on each card, or turn on Auto mode: the app then
+            trades your credits by the move you follow for each asset, with 1,000 for each, while its exchange is open. While it is
             on, you cannot trade yourself; what you bought before is sold by the same moves. "Trades" lists every trade, who made it and
             why. No order goes to a broker.
             <br />

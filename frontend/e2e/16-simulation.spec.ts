@@ -22,7 +22,7 @@ test.describe("simulation with 1,000 per asset", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Simulation" }).click();
     const card = page.getByRole("region", { name: "Your trades" });
-    await expect(card.getByTestId("practice-cash")).toHaveText("10,000.00");
+    await expect(card.getByTestId("practice-cash")).toHaveText("12,000.00");
     const form = card.getByRole("form", { name: "Buy with pretend money" });
     await form.getByLabel("Asset").selectOption("DEMO");
     await form.getByLabel("Amount in EUR").fill("20000");
@@ -30,13 +30,13 @@ test.describe("simulation with 1,000 per asset", () => {
     await expect(card).toContainText("Not enough pretend money");
     await form.getByLabel("Amount in EUR").fill("2000");
     await form.getByRole("button", { name: "Buy" }).click();
-    await expect(card.getByTestId("practice-cash")).toHaveText("8,000.00");
+    await expect(card.getByTestId("practice-cash")).toHaveText("10,000.00");
     await expect(card).not.toContainText("Not enough pretend money");
     await card.getByRole("button", { name: "Sell half of DEMO" }).click();
-    await expect(card.getByTestId("practice-cash")).toHaveText("8,999.40");
+    await expect(card.getByTestId("practice-cash")).toHaveText("10,999.40");
     await card.getByRole("button", { name: "Sell all of DEMO" }).click();
     await expect(card.getByTestId("practice-DEMO")).toHaveCount(0);
-    await expect(card.getByTestId("practice-total")).toHaveText("9,998.80");
+    await expect(card.getByTestId("practice-total")).toHaveText("11,998.80");
     await expect(card.getByRole("table", { name: "Your pretend trades" }).locator("tbody tr")).toHaveCount(3);
   });
 
