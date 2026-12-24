@@ -47,11 +47,8 @@ export function useDrawings({ chart, series, container, symbol, timeframe, data,
     s.attachPrimitive(p);
     prim.current = p;
     return () => {
-      try {
-        s.detachPrimitive(p);
-      } catch {
-        // the chart was removed first
-      }
+      // Detaching after the chart was removed makes it draw once more, on a canvas that is gone.
+      if (series.current === s) s.detachPrimitive(p);
       prim.current = null;
     };
   }, [series]);

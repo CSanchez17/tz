@@ -147,4 +147,15 @@ test.describe("chart tools", () => {
     await page.getByTestId("chart").click({ position: { x: 300, y: 200 } });
     await expect(menu).toBeHidden();
   });
+
+  test("leaving the dashboard logs no chart error", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/");
+    await expect(page.getByTestId("chart")).not.toHaveAttribute("data-candles", "0");
+    await page.getByRole("button", { name: "Guide" }).click();
+    await expect(page.getByRole("main", { name: "Guide" })).toBeVisible();
+    await page.waitForTimeout(300); // the error came with the next drawn frame
+    expect(errors).toEqual([]);
+  });
 });

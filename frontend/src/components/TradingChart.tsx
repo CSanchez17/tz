@@ -272,7 +272,10 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     patternTitles.current = createSeriesMarkers(candles.current, []);
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     chart.current = c;
-    return () => c.remove();
+    return () => {
+      c.remove();
+      candles.current = null; // tells the drawings that there is nothing left to detach from
+    };
   }, []);
 
   const draw = useDrawings({ chart, series: candles, container, symbol, timeframe, data, fx, tool, setTool });
