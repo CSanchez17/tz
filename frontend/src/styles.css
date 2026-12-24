@@ -509,6 +509,11 @@ button.link:hover:not(:disabled) { text-decoration: underline; }
   .analysis-table .wide-only { display: none; }
   .analysis-table th, .analysis-table td { padding: 8px 5px; }
   .analysis-table .today-marker { white-space: normal; margin-left: 0; }
+  .allocation-table tr { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) 72px; align-items: center; gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .allocation-table th, .allocation-table td, .allocation-table td.advice { padding: 0; border: 0; max-width: none; min-width: 0; }
+  .allocation-table th:last-child { display: none; }
+  .allocation-table td.advice { grid-column: 1 / -1; text-align: left; }
+  .allocation-table input { width: 100%; }
   .positions-table thead, .positions-table td:empty { display: none; }
   .positions-table, .positions-table tbody { display: block; }
   .positions-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }

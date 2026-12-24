@@ -32,7 +32,7 @@ test("the Analysis table comes first and shows the advice without scrolling side
   expect(await table.locator("..").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-test("positions show profit or loss and advice without scrolling sideways", async ({ page, request }) => {
+test("positions and the allocation fit without scrolling sideways", async ({ page, request }) => {
   const { id } = await (await request.post("/api/positions", { data: { symbol: "DEMO", quantity: 10, entry_price: 100 } })).json();
   try {
     await page.goto("/");
@@ -40,8 +40,16 @@ test("positions show profit or loss and advice without scrolling sideways", asyn
     const row = page.getByTestId("position-DEMO");
     await expect(row).toContainText("Keep it. Sell only at STAY OUT.");
     const table = page.getByRole("table", { name: "Positions" });
-    expect(await table.locator("..").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    const allocation = page.getByRole("table", { name: "Allocation" });
+    await allocation.getByLabel("Target % for DEMO").fill("40");
+    await allocation.getByLabel("Target % for DEMO").press("Enter");
+    await expect(allocation).toContainText("Over target by");
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const t of [table, allocation]) {
+      expect(await t.locator("..").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    }
   } finally {
+    await request.put("/api/targets", { data: { symbol: "DEMO", weight_pct: null } });
     await request.delete(`/api/positions/${id}`);
   }
 });
