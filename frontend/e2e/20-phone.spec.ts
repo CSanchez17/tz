@@ -45,3 +45,16 @@ test("positions show profit or loss and advice without scrolling sideways", asyn
     await request.delete(`/api/positions/${id}`);
   }
 });
+
+for (const [width, height] of [[863, 360], [915, 412], [1024, 768], [1190, 800], [1281, 800]]) {
+  test(`nothing is cut off at the right edge at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.getByTestId("chart")).not.toHaveAttribute("data-candles", "0");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    for (const name of ["Guide", "Scan now"]) {
+      const box = (await page.getByRole("button", { name }).boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+  });
+}

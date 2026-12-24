@@ -40,7 +40,10 @@ header { height: var(--header); display: flex; align-items: center; gap: 12px; p
 .dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
 footer { height: var(--footer); display: flex; align-items: center; padding: 0 16px; color: #5b6577; font-size: 12px; border-top: 1px solid var(--border); }
 .error { margin: 10px 16px 0; padding: 8px 12px; border: 1px solid #7f1d1d; background: #2a0f12; color: #fca5a5; border-radius: 8px; }
-.offline { position: sticky; top: var(--header); z-index: 9; padding: 8px 16px; border-bottom: 1px solid #5c4410; background: #3a2a06; color: #fbbf24; }
+/* Header and connection warning stay in view together, however many rows the header takes. */
+.top { position: sticky; top: 0; z-index: 10; }
+.top header { position: static; }
+.offline { padding: 8px 16px; border-bottom: 1px solid #5c4410; background: #3a2a06; color: #fbbf24; }
 
 .quote .badge.saved { margin-left: 6px; }
 
@@ -124,11 +127,12 @@ summary { cursor: pointer; }
 
 /* Responsive */
 @media (max-width: 1280px) {
+  header { flex-wrap: wrap; height: auto; min-height: var(--header); padding: 8px 16px; }
   .grid { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(420px, 1fr) auto; height: auto; }
   .grid > .right { grid-column: 1 / -1; }
 }
 @media (max-width: 820px) {
-  header { flex-wrap: wrap; height: auto; padding: 8px 12px; gap: 8px; }
+  header { padding: 8px 12px; gap: 8px; }
   .grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .col { min-width: 0; }
   .card.grow { flex: none; }
@@ -493,6 +497,10 @@ button.link:hover:not(:disabled) { text-decoration: underline; }
 .models-table td { vertical-align: top; }
 .models-table td:first-child { min-width: 220px; }
 .models-table th:nth-child(2), .models-table td:nth-child(2) { text-align: left; min-width: 240px; }
+
+/* With an account the header needs more room; on a low screen (phone held sideways) it scrolls away. */
+@media (max-width: 1600px) { header:has(.account) { flex-wrap: wrap; height: auto; min-height: var(--header); padding: 8px 16px; } }
+@media (max-height: 500px) { .top { position: static; } }
 
 /* Phones: the advice comes first, and tables fit without scrolling sideways */
 @media (max-width: 820px) {

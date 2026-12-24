@@ -197,8 +197,8 @@ export default function App({ account }: { account?: AppAccount }) {
   useEffect(() => {
     const chart = document.querySelector("[data-tour=chart]");
     if (!chartRequest || !chart || !window.matchMedia("(max-width: 820px)").matches) return;
-    const header = document.querySelector("header")!;
-    const covered = getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
+    const top = document.querySelector<HTMLElement>(".top")!;
+    const covered = getComputedStyle(top).position === "sticky" ? top.offsetHeight : 0;
     window.scrollTo({ top: window.scrollY + chart.getBoundingClientRect().top - covered - 8 });
   }, [chartRequest]);
 
@@ -208,58 +208,60 @@ export default function App({ account }: { account?: AppAccount }) {
 
   return (
     <div className="app">
-      <header>
-        <div className="brand">
-          Trader<span>z</span>
-        </div>
-        <nav className="tabs" data-tour="tabs">
-          {[...TABS.filter(([id]) => id !== "setups" || config?.setups), ...(account?.role === "admin" ? ([["users", "Users"]] as [Tab, string][]) : [])].map(([id, label]) => (
-            <button key={id} className={tab === id ? "active" : ""} onClick={() => openTab(id)}>
-              {label}
-            </button>
-          ))}
-        </nav>
-        <div className="spacer" />
-        {config?.data_mode === "demo" && <span className="badge demo">DEMO DATA</span>}
-        <div className="live" title={connected ? "Live updates connected" : "Live updates disconnected"}>
-          <span className={`dot ${connected ? "on" : ""}`} />
-          <span>{updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : "Loading…"}</span>
-        </div>
-        <button
-          className={`notify ${notify}`}
-          onClick={async () => setNotify(await toggleNotify())}
-          disabled={notify === "unsupported"}
-          title={NOTIFY_TITLE[notify]}
-          data-testid="notify-toggle"
-          data-tour="notify"
-        >
-          {NOTIFY_LABEL[notify]}
-        </button>
-        <button onClick={startTour} title="Show the guided tour">
-          Tour
-        </button>
-        <button className="primary" onClick={runScan} disabled={scanning} data-tour="scan">
-          {scanning ? "Scanning…" : "Scan now"}
-        </button>
-        {account && (
-          <div className="account" data-testid="account">
-            <span className="muted" title="Signed in">
-              {account.email}
-            </span>
-            {account.limits && <span className="badge plan">{account.limits.label}</span>}
-            <button onClick={account.onSignOut}>Sign out</button>
+      <div className="top">
+        <header>
+          <div className="brand">
+            Trader<span>z</span>
+          </div>
+          <nav className="tabs" data-tour="tabs">
+            {[...TABS.filter(([id]) => id !== "setups" || config?.setups), ...(account?.role === "admin" ? ([["users", "Users"]] as [Tab, string][]) : [])].map(([id, label]) => (
+              <button key={id} className={tab === id ? "active" : ""} onClick={() => openTab(id)}>
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="spacer" />
+          {config?.data_mode === "demo" && <span className="badge demo">DEMO DATA</span>}
+          <div className="live" title={connected ? "Live updates connected" : "Live updates disconnected"}>
+            <span className={`dot ${connected ? "on" : ""}`} />
+            <span>{updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : "Loading…"}</span>
+          </div>
+          <button
+            className={`notify ${notify}`}
+            onClick={async () => setNotify(await toggleNotify())}
+            disabled={notify === "unsupported"}
+            title={NOTIFY_TITLE[notify]}
+            data-testid="notify-toggle"
+            data-tour="notify"
+          >
+            {NOTIFY_LABEL[notify]}
+          </button>
+          <button onClick={startTour} title="Show the guided tour">
+            Tour
+          </button>
+          <button className="primary" onClick={runScan} disabled={scanning} data-tour="scan">
+            {scanning ? "Scanning…" : "Scan now"}
+          </button>
+          {account && (
+            <div className="account" data-testid="account">
+              <span className="muted" title="Signed in">
+                {account.email}
+              </span>
+              {account.limits && <span className="badge plan">{account.limits.label}</span>}
+              <button onClick={account.onSignOut}>Sign out</button>
+            </div>
+          )}
+        </header>
+        {down.length > 0 && (
+          <div className="offline" role="alert" data-testid="offline">
+            <b>No connection to the price sources. These are saved prices, not current ones.</b>{" "}
+            {down
+              .map(([name, s]) => `${SOURCE_NAME[name] ?? name}: ${s.saved_until ? `until ${time(s.saved_until)}` : "nothing saved"}`)
+              .join(" · ")}
+            . Don't buy or sell on what you see here. The page updates by itself when the connection is back.
           </div>
         )}
-      </header>
-      {down.length > 0 && (
-        <div className="offline" role="alert" data-testid="offline">
-          <b>No connection to the price sources. These are saved prices, not current ones.</b>{" "}
-          {down
-            .map(([name, s]) => `${SOURCE_NAME[name] ?? name}: ${s.saved_until ? `until ${time(s.saved_until)}` : "nothing saved"}`)
-            .join(" · ")}
-          . Don't buy or sell on what you see here. The page updates by itself when the connection is back.
-        </div>
-      )}
+      </div>
       {error && (
         <div className="error" role="alert">
           {error}
