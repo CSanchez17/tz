@@ -108,6 +108,8 @@ Four rules run on closed daily bars:
 
 The meaning stands as a title beside the word.
 
+- **Always in view:** while the box is off the screen, a bar at the bottom of the dashboard shows the advice in one line; a click
+  opens the box. It is hidden behind the full-size chart.
 - **Next close:** the exact prices that would change the advice, and what it would become.
 - **Holding time:** separate lines for days (broad index funds only), months and long term.
 - **Read aloud:** the browser speaks the advice, the reason and what is coming up; week and month background is optional.

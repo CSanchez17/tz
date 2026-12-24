@@ -280,6 +280,21 @@ button.notify.denied { color: #f87171; }
 .chart-card { min-height: max(340px, 62vh); }
 .chart-card.grow { flex: 1 0 auto; }
 
+/* The advice in one line while the full box is out of view: last in the scrolling centre column, on smaller screens fixed to the bottom. */
+.advice-bar { position: sticky; bottom: 0; order: 1; z-index: 8; display: flex; align-items: center; gap: 4px 10px; min-height: 40px; padding: 6px 12px; text-align: left; border-left-width: 4px; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.5); }
+.advice-bar small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; }
+.advice-bar b { white-space: nowrap; }
+.advice-headline { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1280px) {
+  .advice-bar { position: fixed; left: 0; right: 0; border-radius: 0; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .app:has(.advice-bar) { padding-bottom: 64px; }
+}
+@media (max-width: 820px) {
+  .advice-bar { flex-wrap: wrap; }
+  .advice-bar small { flex-basis: 100%; }
+  .advice-headline { display: none; }
+}
+
 /* patterns */
 .pattern-titles { position: absolute; top: 22px; left: 6px; z-index: 3; margin: 0; padding: 0; list-style: none; font-size: 12px; pointer-events: none; }
 .pattern-titles li { pointer-events: auto; width: fit-content; background: rgba(15, 22, 35, 0.75); border-radius: 4px; padding: 0 5px; color: #cbd5e1; }
@@ -341,9 +356,10 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 
 .today-banner { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
 .today-event { flex: 1 1 260px; }
-.col.center { overflow-y: auto; }
-/* Cards in the scrolling centre column keep their natural height; shrinking them made content spill over the next card. */
+.col.center, .col.right { overflow-y: auto; }
+/* Cards in the scrolling columns keep their natural height; shrinking them made content spill over the next card and hid the decision. */
 .col.center > * { flex-shrink: 0; }
+.col.right > * { flex: none; }
 .today-event[open] { max-height: 180px; overflow: auto; }
 .today-event { background: #1d1a0b; border: 1px solid #4a3810; border-radius: 8px; padding: 4px 10px; margin: 0; font-size: 13px; }
 .today-event.now { background: #2a1d07; border-color: #b45309; }
@@ -471,7 +487,6 @@ button.link:hover:not(:disabled) { text-decoration: underline; }
 .admin-users select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font: inherit; }
 
 /* company check, model portfolios */
-.company-card { flex-shrink: 0; }
 .company-numbers { margin: 0 0 8px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .company-numbers dt { color: var(--muted); font-size: 12px; }
 .company-numbers dd { margin: 0; }
