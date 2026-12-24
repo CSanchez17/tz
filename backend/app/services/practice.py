@@ -1,4 +1,5 @@
-"""Practice account: the user buys and sells by hand with pretend money, in the base currency.
+"""Practice account ("credits" on the Game page): pretend money in the base currency. The user buys and sells by hand, or lets
+the app do it (services/auto_trade.py).
 
 Everything is worked out from the list of trades. A trade is made at the latest hourly close, also while the exchange is
 closed, with the fees and slippage of the backtests. No order goes to a broker.
@@ -12,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import AssetClass, settings, symbol_info
-from app.db.models import PracticeTrade
+from app.db.models import PracticeTrade, User
 from app.services.market_provider import get_bars
 from app.services.positions import to_base
 from app.services.quotes import quotes
@@ -40,7 +41,7 @@ def split_factor(daily: pd.DataFrame, day, close: float) -> float:
     return factor if abs(factor - 1) > SPLIT else 1.0
 
 
-def _replay(db: Session, user_id: int) -> tuple[float, dict[str, dict], list[dict]]:
+def replay(db: Session, user_id: int) -> tuple[float, dict[str, dict], list[dict]]:
     """Cash, open holdings and all trades with the result of each sale, oldest first."""
     cash, held, out = START_VALUE, {}, []
     bars: dict[str, pd.DataFrame] = {}
@@ -75,8 +76,9 @@ def held_class(db: Session, user_id: int, symbol: str) -> AssetClass | None:
 
 
 def trade(db: Session, user_id: int, symbol: str, asset_class: AssetClass, side: str, amount: float | None,
-          share: float | None) -> None:
-    """BUY for `amount` of the base currency, costs included, or SELL a `share` (0 to 1) of what is held."""
+          share: float | None, reason: str | None = None) -> None:
+    """BUY for `amount` of the base currency, costs included, or SELL a `share` (0 to 1) of what is held. `reason`: why the
+    app made the trade, None for the user's own."""
     quote = quotes({symbol: asset_class})[symbol]
     if not quote or quote["stale"]:
         raise PracticeError(503, f"No current price for {symbol}. Try again in a moment.")
@@ -86,7 +88,7 @@ def trade(db: Session, user_id: int, symbol: str, asset_class: AssetClass, side:
     daily = get_bars(symbol, asset_class, "1d", 5)
     price = quote["last"]
     with _lock:
-        cash, held, _ = _replay(db, user_id)
+        cash, held, _ = replay(db, user_id)
         if side == "BUY":
             if not amount:
                 raise PracticeError(400, "Enter how much to buy.")
@@ -100,12 +102,12 @@ def trade(db: Session, user_id: int, symbol: str, asset_class: AssetClass, side:
             shares = held[symbol]["shares"] * (share or 1.0)
             amount = shares * price * (1 - trading_cost()) * rate
         db.add(PracticeTrade(user_id=user_id, symbol=symbol, asset_class=asset_class, side=side, price=price, shares=shares,
-                             amount=amount, ref_day=daily.index[-1].date(), ref_close=float(daily["close"].iloc[-1])))
+                             amount=amount, reason=reason, ref_day=daily.index[-1].date(), ref_close=float(daily["close"].iloc[-1])))
         db.commit()
 
 
 def overview(db: Session, user_id: int) -> dict:
-    cash, held, trades = _replay(db, user_id)
+    cash, held, trades = replay(db, user_id)
     prices = quotes({s: h["asset_class"] for s, h in held.items()}) if held else {}
     rows, total = [], cash
     for symbol, h in sorted(held.items()):
@@ -117,6 +119,7 @@ def overview(db: Session, user_id: int) -> dict:
                      "cost": round(h["cost"], 2), "value": None if value is None else round(value, 2),
                      "pnl": None if value is None else round(value - h["cost"], 2),
                      "pnl_pct": None if value is None else round((value / h["cost"] - 1) * 100, 2)})
-    return {"currency": settings.base_currency, "start_value": START_VALUE, "cash": round(cash, 2), "total": round(total, 2),
+    user = db.get(User, user_id)
+    return {"auto": bool(user and user.auto_trade), "currency": settings.base_currency, "start_value": START_VALUE, "cash": round(cash, 2), "total": round(total, 2),
             "pnl": round(total - START_VALUE, 2), "pnl_pct": round((total / START_VALUE - 1) * 100, 2),
             "cost_pct": round(trading_cost() * 100, 3), "holdings": rows, "trades": trades[::-1]}

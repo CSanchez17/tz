@@ -121,6 +121,11 @@ export default function Guide({ onStartTour }: Props) {
             when the price rises, not when it falls. For an asset in your Portfolio, Day also shows the stop and targets of your exit
             plan; a close below that stop already means sell.
             <br />
+            <b>Credits and auto mode:</b> play with 10,000 of pretend money. Buy and sell on each card, or turn on Auto mode: the app then
+            trades your credits by the move you follow for each asset, with an equal part for each, while its exchange is open. While it is
+            on, you cannot trade yourself; what you bought before is sold by the same moves. "Trades" lists every trade, who made it and
+            why. No order goes to a broker.
+            <br />
             <b>Follow Day, Month or Year:</b> choose once per asset how long you want to hold it. Without a choice you follow Day.
             The Month and Year cards open after the last trading day of the month; prices in between change nothing. Month
             has three lights: higher than 12 months ago, above the 10-month average, and higher 6 months ago than 12 months ago. Two
@@ -309,7 +314,7 @@ export default function Guide({ onStartTour }: Props) {
           </dd>
           <dt>Simulation</dt>
           <dd>
-            Its own tab, only pretend money. "Your trades": buy and sell yourself with 10,000. "The app trades": 1,000 for each
+            Its own tab, only pretend money. "Your trades": the credits of the Game page as a table. "The app trades": 1,000 for each
             asset on your watchlist and each holding time, traded by the Day, Month and Year moves of the Game page, next to
             buying once and holding.
           </dd>

@@ -12,7 +12,7 @@ from app.pipeline import (
     scan_strategies, scan_symbol, update_outcomes,
 )
 from app.realtime import broadcaster
-from app.services import chart_news, market_scan, model_portfolios, news_scores, simulation, smart_alerts, telegram_notifier
+from app.services import auto_trade, chart_news, market_scan, model_portfolios, news_scores, simulation, smart_alerts, telegram_notifier
 from app.services import watchlist as wl_service
 from app.services.market_hours import stock_scan_due
 from app.services.market_provider import refresh
@@ -96,5 +96,6 @@ def start_scheduler():
     if simulation.enabled():
         soon = datetime.now(timezone.utc) + timedelta(minutes=1)
         scheduler.add_job(simulation.run, "cron", minute="5,20,35,50", max_instances=1, coalesce=True, next_run_time=soon)
+    scheduler.add_job(auto_trade.run, "cron", minute="5,20,35,50", max_instances=1, coalesce=True)
     scheduler.start()
     return scheduler

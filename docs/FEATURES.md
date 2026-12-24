@@ -182,7 +182,12 @@ Day, the last year for Month and Year.
 - **Again:** a card opens again after its next close (daily or month end) or when its advice changes. The browser remembers what was
   checked, so PC and phone each have their own round.
 - **Keys:** → next card, ↑ and ↓ another asset, D, M and Y the holding time.
-- **Try it with pretend money** opens the practice account with the asset selected.
+- **Credits:** 10,000 of pretend money in the base currency. Every card can buy, sell half and sell all; the account's worth and result
+  stand above the list.
+- **Auto mode** (off at first): the app trades the credits by the move followed for each asset. "You can buy" buys an equal part of the
+  account, "Sell" sells everything, "Keep only half" sells half once. It checks right away and every 15 minutes, and trades only while
+  the exchange is open. The exit plan does not count. What was bought by hand is sold by the same moves, and trading by hand is off.
+- **Trades** lists what the credits are in and every trade: when, price, result, who made it and why.
 - With `PERSONAL_ADVICE=false` every card shows both cases, owned and not owned.
 - No points, streaks, rankings or messages that push to trade.
 
@@ -273,7 +278,7 @@ Only pretend money; no order goes to a broker. Every asset on the watchlist take
 
 | Feature | What it does |
 | :--- | :--- |
-| Your trades | Buy and sell by hand with 10,000 of the base currency at the latest hourly price; shows cash, holdings and the result of each sale |
+| Your trades | The credits of the [Game tab](#game-tab): buy and sell by hand with 10,000 of the base currency at the latest hourly price; shows cash, holdings and the result of each sale |
 | The app trades | 1,000 per watched asset and holding time, traded by the Day, Month and Year moves, with every trade and next to buying and holding |
 
 ## Performance tab
@@ -350,7 +355,7 @@ Only while the app is running and with `SCHEDULER_ENABLED=true`. Minutes of each
 | 9, 39 | Save headlines and read new SEC filings, day and night |
 | 40 | Search all US stocks, if a trading day has ended since the last search |
 | 50 | Update the model portfolios |
-| 5, 20, 35, 50 | Simulation: trade the assets whose exchange is open |
+| 5, 20, 35, 50 | Simulation and auto mode: trade the assets whose exchange is open |
 
 **Scan now** starts a scan at any time. A TradingView alert can also start one (`/api/webhook/tradingview`, needs `WEBHOOK_SECRET`).
 
@@ -418,6 +423,7 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Portfolio, exit plan, weights | `services/positions.py`, `core/exit_plan.py` | `/api/positions`, `/api/targets` | `Portfolio.tsx` |
 | Performance, paper record | `core/outcome.py`, `core/paper.py` | `/api/performance`, `/api/paper`, `/api/strategies/backtest` | `Performance.tsx`, `PaperRecord.tsx`, `StrategyBacktest.tsx` |
 | Simulation | `services/simulation.py`, `services/practice.py` | `/api/simulation`, `/api/practice` | `Simulation.tsx`, `Practice.tsx` |
+| Credits, auto mode | `services/practice.py`, `services/auto_trade.py` | `/api/practice/auto` | `Credits.tsx`, `practice.ts` |
 | Model portfolios | `core/model_portfolios.py`, `services/model_portfolios.py` | `/api/model-portfolios` | `ModelPortfolios.tsx` |
 | Track record | `main.py` | `/api/track-record` | `TrackRecord.tsx` |
 | Alerts | `services/smart_alerts.py`, `services/telegram_notifier.py` | `/api/alerts`, `/api/smart-alerts` | `AlertFeed.tsx`, `notify.ts` |

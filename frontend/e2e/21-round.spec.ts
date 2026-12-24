@@ -207,13 +207,6 @@ test("no move from saved prices or without enough history", async ({ page }) => 
   await expect(move(page)).toHaveCount(0);
 });
 
-test("opens the practice account with the asset of the card", async ({ page }) => {
-  await openGame(page);
-  await pick(page, "BREAKOUT");
-  await card(page).getByRole("button", { name: "Try it with pretend money" }).click();
-  await expect(page.getByRole("form", { name: "Buy with pretend money" }).getByLabel("Asset")).toHaveValue("BREAKOUT");
-});
-
 for (const [width, height] of [[360, 800], [390, 844], [1024, 768], [1366, 768], [1440, 900]]) {
   test(`the Game page fits at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });

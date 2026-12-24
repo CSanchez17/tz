@@ -343,6 +343,8 @@ export interface CompanyQuality {
 
 /** The user's own pretend trades; amounts in `currency`, prices in the currency of the symbol. */
 export interface Practice {
+  /** Auto mode: the app trades by the moves the user follows. */
+  auto: boolean;
   currency: string;
   start_value: number;
   cash: number;
@@ -367,6 +369,7 @@ export interface Practice {
     at: string;
     price: number;
     amount: number;
+    reason: string | null; // null: made by hand
     result: number | null;
     result_pct: number | null;
   }[];
@@ -964,6 +967,7 @@ export const api = {
   practice: () => request<Practice>("/api/practice"),
   practiceTrade: (t: { symbol: string; side: "BUY"; amount: number } | { symbol: string; side: "SELL"; share: number }) =>
     request<Practice>("/api/practice/trades", { method: "POST", body: JSON.stringify(t) }),
+  practiceAuto: (on: boolean) => request<Practice>("/api/practice/auto", { method: "PUT", body: JSON.stringify({ on }) }),
   simulation: () => request<Simulation>("/api/simulation"),
   modelPortfolios: () => request<ModelPortfolios>("/api/model-portfolios"),
   quality: (symbol: string) => request<{ company: CompanyQuality | null }>(`/api/quality?symbol=${encodeURIComponent(symbol)}`),

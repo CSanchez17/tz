@@ -90,7 +90,6 @@ export default function App({ account }: { account?: AppAccount }) {
   const [ownKnown, setOwnKnown] = useState<boolean | null>(null); // null: holdings not loaded; false: no advice about them
   const [checked, setChecked] = useState(loadChecked);
   const [gameStart, setGameStart] = useState<Holding>();
-  const [practiceSymbol, setPracticeSymbol] = useState<string>();
   const [tourOpen, setTourOpen] = useState(() => !localStorage.getItem(TOUR_DONE_KEY));
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
@@ -192,7 +191,6 @@ export default function App({ account }: { account?: AppAccount }) {
 
   const openTab = (id: Tab) => {
     setTab(id);
-    setPracticeSymbol(undefined);
     setGameStart(undefined);
     setChartView("1d");
   };
@@ -280,10 +278,6 @@ export default function App({ account }: { account?: AppAccount }) {
         openWith={view}
       />
     );
-  const openPractice = () => {
-    setPracticeSymbol(selected ?? undefined);
-    setTab("simulation");
-  };
 
   return (
     <div className="app">
@@ -423,7 +417,6 @@ export default function App({ account }: { account?: AppAccount }) {
             }}
             onHolding={chooseHolding}
             onDetails={openAdvice}
-            onPractice={openPractice}
             onChecked={checkCard}
           />
         )
@@ -442,7 +435,7 @@ export default function App({ account }: { account?: AppAccount }) {
         />
       ) : tab === "simulation" ? (
         <main className="performance" aria-label="Simulation tab">
-          <Practice key={practiceSymbol} symbols={watchlist.map((w) => w.symbol)} initial={practiceSymbol} />
+          <Practice symbols={watchlist.map((w) => w.symbol)} />
           <Simulation />
         </main>
       ) : tab === "performance" ? (

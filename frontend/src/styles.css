@@ -376,6 +376,26 @@ button.notify.denied { color: #f87171; }
 .game-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 30px; }
 .game-follow button { padding: 3px 12px; border-color: var(--blue); }
 .got-it { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 9px 12px; }
+.credits { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; }
+.credits > div { display: flex; flex-direction: column; }
+.credits b { font-size: 18px; }
+.credits > small { grid-column: 1 / -1; }
+.credits [role=switch] { display: flex; align-items: center; gap: 8px; }
+.credits [role=switch] i { width: 30px; height: 16px; border-radius: 8px; background: #475569; position: relative; transition: background 0.2s ease; }
+.credits [role=switch] i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform 0.2s ease; }
+.credits [role=switch][aria-checked=true] { border-color: var(--green); }
+.credits [role=switch][aria-checked=true] i { background: var(--green); }
+.credits [role=switch][aria-checked=true] i::after { transform: translateX(14px); }
+.trade-box { display: flex; flex-direction: column; gap: 6px; }
+.trade-box form, .trade-box > div { display: flex; gap: 6px; }
+.trade-box input { flex: 1; min-width: 0; font: inherit; padding: 5px 8px; color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; }
+.trade-box button { flex: 1; padding: 5px 10px; }
+.trades { flex: 1; min-height: 0; overflow-y: auto; }
+.trades h3 { font-size: 13px; margin: 4px 0; }
+.trades ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.game-list .trades li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(120px, auto); gap: 0 12px; padding: 6px 2px; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.trades li > :nth-child(2), .trades li > :nth-child(3) { text-align: right; }
+.trades li > small { grid-column: 1 / -1; }
 .game-result { animation: slide-in 0.28s ease; border-color: var(--green); }
 .game-result h2 { font-size: 16px; }
 .game-result dl { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 8px 0; }

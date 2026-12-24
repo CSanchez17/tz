@@ -32,7 +32,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, patterns, positions, practice, quality, simulation, source
+from app.services import analysis, auto_trade, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, patterns, positions, practice, quality, simulation, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, estimated, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -111,6 +111,10 @@ class PracticeTradeIn(BaseModel):
     side: Literal["BUY", "SELL"]
     amount: float | None = Field(None, gt=0)  # BUY: base currency to spend
     share: float | None = Field(None, gt=0, le=1)  # SELL: part of the holding, default all of it
+
+
+class AutoTradeIn(BaseModel):
+    on: bool
 
 
 class ScanRequest(BaseModel):
@@ -497,6 +501,8 @@ def practice_account(db: Session = Depends(get_db), uid: int = UserId) -> dict:
 
 @app.post("/api/practice/trades", status_code=201)
 def practice_trade(body: PracticeTradeIn, db: Session = Depends(get_db), uid: int = UserId) -> dict:
+    if auto_trade.is_on(db, uid):
+        raise HTTPException(409, "Auto mode is on. Turn it off on the Game page to trade yourself.")
     symbol = body.symbol.strip().upper()
     asset_class = practice.held_class(db, uid, symbol) if body.side == "SELL" else None  # also off the watchlist
     asset_class = asset_class or wl_service.current(uid)[_known(symbol, uid)]
@@ -504,6 +510,13 @@ def practice_trade(body: PracticeTradeIn, db: Session = Depends(get_db), uid: in
         practice.trade(db, uid, symbol, asset_class, body.side, body.amount, body.share)
     except practice.PracticeError as e:
         raise HTTPException(e.status, str(e)) from e
+    return practice.overview(db, uid)
+
+
+@app.put("/api/practice/auto")
+def set_auto_trade(body: AutoTradeIn, db: Session = Depends(get_db), uid: int = UserId) -> dict:
+    """Auto mode: the app trades the pretend money by the moves the user follows, right away and then every 15 minutes."""
+    auto_trade.switch(db, uid, body.on)
     return practice.overview(db, uid)
 
 

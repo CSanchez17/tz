@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AnalysisRow, Holding, PatternPeriod, Trigger, WatchlistItem } from "../api";
 import { day, price } from "../format";
 import { advice, HOLDING_TIMES, lightsToBuy, openAfter, PERIOD, play, type HoldingOf, type Holdings, type Move, type Round } from "../round";
+import { usePractice } from "../practice";
 import { Moves, MoveText } from "./AdviceBar";
+import { CreditsBar, TradeBox, Trades } from "./Credits";
 import { verdictClass } from "./VerdictBox";
 
 interface Props {
@@ -18,7 +20,6 @@ interface Props {
   onSelect: (symbol: string) => void;
   onHolding: (holding: Holding) => void;
   onDetails: () => void;
-  onPractice: () => void;
   /** Marks the open card as checked and opens the next one. */
   onChecked: () => void;
 }
@@ -170,7 +171,7 @@ function Result({ rounds, rows, holdings, onSelect }: Pick<Props, "rounds" | "ro
 }
 
 /** The game: every asset with its Day, Month and Year move, one card at a time, and the chart that goes with it. */
-export default function Game({ items, rows, holdings, holdingOf, rounds, selected, start, chart, onSelect, onHolding, onDetails, onPractice, onChecked }: Props) {
+export default function Game({ items, rows, holdings, holdingOf, rounds, selected, start, chart, onSelect, onHolding, onDetails, onChecked }: Props) {
   const row = rows[selected];
   const item = items.find((w) => w.symbol === selected);
   const chosen = holdingOf[selected] ?? null;
@@ -186,6 +187,9 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
   const total = rounds.reduce((n, r) => n + r.order.length, 0);
   const next = openAfter(rounds, followed, selected)[0];
   const owned = holdings?.some((h) => h.symbol === selected);
+
+  const account = usePractice();
+  const [tab, setTab] = useState<"assets" | "trades">("assets");
 
   const card = useRef<HTMLElement>(null);
   const show = (symbol: string, holding: Holding | null = null) => {
@@ -232,6 +236,14 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
   return (
     <main className="game" aria-label="Game">
       <section className="card game-list" aria-label="All assets">
+        <CreditsBar account={account} />
+        <div className="game-periods" role="group" aria-label="List">
+          <button className={tab === "assets" ? "active" : ""} aria-pressed={tab === "assets"} onClick={() => setTab("assets")}>Assets</button>
+          <button className={tab === "trades" ? "active" : ""} aria-pressed={tab === "trades"} onClick={() => setTab("trades")}>
+            Trades{account.data && ` · ${account.data.trades.length}`}
+          </button>
+        </div>
+        {tab === "trades" ? <Trades account={account} onSelect={(s) => show(s)} /> : <>
         <RoundTabs rounds={rounds} active={followed} onSelect={(s) => show(s)} />
         <div className="game-columns" aria-hidden="true">
           {HOLDING_TIMES.map((h) => <small key={h}>{PERIOD[h].name}</small>)}
@@ -259,6 +271,7 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
           ))}
         </ul>
         <p className="muted small game-legend">Outlined: the move you follow. ▼: the price where it turns to sell. A dash: no move yet.</p>
+        </>}
       </section>
 
       <div className="game-main">
@@ -269,7 +282,7 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
               <h2>{selected}</h2>
               <small className="muted">
                 {item && item.name !== selected && `${item.name} · `}
-                {row?.stale ? "from saved prices, not current" : p && holdings && (owned ? "you own it" : "you don't own it")}
+                {row?.stale ? "from saved prices, not current" : p && holdings && (owned ? "in your Portfolio" : "not in your Portfolio")}
                 {row?.estimated_days?.length ? " · estimated price" : ""}
               </small>
             </div>
@@ -297,6 +310,7 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
                 {!chosen && viewed === suggested && <small className="muted">Suggested for this asset</small>}
               </div>
             )}
+            {item && <TradeBox symbol={selected} row={row} followed={followed} account={account} />}
             {open.size > 0 && (
               <button className="primary got-it" onClick={check}>
                 {open.has(selected) ? `Got it, ${next ? `next: ${next}` : "finish"}` : `Next: ${next}`}
@@ -304,7 +318,6 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
             )}
             <div className="card-links">
               <button onClick={onDetails}>Details</button>
-              {p && <button onClick={onPractice}>Try it with pretend money</button>}
             </div>
             <small className="muted game-keys">Keys: → next card · ↑ ↓ asset · D M Y</small>
           </div>

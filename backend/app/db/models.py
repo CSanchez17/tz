@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -252,6 +252,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(8), default="user")  # user | admin
     plan: Mapped[str] = mapped_column(String(8), default="free")  # free | pro | premium
     disabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_trade: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # the app trades the practice account
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -396,7 +397,7 @@ class SimTrade(Base):
 
 
 class PracticeTrade(Base):
-    """A pretend trade the user made by hand (services/practice.py)."""
+    """A pretend trade in the user's practice account (services/practice.py)."""
 
     __tablename__ = "practice_trades"
 
@@ -409,6 +410,7 @@ class PracticeTrade(Base):
     price: Mapped[float] = mapped_column(Float)  # in the currency of the symbol
     shares: Mapped[float] = mapped_column(Float)
     amount: Mapped[float] = mapped_column(Float)  # base currency paid or received, costs included
+    reason: Mapped[str | None] = mapped_column(String(160))  # why the app made it; None = made by hand
     # the latest daily close at that time, to notice when the source re-bases its prices after a split
     ref_day: Mapped[date] = mapped_column(Date)
     ref_close: Mapped[float] = mapped_column(Float)
@@ -416,4 +418,4 @@ class PracticeTrade(Base):
     def to_dict(self) -> dict:
         at = self.at if self.at.tzinfo else self.at.replace(tzinfo=timezone.utc)  # SQLite drops the time zone
         return {"id": self.id, "symbol": self.symbol, "side": self.side, "at": at.isoformat(), "price": self.price,
-                "amount": round(self.amount, 2)}
+                "amount": round(self.amount, 2), "reason": self.reason}

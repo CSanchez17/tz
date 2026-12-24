@@ -47,7 +47,8 @@ def _now() -> datetime:
     return settings.demo_now or datetime.now(timezone.utc)
 
 
-def _tradable(symbol: str, asset_class: AssetClass, quote: dict | None) -> bool:
+def tradable(symbol: str, asset_class: AssetClass, quote: dict | None) -> bool:
+    """The exchange is open and the latest hourly close is fresh."""
     if not quote or quote["stale"] or not (asset_class == "CRYPTO" or is_open(symbol, _now())):
         return False
     return _now() - (datetime.fromisoformat(quote["as_of"]) + timedelta(hours=1)) <= MAX_AGE
@@ -60,7 +61,7 @@ def _adjust_for_split(account: SimAccount, daily: pd.DataFrame) -> None:
     account.ref_day, account.ref_close = daily.index[-1].date(), float(daily["close"].iloc[-1])
 
 
-def _advice(row: dict, holding: Holding) -> tuple[str, str]:
+def advice(row: dict, holding: Holding) -> tuple[str, str]:
     """The action for a holding time and why, as on the Game page."""
     if holding == "daily":
         return row["verdict"]["action"], row["verdict"]["headline"]
@@ -101,14 +102,14 @@ def run() -> None:
             followed = {a.symbol: a.asset_class for a in db.scalars(select(SimAccount))}
             followed |= wl_service.current(auth.owner_id())
             prices = quotes(followed)
-            due = {s: followed[s] for s, q in prices.items() if _tradable(s, followed[s], q)}
+            due = {s: followed[s] for s, q in prices.items() if tradable(s, followed[s], q)}
             for row in analysis.overview(due) if due else []:
                 symbol = row["symbol"]
                 if row["error"] or row["stale"]:
                     continue
                 for holding in HOLDINGS:
                     try:
-                        _step(db, symbol, due[symbol], holding, _advice(row, holding), prices[symbol]["last"])
+                        _step(db, symbol, due[symbol], holding, advice(row, holding), prices[symbol]["last"])
                         db.commit()
                     except Exception:  # tried again at the next run
                         log.exception("simulation failed for %s, %s", symbol, holding)
