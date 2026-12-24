@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { api, type PlanLimits, type Verdict, type WatchlistItem } from "../api";
+import { api, type AnalysisRow, type PlanLimits, type Verdict, type WatchlistItem } from "../api";
 import { price } from "../format";
 import { VERDICT_MEANING, VerdictBadge } from "./VerdictBox";
 
 interface Props {
   items: WatchlistItem[];
-  advice: Record<string, Verdict>; // "What to do now" per symbol
+  advice: Record<string, AnalysisRow>; // holds "What to do now" per symbol
   selected: string | null;
   onSelect: (symbol: string) => void;
   onAdded: (symbol: string) => void; // selects it, but the list stays in view
@@ -152,7 +152,7 @@ export default function Watchlist({ items, advice, selected, onSelect, onAdded, 
                   paused
                 </span>
               ) : (
-                advice[w.symbol] && <VerdictBadge action={advice[w.symbol].action} />
+                advice[w.symbol]?.verdict && <VerdictBadge action={advice[w.symbol].verdict!.action} />
               )}
               {w.quote && (
                 <span className="quote num" data-testid={`quote-${w.symbol}`}>
@@ -165,7 +165,7 @@ export default function Watchlist({ items, advice, selected, onSelect, onAdded, 
                 </span>
               )}
               <span className="sub" title={w.name}>
-                {subline(w, advice[w.symbol])}
+                {subline(w, advice[w.symbol]?.verdict)}
               </span>
             </button>
             {editing && (

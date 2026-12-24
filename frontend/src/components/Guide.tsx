@@ -91,7 +91,7 @@ export default function Guide({ onStartTour }: Props) {
           </dd>
           <dt>What to do now</dt>
           <dd>
-            While its box is out of view, the advice stays in one line at the bottom of the dashboard; click it to open the box.
+            The first line of every page shows the advice for the open symbol; click it to open the full box.
             The box on top of the technical analysis sums up the four rules in one action: <b>BUY / HOLD</b> (3-4 rules
             long, trend up: holding or buying with a stop fits the rules), <b>HOLD</b> (2 long: keep what you own, don't
             add), <b>WAIT</b> (1 long: don't buy more, keep what you own), <b>STAY OUT</b> (none long: sell). A sell signal

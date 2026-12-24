@@ -184,14 +184,14 @@ test.describe("dashboard", () => {
     await expect(donchian).toContainText("55-day high");
   });
 
-  test("the chart takes most of the screen and what to do now is visible under it", async ({ page }) => {
+  test("the chart takes most of the screen, with the advice above it and its details below", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await page.getByTestId("watch-BREAKOUT").click();
     const ta = page.getByRole("region", { name: "Technical analysis" });
     await expect(ta.getByRole("heading", { name: /Technical analysis · BREAKOUT/ })).toBeVisible();
     const todo = ta.getByLabel("What to do now");
-    await expect(todo.getByText("BUY / HOLD").first()).toBeInViewport();
+    await expect(page.getByTestId("advice-bar")).toBeInViewport({ ratio: 1 });
     await expect(todo).toContainText("BUY / HOLD");
     await expect(todo).toContainText("Signal today: BUY: Trend filter");
     await expect(todo).toContainText(/Close below [\d.]+/);

@@ -1,37 +1,34 @@
 import { expect, test } from "@playwright/test";
 
 for (const [width, height] of [[390, 844], [412, 780], [1280, 720], [1366, 768], [1440, 900], [1920, 1080]]) {
-  test(`the advice is in view on opening and after scrolling at ${width}x${height}`, async ({ page }) => {
+  test(`the advice is the first line on every page and stays there at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.getByTestId("watch-BREAKOUT").click();
-    const heading = page.getByLabel("What to do now").getByRole("heading");
     const bar = page.getByTestId("advice-bar");
-    await expect(page.getByTestId("chart")).not.toHaveAttribute("data-candles", "0");
-    await expect(heading).toHaveText("BUY / HOLD Buy or keep it");
-
-    // The bar shows whenever the box does not, and nothing lies on top of it.
-    const adviceInView = async () => {
-      await expect
-        .poll(async () => {
-          const target = (await bar.count()) ? bar : heading;
-          return target.evaluate((e) => {
-            const r = e.getBoundingClientRect();
-            const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-            return r.top >= 0 && r.bottom <= window.innerHeight && e.contains(top);
-          });
-        })
-        .toBe(true);
+    const isFirst = async () => {
+      await expect(bar).toContainText("What to do now · BREAKOUT");
+      await expect(bar).toContainText("Buy or keep it");
+      await expect.poll(async () => (await bar.boundingBox())!.y).toBe(0);
     };
-    await adviceInView();
+    await isFirst();
     await page.getByRole("region", { name: "Buy plan" }).scrollIntoViewIfNeeded();
-    await adviceInView();
-    await expect(bar).toContainText("What to do now · BREAKOUT");
-    await expect(bar).toContainText("Buy or keep it");
+    await isFirst();
+    await page.getByRole("button", { name: "Guide" }).click();
+    await isFirst();
 
+    // From any page a click opens the full box, below the part that stays at the top.
     await bar.click();
-    await expect(heading).toBeInViewport({ ratio: 1 });
-    await expect(bar).toHaveCount(0);
+    const heading = page.getByLabel("What to do now").getByRole("heading");
+    await expect(heading).toHaveText("BUY / HOLD Buy or keep it");
+    await expect
+      .poll(() =>
+        heading.evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          return r.top >= document.querySelector(".top")!.getBoundingClientRect().bottom && r.bottom <= window.innerHeight;
+        }),
+      )
+      .toBe(true);
   });
 }
 

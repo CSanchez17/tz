@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type NewsSignal, type PositionRow, type Strategies, type YoungListing } from "../api";
 import { day, price } from "../format";
-import AdviceBar from "./AdviceBar";
 import { NewsSignalBox } from "./NewsMark";
 import SpokenSummary from "./SpokenSummary";
 import VerdictBox from "./VerdictBox";
@@ -47,7 +46,6 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
   const [data, setData] = useState<Strategies | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [news, setNews] = useState<NewsSignal | null>();
-  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,88 +76,73 @@ export default function TechnicalAnalysis({ symbol, refreshKey, currency, holdin
   }, [symbol, refreshKey, newsKey]);
 
   return (
-    <>
-      <section className="card ta-card" aria-label="Technical analysis" data-tour="ta">
-        <div className="card-title">
-          <h2>
-            Technical analysis · {symbol}{" "}
-            {data && data.ready_count > 0 && (
-              <span className="num muted">
-                · {data.long_count}/{data.ready_count} long
-              </span>
-            )}
-          </h2>
-          <span className="muted small">daily, last close</span>
-        </div>
-        <SpokenSummary symbol={symbol} />
-        {error && <p className="error">{error}</p>}
-        {!data && !error && <p className="muted">Loading…</p>}
-        {data && (
-          <div ref={box}>
-            <VerdictBox verdict={data.verdict} holdingTimes={data.holding_times} currency={currency} asOf={`${day(data.bar_ts)} close`} saved={data.stale} estimated={data.estimated_days} />
-          </div>
-        )}
-        <NewsSignalBox signal={news} />
-        {data?.vertical_rise && (
-          <p className="news-note" data-testid="vertical-rise">
-            <b>Vertical rise.</b> {data.vertical_rise}
-          </p>
-        )}
-        {data?.young && <NewListing y={data.young} />}
-        {holdings.map((h) => (
-          <p key={h.id} className="holding num" data-testid="holding">
-            You own <b>{h.quantity}</b> at {price(h.entry_price)}
-            {h.pnl_pct !== null && (
-              <span className={h.pnl_pct >= 0 ? "up" : "down"}>
-                {" "}
-                ({h.pnl_pct >= 0 ? "+" : ""}
-                {h.pnl_pct.toFixed(1)}%)
-              </span>
-            )}
-            {h.advice && `: ${h.advice}`}
-            {h.plan && (
-              <>
-                {" "}
-                <b>Exit plan:</b> {h.plan.text}
-              </>
-            )}
-          </p>
-        ))}
-        {data && (
-          <ul className="strategies ta-grid">
-            {data.strategies.map((s) => (
-              <li key={s.id} data-testid={`strategy-${s.id}`}>
-                <div className="strategy-head">
-                  <strong>{s.name}</strong>
-                  <span className={`badge action-${s.action.toLowerCase()}`}>{s.action}</span>
-                </div>
-                <p className="num clamp" title={s.guidance}>
-                  {s.guidance}
-                </p>
-                <details>
-                  <summary>Rules and evidence</summary>
-                  <p>
-                    <b>{s.kind}.</b> {s.rules}
-                  </p>
-                  <p className="muted">{s.evidence}</p>
-                  <a href={s.source} target="_blank" rel="noreferrer">
-                    Source
-                  </a>
-                </details>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {data && (
-        <AdviceBar
-          symbol={symbol}
-          verdict={data.verdict}
-          saved={data.stale}
-          estimated={data.estimated_days.length > 0}
-          box={box}
-        />
+    <section className="card ta-card" aria-label="Technical analysis" data-tour="ta">
+      <div className="card-title">
+        <h2>
+          Technical analysis · {symbol}{" "}
+          {data && data.ready_count > 0 && (
+            <span className="num muted">
+              · {data.long_count}/{data.ready_count} long
+            </span>
+          )}
+        </h2>
+        <span className="muted small">daily, last close</span>
+      </div>
+      <SpokenSummary symbol={symbol} />
+      {error && <p className="error">{error}</p>}
+      {!data && !error && <p className="muted">Loading…</p>}
+      {data && <VerdictBox verdict={data.verdict} holdingTimes={data.holding_times} currency={currency} asOf={`${day(data.bar_ts)} close`} saved={data.stale} estimated={data.estimated_days} />}
+      <NewsSignalBox signal={news} />
+      {data?.vertical_rise && (
+        <p className="news-note" data-testid="vertical-rise">
+          <b>Vertical rise.</b> {data.vertical_rise}
+        </p>
       )}
-    </>
+      {data?.young && <NewListing y={data.young} />}
+      {holdings.map((h) => (
+        <p key={h.id} className="holding num" data-testid="holding">
+          You own <b>{h.quantity}</b> at {price(h.entry_price)}
+          {h.pnl_pct !== null && (
+            <span className={h.pnl_pct >= 0 ? "up" : "down"}>
+              {" "}
+              ({h.pnl_pct >= 0 ? "+" : ""}
+              {h.pnl_pct.toFixed(1)}%)
+            </span>
+          )}
+          {h.advice && `: ${h.advice}`}
+          {h.plan && (
+            <>
+              {" "}
+              <b>Exit plan:</b> {h.plan.text}
+            </>
+          )}
+        </p>
+      ))}
+      {data && (
+        <ul className="strategies ta-grid">
+          {data.strategies.map((s) => (
+            <li key={s.id} data-testid={`strategy-${s.id}`}>
+              <div className="strategy-head">
+                <strong>{s.name}</strong>
+                <span className={`badge action-${s.action.toLowerCase()}`}>{s.action}</span>
+              </div>
+              <p className="num clamp" title={s.guidance}>
+                {s.guidance}
+              </p>
+              <details>
+                <summary>Rules and evidence</summary>
+                <p>
+                  <b>{s.kind}.</b> {s.rules}
+                </p>
+                <p className="muted">{s.evidence}</p>
+                <a href={s.source} target="_blank" rel="noreferrer">
+                  Source
+                </a>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

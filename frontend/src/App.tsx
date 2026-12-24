@@ -3,6 +3,7 @@ import {
   api,
   subscribe,
   type Alert,
+  type AnalysisRow,
   type SmartAlert,
   type PositionRow,
   type DataStatus,
@@ -10,10 +11,10 @@ import {
   type PlanLimits,
   type PublicConfig,
   type SignalRecord,
-  type Verdict,
   type WatchlistItem,
 } from "./api";
 import { time } from "./format";
+import AdviceBar from "./components/AdviceBar";
 import AlertFeed from "./components/AlertFeed";
 import Analysis from "./components/Analysis";
 import Guide from "./components/Guide";
@@ -77,7 +78,7 @@ export default function App({ account }: { account?: AppAccount }) {
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [signals, setSignals] = useState<SignalRecord[]>([]);
-  const [advice, setAdvice] = useState<Record<string, Verdict>>({});
+  const [analysis, setAnalysis] = useState<Record<string, AnalysisRow>>({});
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [smart, setSmart] = useState<SmartAlert[]>([]);
   const [holdings, setHoldings] = useState<PositionRow[]>([]);
@@ -98,7 +99,7 @@ export default function App({ account }: { account?: AppAccount }) {
       setAlerts(a);
       api
         .analysis()
-        .then((rows) => setAdvice(Object.fromEntries(rows.flatMap((r) => (r.verdict ? [[r.symbol, r.verdict]] : [])))))
+        .then((rows) => setAnalysis(Object.fromEntries(rows.map((r) => [r.symbol, r]))))
         .catch(() => undefined);
       api
         .smartAlerts()
@@ -202,6 +203,15 @@ export default function App({ account }: { account?: AppAccount }) {
     window.scrollTo({ top: window.scrollY + chart.getBoundingClientRect().top - covered - 8 });
   }, [chartRequest]);
 
+  const [adviceRequest, setAdviceRequest] = useState(0);
+  const openAdvice = () => {
+    setTab("dashboard");
+    setAdviceRequest((n) => n + 1);
+  };
+  useEffect(() => {
+    if (adviceRequest) document.querySelector("[data-tour=ta]")?.scrollIntoView();
+  }, [adviceRequest]);
+
   const item = watchlist.find((w) => w.symbol === selected) ?? null;
   const itemSource = status[item?.asset_class === "CRYPTO" ? "crypto" : "stock"];
   const saved = itemSource?.ok === false;
@@ -209,6 +219,7 @@ export default function App({ account }: { account?: AppAccount }) {
   return (
     <div className="app">
       <div className="top">
+        {selected && <AdviceBar symbol={selected} row={analysis[selected]} loading={Object.keys(analysis).length === 0} onOpen={openAdvice} />}
         <header>
           <div className="brand">
             Trader<span>z</span>
@@ -272,7 +283,7 @@ export default function App({ account }: { account?: AppAccount }) {
           <aside className="col left">
             <Watchlist
               items={watchlist}
-              advice={advice}
+              advice={analysis}
               selected={selected}
               onSelect={showSymbol}
               onAdded={setSelected}

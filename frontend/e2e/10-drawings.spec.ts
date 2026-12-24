@@ -15,8 +15,8 @@ async function openChart(page: Page) {
   await expect(chart).toHaveAttribute("data-drawings", /\d+/);
   // Below the fold on a phone. Bring the tools and the chart into view together, so that pressing a tool does not scroll.
   await page.getByTestId("chart-card").evaluate((card) => {
-    const header = document.querySelector("header")!.getBoundingClientRect().height;
-    window.scrollBy(0, card.getBoundingClientRect().top - header);
+    const top = document.querySelector(".top")!.getBoundingClientRect().height;
+    window.scrollBy(0, card.getBoundingClientRect().top - top);
   });
   return { chart, box: (await chart.boundingBox())! };
 }

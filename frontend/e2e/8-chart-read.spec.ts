@@ -46,8 +46,8 @@ test.describe("chart reading without looking at the chart", () => {
     await page.getByTestId("watch-BREAKOUT").click();
     const reading = page.getByRole("region", { name: "Chart reading" });
     await expect(reading.getByTestId("read-commentary")).toBeVisible();
-    await expect(page.locator(".col.center > :not(.advice-bar)").last()).toBeVisible();
-    const cards = await page.locator(".col.center > :not(.advice-bar)").evaluateAll((els) =>
+    await expect(page.locator(".col.center > *").last()).toBeVisible();
+    const cards = await page.locator(".col.center > *").evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();
         return { top: r.top, bottom: r.bottom, content: el.scrollHeight, box: el.clientHeight };
