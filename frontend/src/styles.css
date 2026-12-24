@@ -129,7 +129,7 @@ summary { cursor: pointer; }
 .kv dd { margin: 0; text-align: right; }
 
 /* Responsive */
-@media (max-width: 1360px) { .live span:last-child { display: none; } }
+@media (max-width: 1400px) { .live span:last-child { display: none; } }
 @media (max-width: 1280px) {
   header { flex-wrap: wrap; height: auto; min-height: var(--header); padding: 8px 16px; }
   .grid { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(420px, 1fr) auto; height: auto; }
