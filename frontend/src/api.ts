@@ -112,6 +112,7 @@ export interface Verdict {
   today: string[];
   next_buy: Trigger | null;
   next_sell: Trigger | null;
+  young?: boolean; // read from the short history of a new listing, not from the four rules
   scenarios: Scenario[];
 }
 

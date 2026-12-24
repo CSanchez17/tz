@@ -91,7 +91,13 @@ export default function Guide({ onStartTour }: Props) {
           </dd>
           <dt>What to do now</dt>
           <dd>
-            The first line of every page shows the advice for the open symbol; click it to open the full box.
+            The top of every page is today's round through your watchlist, one asset per card. Each card shows one move:{" "}
+            <b>Sell</b>, <b>You can buy</b>, <b>Keep it</b> or <b>Wait</b>. It depends on the advice and on whether the asset is
+            in your Portfolio. If your exit plan says the stop is reached, the move is Sell as well. Each green light is a daily rule that says
+            buy; the closing prices beside the lights switch the next one on or off. <b>Got it</b> opens the next card: sales first, then assets whose
+            advice changed since you last checked them, then the rest. When all are checked, you are done until the next daily close.
+            This browser remembers what you checked. <b>Details</b> opens the full box.
+            <br />
             The box on top of the technical analysis sums up the four rules in one action: <b>BUY / HOLD</b> (3-4 rules
             long, trend up: holding or buying with a stop fits the rules), <b>HOLD</b> (2 long: keep what you own, don't
             add), <b>WAIT</b> (1 long: don't buy more, keep what you own), <b>STAY OUT</b> (none long: sell). A sell signal

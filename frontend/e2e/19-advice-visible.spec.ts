@@ -8,7 +8,7 @@ for (const [width, height] of [[390, 844], [412, 780], [1280, 720], [1366, 768],
     const bar = page.getByTestId("advice-bar");
     const isFirst = async () => {
       await expect(bar).toContainText("What to do now · BREAKOUT");
-      await expect(bar).toContainText("Buy or keep it");
+      await expect(bar.getByTestId("move")).toHaveText("You can buy");
       await expect.poll(async () => (await bar.boundingBox())!.y).toBe(0);
     };
     await isFirst();
@@ -18,7 +18,7 @@ for (const [width, height] of [[390, 844], [412, 780], [1280, 720], [1366, 768],
     await isFirst();
 
     // From any page a click opens the full box, below the part that stays at the top.
-    await bar.click();
+    await bar.getByRole("button", { name: "Details" }).click();
     const heading = page.getByLabel("What to do now").getByRole("heading");
     await expect(heading).toHaveText("BUY / HOLD Buy or keep it");
     await expect

@@ -6,10 +6,10 @@ const signed = (n: number) => `${n > 0 ? "+" : ""}${price(n)}`;
 const tone = (n: number | null) => (!n ? "" : n > 0 ? "up" : "down");
 
 /** The user buys and sells by hand with pretend money. */
-export default function Practice({ symbols }: { symbols: string[] }) {
+export default function Practice({ symbols, initial = "" }: { symbols: string[]; initial?: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [chosen, setChosen] = useState("");
+  const [chosen, setChosen] = useState(initial);
   const [amount, setAmount] = useState("1000");
   const [busy, setBusy] = useState(false);
 

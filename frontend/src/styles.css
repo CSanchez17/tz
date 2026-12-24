@@ -12,14 +12,14 @@
   --violet: #a855f7;
   --radius: 10px;
   --header: 56px;
-  --advice: 44px;
+  --advice: 92px;
   --footer: 32px;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body { margin: 0; font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
 button { font: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--panel-2); color: inherit; border-radius: 8px; padding: 6px 12px; }
-button:hover:not(:disabled, .advice-bar) { border-color: #33415a; }
+button:hover:not(:disabled) { border-color: #33415a; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 button.primary { background: var(--blue); border-color: var(--blue); font-weight: 600; }
 button.primary:hover:not(:disabled) { background: #2563eb; }
@@ -286,17 +286,51 @@ button.notify.denied { color: #f87171; }
 .chart-card { min-height: max(340px, 62vh); }
 .chart-card.grow { flex: 1 0 auto; }
 
-/* The advice in one line, first on every page. */
-.advice-bar { width: 100%; height: var(--advice); display: flex; align-items: center; gap: 2px 10px; padding: 4px 16px; text-align: left; border-width: 0 0 1px 6px; border-radius: 0; font-size: 15px; }
-.advice-bar:hover { background: #1b2638; }
-.advice-bar small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; }
-.advice-bar b { white-space: nowrap; }
+/* "What to do now": one card of today's round, first on every page. */
+:where(.advice-bar) { border-color: var(--border); }
+.advice-bar { height: var(--advice); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px) 310px; align-items: center; gap: 4px 28px; padding: 6px 16px; background: var(--panel); border-style: solid; border-width: 0 0 1px 6px; }
+.advice-bar small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.move { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.move > b { font-size: 20px; line-height: 1.25; }
 .advice-headline { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.advice-more { margin-left: auto; color: var(--blue); font-size: 13px; }
+.card-move { min-width: 0; }
+.card-links { display: flex; gap: 14px; }
+.card-links button { border: 0; background: none; padding: 0; color: #60a5fa; font-size: 13px; }
+.card-links button:hover { text-decoration: underline; }
+.card-levels { min-width: 0; font-size: 12px; }
+.lights { display: flex; align-items: center; gap: 10px; }
+.lights span { display: flex; gap: 6px; }
+.lights i { width: 16px; height: 16px; border-radius: 50%; background: #1b2536; border: 1px solid #475569; }
+.lights i.on { background: var(--green); border-color: var(--green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.55); }
+.level-track { position: relative; height: 6px; border-radius: 3px; margin: 8px 0 5px; background: var(--border); overflow: visible; }
+.level-track i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.level-track .off { left: 0; background: #7f1d1d; }
+.level-track .on { right: 0; background: #166534; }
+.level-track b { position: absolute; left: 50%; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--text); border: 2px solid var(--blue); }
+.level-text { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
+.level-text .up { margin-left: auto; }
+.round { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.round button { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.round-done { color: #4ade80; font-weight: 600; }
+.round-bar { height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.round-bar i { display: block; height: 100%; background: var(--green); transition: width 0.3s ease; }
+@media (max-width: 1280px) {
+  .advice-bar { height: auto; min-height: var(--advice); grid-template-columns: minmax(0, 1fr) auto 230px; gap: 4px 18px; }
+  .round small { white-space: normal; }
+  .level-track { display: none; }
+  .level-text { flex-direction: column; gap: 0; margin-top: 4px; }
+  .level-text .up { margin-left: 0; }
+}
 @media (max-width: 820px) {
-  .advice-bar { height: auto; min-height: 56px; flex-wrap: wrap; padding: 6px 12px; }
-  .advice-bar small { flex-basis: 100%; }
-  .advice-headline { display: none; }
+  .advice-bar { min-height: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 6px 12px 8px; }
+  .advice-bar small { white-space: normal; }
+  .move { flex-wrap: wrap; }
+  .advice-headline, .lights small, .card-links .practice, .round-label, .round-todo, .round-next { display: none; }
+  .round { grid-row: 1; grid-column: 2; align-items: flex-end; }
+  .round-done { font-size: 0; }
+  .round-done::before { content: "✓"; font-size: 24px; line-height: 1.2; }
+  .card-levels { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px 14px; }
+  .level-text { flex: 1; flex-flow: row wrap; justify-content: flex-end; gap: 0 12px; margin: 0; }
 }
 @media (max-width: 1280px) { .ta-card { scroll-margin-top: 240px; } } /* below the sticky top part */
 

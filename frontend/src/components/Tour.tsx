@@ -15,6 +15,11 @@ const STEPS: Step[] = [
     body: "Traderz checks fixed trading rules on every closed bar and tells you when there is a setup, and why not when there isn't. This short tour shows where everything is.",
   },
   {
+    target: "round",
+    title: "What to do now",
+    body: "One card per asset with one clear move: buy, keep, wait or sell. Each light is a rule that says buy. Press 'Got it' for the next asset. When all are checked, you are done until the next close.",
+  },
+  {
     target: "watchlist",
     title: "Watchlist",
     body: "Every symbol with its last price, day change and the daily advice. Click one to load it everywhere else.",

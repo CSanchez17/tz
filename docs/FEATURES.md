@@ -108,14 +108,36 @@ Four rules run on closed daily bars:
 
 The meaning stands as a title beside the word.
 
-- **Always at the top:** the first line of every page shows the advice for the open symbol; a click opens the full box. It is
-  hidden behind the full-size chart.
+- **Always at the top:** the advice for the open symbol is the first thing on every page, as a card of
+  [today's round](#todays-round). **Details** opens the full box. It is hidden behind the full-size chart.
 - **Next close:** the exact prices that would change the advice, and what it would become.
 - **Holding time:** separate lines for days (broad index funds only), months and long term.
 - **Read aloud:** the browser speaks the advice, the reason and what is coming up; week and month background is optional.
 - **Vertical rise warning:** a stock rose 50% or more in five days.
 - **New listings:** below 253 trading days, a separate reading of the first-day range, highs and short averages, with
   the date each rule has enough history.
+
+### Today's round
+
+The top of every page goes through the watchlist one asset at a time, with one clear move per card.
+
+| Advice | In the Portfolio | Not in the Portfolio |
+| :--- | :--- | :--- |
+| BUY / HOLD | Keep it | You can buy |
+| HOLD | Keep it | Wait |
+| WAIT | Keep it, don't buy more | Wait |
+| STAY OUT | Sell | Wait |
+
+- **Exit plan:** the move is also Sell when the price closed below the stop of a position. A reached target is mentioned.
+- **Lights:** one per daily rule with enough history; green means the rule says buy. Three quarters of them are needed for a buy.
+- **Levels:** the closes that switch the next light on or off, and how far away they are.
+- **Order:** sales, then assets whose advice changed since they were last checked, then the order of the watchlist.
+- **Got it** checks a card and opens the next one. A card opens again after the next daily close or when its advice changes. The browser
+  remembers this, so PC and phone each have their own round.
+- **Try it with pretend money** opens the practice account with the asset selected (not on phones).
+- **No move** without enough price history or while only saved prices are available; such assets are not part of the round.
+- With `PERSONAL_ADVICE=false` every card shows both cases, owned and not owned.
+- No points, streaks, rankings or messages that push to trade.
 
 ### Hourly setups
 
@@ -348,6 +370,7 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Watchlist | `services/watchlist.py`, `services/quotes.py` | `/api/watchlist` | `Watchlist.tsx` |
 | Chart, indicators, currency | `core/indicators.py`, `services/fx.py` | `/api/candles` | `TradingChart.tsx` |
 | Drawings | `main.py` | `/api/drawings` | `chart/drawings.ts` |
+| Today's round | uses `services/analysis.py`, `services/positions.py` | `/api/analysis`, `/api/positions` | `AdviceBar.tsx`, `src/round.ts` |
 | Daily advice | `core/strategies.py`, `services/analysis.py` | `/api/strategies`, `/api/analysis` | `VerdictBox.tsx`, `TechnicalAnalysis.tsx`, `Analysis.tsx` |
 | Hourly setups | `core/playbook.py`, `core/risk_engine.py`, `pipeline.py` | `/api/signals`, `/api/checks` | `SignalPanel.tsx`, `PlaybookChecks.tsx` |
 | News check of a setup | `agents/news_check.py`, `agents/forensic_auditor.py` | part of `/api/signals` | `SignalPanel.tsx` |

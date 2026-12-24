@@ -7,6 +7,9 @@ const clearAll = async (request: APIRequestContext) => {
   for (const tf of ["1h", "1d"]) for (const d of await list(request, tf)) await request.delete(`/api/drawings/${d.id}`);
 };
 
+// The other specs click on the same chart.
+test.afterAll(async ({ request }) => clearAll(request));
+
 async function openChart(page: Page) {
   await page.goto("/");
   await page.getByTestId("watch-DEMO").click();

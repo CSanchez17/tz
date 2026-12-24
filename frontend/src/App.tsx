@@ -6,6 +6,7 @@ import {
   type AnalysisRow,
   type SmartAlert,
   type PositionRow,
+  type Portfolio as PortfolioData,
   type DataStatus,
   type PatternPeriod,
   type PlanLimits,
@@ -14,6 +15,7 @@ import {
   type WatchlistItem,
 } from "./api";
 import { time } from "./format";
+import { buildRound, loadChecked, saveChecked } from "./round";
 import AdviceBar from "./components/AdviceBar";
 import AlertFeed from "./components/AlertFeed";
 import Analysis from "./components/Analysis";
@@ -82,6 +84,9 @@ export default function App({ account }: { account?: AppAccount }) {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [smart, setSmart] = useState<SmartAlert[]>([]);
   const [holdings, setHoldings] = useState<PositionRow[]>([]);
+  const [ownKnown, setOwnKnown] = useState<boolean | null>(null); // null: holdings not loaded; false: no advice about them
+  const [checked, setChecked] = useState(loadChecked);
+  const [practiceSymbol, setPracticeSymbol] = useState<string>();
   const [tourOpen, setTourOpen] = useState(() => !localStorage.getItem(TOUR_DONE_KEY));
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
@@ -90,6 +95,11 @@ export default function App({ account }: { account?: AppAccount }) {
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notify, setNotify] = useState<NotifyState>(notifyState);
+
+  const onPortfolio = useCallback((p: Pick<PortfolioData, "positions" | "personal_advice">) => {
+    setHoldings(p.positions);
+    setOwnKnown(p.personal_advice);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -107,7 +117,7 @@ export default function App({ account }: { account?: AppAccount }) {
         .catch(() => undefined);
       api
         .positions()
-        .then((p) => setHoldings(p.positions))
+        .then(onPortfolio)
         .catch(() => undefined);
       // keep the selection unless it was removed from the watchlist
       setSelected((cur) => (cur && w.some((x) => x.symbol === cur) ? cur : (w[0]?.symbol ?? null)));
@@ -116,7 +126,7 @@ export default function App({ account }: { account?: AppAccount }) {
     } catch (e) {
       setError((e as Error).message);
     }
-  }, []);
+  }, [onPortfolio]);
 
   useEffect(() => {
     api.config().then(setConfig).catch(() => undefined);
@@ -178,6 +188,7 @@ export default function App({ account }: { account?: AppAccount }) {
 
   const openTab = (id: Tab) => {
     setTab(id);
+    setPracticeSymbol(undefined);
     setChartView("1d");
   };
   const [chartView, setChartView] = useState<PatternPeriod>("1d");
@@ -186,12 +197,12 @@ export default function App({ account }: { account?: AppAccount }) {
     setChartView(view);
     setTab("dashboard");
   };
-  const onPortfolio = useCallback((p: { positions: PositionRow[] }) => setHoldings(p.positions), []);
   const refreshKey = updatedAt?.getTime() ?? 0;
 
   // On a phone the chart is far below the lists: opening a symbol goes there.
   const [chartRequest, setChartRequest] = useState(0);
   const showSymbol = (symbol: string) => {
+    chosen.current = true;
     setSelected(symbol);
     setChartRequest((n) => n + 1);
   };
@@ -212,6 +223,28 @@ export default function App({ account }: { account?: AppAccount }) {
     if (adviceRequest) document.querySelector("[data-tour=ta]")?.scrollIntoView();
   }, [adviceRequest]);
 
+  const own = ownKnown ? holdings : null;
+  const round = buildRound(watchlist.map((w) => w.symbol), analysis, own, checked);
+  // Opens on the first card of the round, unless the user was faster.
+  const chosen = useRef(false);
+  const first = ownKnown !== null && Object.keys(analysis).length > 0 ? round.open[0] : undefined;
+  useEffect(() => {
+    if (!first || chosen.current) return;
+    chosen.current = true;
+    setSelected(first);
+  }, [first]);
+  const checkCard = () => {
+    chosen.current = true;
+    const row = selected ? analysis[selected] : undefined;
+    if (selected && round.open.includes(selected)) {
+      const next = { ...checked, [selected]: { bar: row!.bar_ts!, action: row!.verdict!.action } };
+      setChecked(next);
+      saveChecked(next);
+    }
+    const following = round.open.find((s) => s !== selected);
+    if (following) setSelected(following);
+  };
+
   const item = watchlist.find((w) => w.symbol === selected) ?? null;
   const itemSource = status[item?.asset_class === "CRYPTO" ? "crypto" : "stock"];
   const saved = itemSource?.ok === false;
@@ -219,7 +252,21 @@ export default function App({ account }: { account?: AppAccount }) {
   return (
     <div className="app">
       <div className="top">
-        {selected && <AdviceBar symbol={selected} row={analysis[selected]} loading={Object.keys(analysis).length === 0} onOpen={openAdvice} />}
+        {selected && (
+          <AdviceBar
+            symbol={selected}
+            row={analysis[selected]}
+            loading={Object.keys(analysis).length === 0}
+            holdings={own}
+            round={round}
+            onOpen={openAdvice}
+            onPractice={() => {
+              setPracticeSymbol(selected);
+              setTab("simulation");
+            }}
+            onChecked={checkCard}
+          />
+        )}
         <header>
           <div className="brand">
             Trader<span>z</span>
@@ -286,7 +333,10 @@ export default function App({ account }: { account?: AppAccount }) {
               advice={analysis}
               selected={selected}
               onSelect={showSymbol}
-              onAdded={setSelected}
+              onAdded={(symbol) => {
+                chosen.current = true;
+                setSelected(symbol);
+              }}
               onChanged={refresh}
               limits={account?.limits}
             />
@@ -344,7 +394,7 @@ export default function App({ account }: { account?: AppAccount }) {
         />
       ) : tab === "simulation" ? (
         <main className="performance" aria-label="Simulation tab">
-          <Practice symbols={watchlist.map((w) => w.symbol)} />
+          <Practice key={practiceSymbol} symbols={watchlist.map((w) => w.symbol)} initial={practiceSymbol} />
           <Simulation />
         </main>
       ) : tab === "performance" ? (
