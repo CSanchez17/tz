@@ -44,6 +44,11 @@ def test_saved_bars_are_served_quickly_and_marked(hanging):
     assert time.monotonic() - t < 3
 
 
+def test_a_slow_answer_is_not_logged_as_a_failure(hanging, caplog):
+    mp.get_bars("NVDA", "STOCK", "1d", wait=0.1)
+    assert "no answer from the stock data source yet, the download goes on" in caplog.text
+
+
 def test_new_bars_show_once_the_source_is_back(hanging, fake_source):  # noqa: F811
     for s in ("NVDA", "AAPL"):
         mp.get_bars(s, "STOCK", "1d", wait=0.1)

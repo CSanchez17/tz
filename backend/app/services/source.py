@@ -64,6 +64,7 @@ def call[T](source: str, key: Hashable, fn: Callable[[], T], wait: float = WAIT)
             with _lock:
                 if (source, key) in _jobs:
                     _failed[source].setdefault(key, time.monotonic())
+            raise SourceDown(f"no answer from the {source} data source yet, the download goes on") from None
         raise SourceDown(f"no connection to the {source} data source") from e
 
 
