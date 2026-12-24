@@ -22,6 +22,7 @@ button:hover:not(:disabled) { border-color: #33415a; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 button.primary { background: var(--blue); border-color: var(--blue); font-weight: 600; }
 button.primary:hover:not(:disabled) { background: #2563eb; }
+a { color: var(--blue); }
 h2, h3 { margin: 0; }
 .muted { color: var(--muted); }
 .num { font-variant-numeric: tabular-nums; }
@@ -430,7 +431,7 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .badge.tranche-buy { background: rgba(38, 166, 91, 0.18); color: var(--green); }
 .badge.tranche-wait { background: rgba(240, 180, 41, 0.18); color: var(--amber); }
 .badge.tranche-limit { background: rgba(120, 144, 156, 0.2); }
-.allocation-table input { width: 80px; }
+.allocation-table input { width: 80px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; }
 .alloc-over td.advice, .alloc-under td.advice { color: var(--amber); }
 
 /* Chart reading */
