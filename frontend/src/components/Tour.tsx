@@ -17,7 +17,7 @@ const STEPS: Step[] = [
   {
     target: "watchlist",
     title: "Watchlist",
-    body: "Every symbol with its last price, day change and status. Click one to load it everywhere else.",
+    body: "Every symbol with its last price, day change and the daily advice. Click one to load it everywhere else.",
   },
   {
     target: "chart",

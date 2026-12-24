@@ -6,11 +6,11 @@ test.describe("dashboard", () => {
     await expect(page.getByText("DEMO DATA")).toBeVisible();
     await expect(page.locator(".dot.on")).toBeVisible(); // websocket connected
     const demo = page.getByTestId("watch-DEMO");
-    await expect(demo).toContainText("NOT SCANNED");
+    await expect(demo).not.toContainText("Hourly setup");
 
     // Scan through the API, not the UI: only the websocket can update the page.
     await request.post("/api/scan", { data: {} });
-    await expect(demo).toContainText("LONG SIGNAL");
+    await expect(demo).toContainText("Hourly setup: LONG");
     await expect(page.getByRole("list", { name: "Signal feed" })).toContainText("DEMO");
     // The same scan evaluates the daily strategies: BREAKOUT broke its 55-day high.
     await expect(page.getByRole("list", { name: "Strategy alerts" })).toContainText("BREAKOUT");
@@ -25,11 +25,20 @@ test.describe("dashboard", () => {
     await expect(list).toContainText("CRYPTO");
   });
 
+  test("the watchlist shows the daily advice of every symbol", async ({ page }) => {
+    await page.goto("/");
+    for (const [symbol, action, meaning] of [["DEMO", "BUY / HOLD", "Buy or keep it"], ["CHOP", "HOLD", "Keep it, don't buy more"], ["DEMOCOIN/USD", "STAY OUT", "Sell and stay out"]]) {
+      await expect(page.getByTestId(`watch-${symbol}`).locator(".badge.verdict")).toHaveText(action);
+      await expect(page.getByTestId(`watch-${symbol}`)).toContainText(meaning);
+    }
+  });
+
   test("scan button evaluates the watchlist", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Scan now" }).click();
     await expect(page.getByRole("button", { name: "Scan now" })).toBeEnabled();
-    await expect(page.getByTestId("watch-CHOP")).toContainText("NO TRADE");
+    await page.getByTestId("watch-CHOP").click();
+    await expect(page.getByTestId("signal-panel")).toContainText("NO TRADE");
   });
 
   test("renders the trade ticket and chart levels for a LONG signal", async ({ page }) => {
@@ -125,7 +134,7 @@ test.describe("dashboard", () => {
     await page.getByTestId("watch-DEMOCOIN/USD").click();
     const panel = page.getByTestId("signal-panel");
     await expect(panel).toContainText("NO TRADE");
-    await expect(panel.getByRole("list", { name: "Reasons" })).toContainText("crypto spot is LONG-only");
+    await expect(panel.getByRole("list", { name: "Reasons" })).toContainText("never sold short");
     const checks = panel.getByRole("region", { name: "Playbook checks" });
     await expect(checks.locator("li.fail").filter({ hasText: "Long-only (crypto spot)" })).toHaveCount(1);
     await expect(page.getByRole("list", { name: "Chart levels" })).not.toContainText("Stop loss");

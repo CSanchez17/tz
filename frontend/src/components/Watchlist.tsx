@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { api, type PlanLimits, type WatchlistItem } from "../api";
+import { api, type PlanLimits, type Verdict, type WatchlistItem } from "../api";
 import { price } from "../format";
-import StatusBadge from "./StatusBadge";
+import { VERDICT_MEANING, VerdictBadge } from "./VerdictBox";
 
 interface Props {
   items: WatchlistItem[];
+  advice: Record<string, Verdict>; // "What to do now" per symbol
   selected: string | null;
   onSelect: (symbol: string) => void;
   onAdded: (symbol: string) => void; // selects it, but the list stays in view
@@ -12,13 +13,11 @@ interface Props {
   limits?: PlanLimits; // with sign-in: the plan's symbol limit
 }
 
-function subline(w: WatchlistItem): string {
-  const last = w.last;
-  if (!last) return "Not scanned yet";
-  if (last.signal && (last.status === "LONG" || last.status === "SHORT")) {
-    return `R:R ${last.risk?.reward_risk ?? "–"} · confidence ${last.signal.confidence}/10`;
-  }
-  return last.reasons[0] ?? "";
+/** The hourly setup while there is one, then the name and the advice in plain words. */
+function subline(w: WatchlistItem, advice?: Verdict): string {
+  const setup = w.last?.status === "LONG" || w.last?.status === "SHORT" ? `Hourly setup: ${w.last.status}` : null;
+  const name = w.name !== w.symbol ? w.name : null;
+  return [setup, name, advice && VERDICT_MEANING[advice.action]].filter(Boolean).join(" · ");
 }
 
 /** Crypto pairs ("BTC/USD") and indices ("^GSPC") are recognised from the ticker; stocks and ETFs need a choice. */
@@ -80,7 +79,7 @@ function AddSymbol({ onAdded }: { onAdded: (symbol: string) => void }) {
   );
 }
 
-export default function Watchlist({ items, selected, onSelect, onAdded, onChanged, limits }: Props) {
+export default function Watchlist({ items, advice, selected, onSelect, onAdded, onChanged, limits }: Props) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,7 +152,7 @@ export default function Watchlist({ items, selected, onSelect, onAdded, onChange
                   paused
                 </span>
               ) : (
-                <StatusBadge status={w.last?.status ?? null} />
+                advice[w.symbol] && <VerdictBadge action={advice[w.symbol].action} />
               )}
               {w.quote && (
                 <span className="quote num" data-testid={`quote-${w.symbol}`}>
@@ -166,8 +165,7 @@ export default function Watchlist({ items, selected, onSelect, onAdded, onChange
                 </span>
               )}
               <span className="sub" title={w.name}>
-                {w.name !== w.symbol ? `${w.name} · ` : ""}
-                {subline(w)}
+                {subline(w, advice[w.symbol])}
               </span>
             </button>
             {editing && (

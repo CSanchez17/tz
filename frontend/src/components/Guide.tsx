@@ -60,7 +60,7 @@ export default function Guide({ onStartTour }: Props) {
         <dl className="glossary">
           <dt>Watchlist</dt>
           <dd>
-            Every symbol with its last price, change since the previous daily close and its latest status. Click{" "}
+            Every symbol with its last price, change since the previous daily close and the daily advice ("What to do now"). While there is an hourly setup, it says so too. Click{" "}
             <b>Edit</b> to add a ticker (for example TSLA, VWCE.DE for Xetra, SOL/USD for crypto, ^NDX for an index;
             choose Stock or ETF for plain tickers) or remove one with ×. A new ticker is only added if price data is
             found for it. Removing a symbol keeps its past signals and alerts.

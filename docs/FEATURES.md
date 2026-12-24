@@ -71,7 +71,7 @@ The market regime does not change "What to do now", but the buy plan uses it for
 
 | Feature | What it does |
 | :--- | :--- |
-| Watchlist | Last price, change since the previous close, small price line and latest status. Add US stocks, funds, indices (`^NDX`), Xetra (`.DE`) and crypto (`SOL/USD`); a symbol is added only if prices are found. Removing one keeps its history |
+| Watchlist | Last price, change since the previous close, the daily advice ("What to do now") and the hourly setup while there is one. Add US stocks, funds, indices (`^NDX`), Xetra (`.DE`) and crypto (`SOL/USD`); a symbol is added only if prices are found. Removing one keeps its history |
 | Views | 1h, 1d, 1M and 1Y (daily candles), All (whole history in weekly candles, loaded when first opened) |
 | Full size | The chart over the whole window |
 | Indicators | EMA 20/50/200, SMA 50/200, Bollinger Bands, volume, RSI, MACD, news dots, coming events. The choice is remembered |

@@ -23,7 +23,7 @@ test.describe("api", () => {
     expect(demo.outcome).toBe("OPEN");
 
     expect(bySymbol["DEMOCOIN/USD"].status).toBe("NO_TRADE");
-    expect(bySymbol["DEMOCOIN/USD"].reasons.join()).toContain("LONG-only");
+    expect(bySymbol["DEMOCOIN/USD"].reasons.join()).toContain("never sold short");
 
     const second = await (await request.post("/api/scan", { data: {} })).json();
     expect(second.map((r: { id: number }) => r.id)).toEqual(first.map((r: { id: number }) => r.id));

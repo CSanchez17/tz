@@ -49,11 +49,11 @@ def entry_filters(intraday: pd.DataFrame) -> list[str]:
     trigger = intraday.iloc[-1]
     pullback = intraday.iloc[-settings.pullback_bars - 1 : -1]
     if abs(trigger["close"] - trigger["ema20"]) > settings.max_extension_atr * trigger["atr14"]:
-        reasons.append("extended from EMA20 (anti-FOMO)")
+        reasons.append("price ran too far from its 20-hour average")
     if trigger["rvol"] < settings.trigger_rvol:
-        reasons.append(f"trigger RVOL {trigger['rvol']:.2f} < {settings.trigger_rvol}")
+        reasons.append(f"too little volume on the last candle: {trigger['rvol']:.2f} times the usual, needs {settings.trigger_rvol}")
     if (pullback["rvol"] >= settings.pullback_rvol).any():
-        reasons.append("pullback volume not contracting")
+        reasons.append("volume did not calm down during the pullback")
     return reasons
 
 
@@ -122,12 +122,12 @@ def build_signal(
     if asset_class == "INDEX":
         return Evaluation("NO_TRADE", ["index: reference only, not directly tradable (use an ETF that tracks it)"])
     if len(daily) < MIN_DAILY_BARS:  # e.g. a recent IPO: the EMA200 bias is meaningless on a few weeks of data
-        return Evaluation("NO_TRADE", [f"only {len(daily)} daily bars of history; the daily bias needs {MIN_DAILY_BARS}"])
+        return Evaluation("NO_TRADE", [f"only {len(daily)} daily bars of history; the daily trend needs {MIN_DAILY_BARS}"])
     bias = daily_bias(daily)
     if bias == "NONE":
-        return Evaluation("NO_TRADE", ["no daily bias (EMA200 + HH/HL or LH/LL)"])
+        return Evaluation("NO_TRADE", ["no clear daily trend: the 200-day average and the last highs and lows do not agree"])
     if bias == "SHORT" and asset_class == "CRYPTO":
-        return Evaluation("NO_TRADE", ["daily bias SHORT, but crypto spot is LONG-only"])
+        return Evaluation("NO_TRADE", ["daily trend is down, and crypto is only bought here, never sold short"])
 
     bar_ts = intraday.index[-1].to_pydatetime()
     blocked = event_block(asset_class, bar_ts, events or EventContext())

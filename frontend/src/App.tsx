@@ -10,6 +10,7 @@ import {
   type PlanLimits,
   type PublicConfig,
   type SignalRecord,
+  type Verdict,
   type WatchlistItem,
 } from "./api";
 import { time } from "./format";
@@ -76,6 +77,7 @@ export default function App({ account }: { account?: AppAccount }) {
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [signals, setSignals] = useState<SignalRecord[]>([]);
+  const [advice, setAdvice] = useState<Record<string, Verdict>>({});
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [smart, setSmart] = useState<SmartAlert[]>([]);
   const [holdings, setHoldings] = useState<PositionRow[]>([]);
@@ -94,6 +96,10 @@ export default function App({ account }: { account?: AppAccount }) {
       setWatchlist(w);
       setSignals(s);
       setAlerts(a);
+      api
+        .analysis()
+        .then((rows) => setAdvice(Object.fromEntries(rows.flatMap((r) => (r.verdict ? [[r.symbol, r.verdict]] : [])))))
+        .catch(() => undefined);
       api
         .smartAlerts()
         .then(setSmart)
@@ -264,6 +270,7 @@ export default function App({ account }: { account?: AppAccount }) {
           <aside className="col left">
             <Watchlist
               items={watchlist}
+              advice={advice}
               selected={selected}
               onSelect={showSymbol}
               onAdded={setSelected}
