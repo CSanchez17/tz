@@ -96,7 +96,18 @@ export default function Guide({ onStartTour }: Props) {
             in your Portfolio. If your exit plan says the stop is reached, the move is Sell as well. Each green light is a daily rule that says
             buy; the closing prices beside the lights switch the next one on or off. <b>Got it</b> opens the next card: sales first, then assets whose
             advice changed since you last checked them, then the rest. When all are checked, you are done until the next daily close.
-            This browser remembers what you checked. <b>Details</b> opens the full box.
+            This browser remembers what you checked.
+            <br />
+            <b>How long do you want to hold it?</b> Answer once per asset. <b>Days</b> keeps it in the daily round. <b>Months</b> and{" "}
+            <b>Years</b> move it to the monthly or the long-term round, which open after the last trading day of the month; prices in
+            between change nothing. The monthly round has three lights: higher than 12 months ago, above the 10-month average, and
+            higher 6 months ago than 12 months ago. Two mean buy, none means sell. In the long-term round broad index funds are always
+            kept. Of a stock or cryptocurrency you keep only half while the first two lights are off. The small line names what
+            the other holding times would do; follow only your own. Without an answer an asset stays in the daily round. A new
+            asset needs a year of prices first. In tests since 2000 simply holding index funds earned the most, with losses of
+            up to 60% on the way. The monthly rule is not proven yet, so the Performance tab records both with pretend money. Alerts
+            and the exit plan always follow the daily rules.
+            <br /> <b>Details</b> opens the full box.
             <br />
             The box on top of the technical analysis sums up the four rules in one action: <b>BUY / HOLD</b> (3-4 rules
             long, trend up: holding or buying with a stop fits the rules), <b>HOLD</b> (2 long: keep what you own, don't
@@ -104,8 +115,8 @@ export default function Guide({ onStartTour }: Props) {
             of a single rule is not yet a reason to sell. It also names the exact daily close
             that would trigger the next sell or buy signal. It is based on the last closed day and changes at most once
             a day. Three lines below it give advice for one holding time each: <b>Days</b> (the pullback rule, only for broad
-            index funds, where it was reliable), <b>Months</b> (the 12-month trend, checked at month end) and <b>Long term</b>{" "}
-            (all rules together). Weeks are missing because no rule was reliable there. Pick one line per trade and follow
+            index funds, where it was reliable), <b>Months</b> and <b>Long term</b>{" "}
+            (the rules of the two monthly rounds). Weeks are missing because no rule was reliable there. Pick one line per trade and follow
             it until that line says SELL or STAY OUT.
           </dd>
           <dt>Market days banner and calendar</dt>

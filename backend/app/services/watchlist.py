@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 
 from app import plans
 from app.config import SYMBOL_NAMES, AssetClass, settings
+from app.core.holding import Holding
 from app.db.models import User, WatchlistItem
 from app.db.session import SessionLocal
 from app.services.market_provider import get_bars
@@ -29,6 +30,7 @@ class Entry:
     symbol: str
     asset_class: AssetClass
     name: str
+    holding: Holding | None = None
 
 
 class WatchlistError(ValueError):
@@ -76,7 +78,7 @@ def _load(user_id: int) -> list[Entry]:
                     _reset_all()
                 _rename_old_defaults(db, user_id)
                 rows = db.scalars(mine.order_by(WatchlistItem.position, WatchlistItem.added_at))
-                _entries[user_id] = [Entry(r.symbol, r.asset_class, r.name) for r in rows]  # type: ignore[arg-type]
+                _entries[user_id] = [Entry(r.symbol, r.asset_class, r.name, r.holding) for r in rows]  # type: ignore[arg-type]
         return _entries[user_id]
 
 
@@ -91,6 +93,21 @@ def current(user_id: int) -> dict[str, AssetClass]:
 
 def names(user_id: int) -> dict[str, str]:
     return {e.symbol: e.name for e in _load(user_id)}
+
+
+def holdings(user_id: int) -> dict[str, Holding | None]:
+    """How long the user wants to hold each asset; None until they choose."""
+    return {e.symbol: e.holding for e in _load(user_id)}
+
+
+def set_holding(user_id: int, symbol: str, holding: Holding | None) -> None:
+    with _lock:
+        if symbol not in current(user_id):
+            raise WatchlistError(404, f"{symbol} is not on the watchlist")
+        with SessionLocal() as db:
+            db.get(WatchlistItem, (user_id, symbol)).holding = holding
+            db.commit()
+        _entries.pop(user_id, None)
 
 
 def all_symbols() -> dict[str, AssetClass]:

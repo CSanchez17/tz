@@ -8,7 +8,8 @@ from app import auth
 from app.config import settings
 from app.db.session import SessionLocal
 from app.pipeline import (
-    ACTIONABLE, alert_text, record_combined, record_extreme_fear, record_test_signal, scan_strategies, scan_symbol, update_outcomes,
+    ACTIONABLE, alert_text, record_combined, record_extreme_fear, record_holding_rules, record_test_signal, scan_strategies,
+    scan_symbol, update_outcomes,
 )
 from app.realtime import broadcaster
 from app.services import chart_news, market_scan, model_portfolios, news_scores, simulation, smart_alerts, telegram_notifier
@@ -53,7 +54,7 @@ def _scan(symbols: list[str] | None, respect_market_hours: bool) -> list[dict]:
                     telegram_notifier.send(f"{alert_text(alert)}\n\n{telegram_notifier.DISCLAIMER}")
             except Exception:
                 log.exception("strategy scan failed for %s", symbol)
-            for record_trial in (record_test_signal, record_combined, record_extreme_fear, news_scores.record):
+            for record_trial in (record_test_signal, record_combined, record_extreme_fear, record_holding_rules, news_scores.record):
                 try:
                     record_trial(db, symbol, asset_class)
                 except Exception:

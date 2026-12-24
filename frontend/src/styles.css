@@ -12,7 +12,7 @@
   --violet: #a855f7;
   --radius: 10px;
   --header: 56px;
-  --advice: 92px;
+  --advice: 122px;
   --footer: 32px;
 }
 * { box-sizing: border-box; }
@@ -258,6 +258,8 @@ button.notify.denied { color: #f87171; }
 .spoken label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .spoken-parts { display: flex; gap: 12px; padding: 0 12px; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
 .spoken p { flex-basis: 100%; margin: 0; }
+.verdict-followed { margin: 0 0 6px; color: #93c5fd; }
+.holding-times .followed { background: #10233f; border-radius: 6px; padding: 3px 6px; margin: 0 -6px; }
 .verdict-today { margin: 6px 0 0; font-size: 13px; color: #fbbf24; }
 .scenarios { margin-top: 8px; border-top: 1px solid #1f2a3c; padding-top: 6px; }
 .scenarios small { color: #8b97ab; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
@@ -277,6 +279,7 @@ button.notify.denied { color: #f87171; }
 .verdict-buyhold { border-color: #22c55e; } .badge.verdict-buyhold { background: #0f2e1c; color: #4ade80; }
 .verdict-hold { border-color: #3b82f6; } .badge.verdict-hold { background: #10233f; color: #60a5fa; }
 .verdict-wait { border-color: #f59e0b; } .badge.verdict-wait { background: #3a2a06; color: #fbbf24; }
+.verdict-keephalf { border-color: #f59e0b; } .badge.verdict-keephalf { background: #3a2a06; color: #fbbf24; }
 .verdict-stayout { border-color: #ef4444; } .badge.verdict-stayout { background: #3a1212; color: #f87171; }
 .verdict-na { border-color: #475569; } .badge.verdict-na { opacity: 0.6; }
 .ta-grid p.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -288,13 +291,21 @@ button.notify.denied { color: #f87171; }
 
 /* "What to do now": one card of today's round, first on every page. */
 :where(.advice-bar) { border-color: var(--border); }
-.advice-bar { height: var(--advice); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px) 310px; align-items: center; gap: 4px 28px; padding: 6px 16px; background: var(--panel); border-style: solid; border-width: 0 0 1px 6px; }
+.advice-bar { height: var(--advice); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px) 310px; align-items: center; align-content: center; gap: 4px 28px; padding: 6px 16px; background: var(--panel); border-style: solid; border-width: 0 0 1px 6px; }
 .advice-bar small { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .move { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .move > b { font-size: 20px; line-height: 1.25; }
 .advice-headline { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; }
+.round-tabs, .holding-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.round-tabs button, .holding-choice button { padding: 1px 10px; font-size: 12px; border-radius: 999px; }
+.card-top button.active { border-color: var(--blue); background: #10233f; }
+.card-top button.suggestion { border: 1px dashed var(--blue); }
+.holding-choice { margin-left: auto; }
+.phone-label { display: none; }
 .card-move { min-width: 0; }
-.card-links { display: flex; gap: 14px; }
+.card-links { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.others { overflow: hidden; text-overflow: ellipsis; }
 .card-links button { border: 0; background: none; padding: 0; color: #60a5fa; font-size: 13px; }
 .card-links button:hover { text-decoration: underline; }
 .card-levels { min-width: 0; font-size: 12px; }
@@ -325,8 +336,13 @@ button.notify.denied { color: #f87171; }
   .advice-bar { min-height: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 6px 12px 8px; }
   .advice-bar small { white-space: normal; }
   .move { flex-wrap: wrap; }
-  .advice-headline, .lights small, .card-links .practice, .round-label, .round-todo, .round-next { display: none; }
-  .round { grid-row: 1; grid-column: 2; align-items: flex-end; }
+  .phone-label { display: inline; }
+  .round-tabs button, .holding-choice button { padding: 1px 8px; }
+  .round-tabs { gap: 4px; }
+  .holding-choice { margin-left: 0; }
+  .card-links { gap: 10px; }
+  .wide-label, .suggested, .advice-headline, .lights small, .card-links .practice, .round-label, .round-todo, .round-next { display: none; }
+  .round { grid-row: 2; grid-column: 2; align-items: flex-end; }
   .round-done { font-size: 0; }
   .round-done::before { content: "✓"; font-size: 24px; line-height: 1.2; }
   .card-levels { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px 14px; }

@@ -29,6 +29,15 @@ def advice(action: str, verdict: dict, currency: str) -> str:
     return "Not enough price history for advice yet."
 
 
+def longer_advice(holding: str, longer: dict) -> str:
+    """For an asset held for months or for years: its own rule, without the daily sell levels."""
+    rule = longer[holding]
+    if rule["action"] == "N/A":
+        return "No move yet: " + rule["text"]
+    do = {"BUY / HOLD": "Keep it.", "WAIT": "Keep it, but don't add.", "KEEP HALF": "Keep only half.", "STAY OUT": "Consider selling."}
+    return f"{do[rule['action']]} {rule['text']} The next check is at the end of the month."
+
+
 log = logging.getLogger(__name__)
 INDEX_FUND = "SPY"
 
@@ -116,8 +125,10 @@ def compare_with_index(rows: list[dict]) -> dict | None:
             "difference": round(own - index, 2), "left_out": len(rows) - used}
 
 
-def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict[str, float] | None = None) -> dict:
-    """Positions with last price, value, profit/loss and what to do, plus totals per currency."""
+def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict[str, float] | None = None,
+           holdings: dict[str, str | None] | None = None) -> dict:
+    """Positions with last price, value, profit/loss and what to do, plus totals per currency. `holdings`: the chosen
+    holding times; the exit plan and the daily sell level are only for assets followed daily."""
     held = {p.symbol: watchlist[p.symbol] for p in rows if p.symbol in watchlist}
     states = {r["symbol"]: r for r in analysis.overview(held)} if held else {}
     prices = quotes(held) if held else {}
@@ -148,12 +159,14 @@ def enrich(rows: list[Position], watchlist: dict[str, AssetClass], targets: dict
             row |= {"value": round(value, 2), "pnl": round(value - cost, 2), "pnl_pct": round((last / p.entry_price - 1) * 100, 2)}
             totals[info["currency"]]["cost"] += cost
             totals[info["currency"]]["value"] += value
-        verdict = st.get("verdict")
-        if verdict:
+        holding, verdict = (holdings or {}).get(p.symbol) or "daily", st.get("verdict")
+        if verdict and holding != "daily":
+            row |= {"action": st["longer"][holding]["action"], "advice": longer_advice(holding, st["longer"])}
+        elif verdict:
             row |= {"action": verdict["action"], "advice": advice(verdict["action"], verdict, info["currency"])}
             sell = sell_trigger(verdict)
             row["stop"] = sell["price"] if sell else None
-        if asset_class is not None:
+        if asset_class is not None and holding == "daily":
             row["plan"] = position_plan(p, asset_class, row["stop"])
         if not settings.personal_advice:
             row |= {"action": None, "advice": "", "stop": None, "plan": None}

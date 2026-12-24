@@ -111,7 +111,8 @@ The meaning stands as a title beside the word.
 - **Always at the top:** the advice for the open symbol is the first thing on every page, as a card of
   [today's round](#todays-round). **Details** opens the full box. It is hidden behind the full-size chart.
 - **Next close:** the exact prices that would change the advice, and what it would become.
-- **Holding time:** separate lines for days (broad index funds only), months and long term.
+- **Holding time:** separate lines for days (broad index funds only), months and long term. For an asset
+  [held for months or years](#monthly-and-long-term-rounds) the box points to its line.
 - **Read aloud:** the browser speaks the advice, the reason and what is coming up; week and month background is optional.
 - **Vertical rise warning:** a stock rose 50% or more in five days.
 - **New listings:** below 253 trading days, a separate reading of the first-day range, highs and short averages, with
@@ -137,7 +138,30 @@ The top of every page goes through the watchlist one asset at a time, with one c
 - **Try it with pretend money** opens the practice account with the asset selected (not on phones).
 - **No move** without enough price history or while only saved prices are available; such assets are not part of the round.
 - With `PERSONAL_ADVICE=false` every card shows both cases, owned and not owned.
+- **Holding time:** assets held for months or years have [rounds of their own](#monthly-and-long-term-rounds).
 - No points, streaks, rankings or messages that push to trade.
+
+### Monthly and long-term rounds
+
+"How long do you want to hold it?" is asked once per asset. The answer puts it in one round, so it has one clear move. It is saved in
+the database, the same on PC and phone. Without an answer the asset stays in the daily round.
+
+| Round | Lights on | In the Portfolio | Not in the Portfolio |
+| :--- | :--- | :--- | :--- |
+| Monthly | 2 or 3 of 3 | Keep it | You can buy |
+| Monthly | 1 | Keep it, don't buy more | Wait |
+| Monthly | 0 | Sell | Wait |
+| Long term, broad index fund | none needed | Keep it | You can buy |
+| Long term, stock or crypto | 1 or 2 of 2 | Keep it | You can buy |
+| Long term, stock or crypto | 0 | Keep only half | Wait |
+
+- **Lights:** higher than 12 months ago, above the 10-month average, higher 6 months ago than 12 months ago. Long term uses the first two.
+- **Once a month:** both rounds open after the last trading day of the month. Prices in between change nothing.
+- **Suggestion:** long term for broad index funds, monthly for the rest, daily for assets without a year of prices.
+- **Other holding times:** a small line names what they would do. Only the chosen one counts.
+- **New assets** show the date of their first move, after a year of prices.
+- The watchlist, the Portfolio and the read-aloud summary follow the choice. Exit plans are shown for daily assets only.
+- Alerts, the daily rules and the Simulation tab stay daily. Both rules are recorded on [trial](#signals-and-models-on-trial).
 
 ### Hourly setups
 
@@ -285,13 +309,14 @@ notifications cover all but hourly setups.
 
 ## Signals and models on trial
 
-None of these count in the advice, send alerts or appear in the public track record.
+None of these count in the daily advice, send alerts or appear in the public track record.
 
 | Trial | Rule |
 | :--- | :--- |
 | Deep fall | Stocks and funds: buy at RSI(14) below 30, sell above 50 |
 | Combined signal | Broad index funds: two trends plus a market filter, smaller size in restless markets |
 | Extreme fear | All but crypto: buy when the VIX closes above 40, sell below 25 |
+| Monthly and long-term rounds | The rules [above](#monthly-and-long-term-rounds), for every watched asset. They are shown as advice only when that holding time is chosen |
 | Setups | Breakouts and episodic pivots, see [above](#setups-tab-on-trial) |
 | Model portfolios | All Weather, Permanent Portfolio, dual momentum, hybrid allocation |
 | News score | Saves headlines and their score daily, to test later if they say anything about prices |
@@ -371,6 +396,7 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Chart, indicators, currency | `core/indicators.py`, `services/fx.py` | `/api/candles` | `TradingChart.tsx` |
 | Drawings | `main.py` | `/api/drawings` | `chart/drawings.ts` |
 | Today's round | uses `services/analysis.py`, `services/positions.py` | `/api/analysis`, `/api/positions` | `AdviceBar.tsx`, `src/round.ts` |
+| Monthly and long-term rounds | `core/holding.py`, `services/holding.py`, `services/watchlist.py` | `/api/holding-time`, part of `/api/analysis` | `AdviceBar.tsx`, `src/round.ts` |
 | Daily advice | `core/strategies.py`, `services/analysis.py` | `/api/strategies`, `/api/analysis` | `VerdictBox.tsx`, `TechnicalAnalysis.tsx`, `Analysis.tsx` |
 | Hourly setups | `core/playbook.py`, `core/risk_engine.py`, `pipeline.py` | `/api/signals`, `/api/checks` | `SignalPanel.tsx`, `PlaybookChecks.tsx` |
 | News check of a setup | `agents/news_check.py`, `agents/forensic_auditor.py` | part of `/api/signals` | `SignalPanel.tsx` |

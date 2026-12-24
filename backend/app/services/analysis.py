@@ -12,6 +12,7 @@ import pandas as pd
 from app.config import BROAD_INDEX, AssetClass, symbol_info
 from app.core import combined, setups, young_listing
 from app.core.strategies import STRATEGIES, by_holding_time, current_states, deep_fall_state, events, verdict
+from app.services import holding
 from app.services.market_hours import session_after
 from app.services.market_provider import RECHECK, estimated, get_bars, is_current
 
@@ -34,6 +35,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
              "date": session_after(symbol, asset_class, last, s.min_bars - len(daily))}
             for s in sorted(STRATEGIES, key=lambda s: s.min_bars) if s.min_bars > len(daily)
         ]
+    longer = holding.rules(symbol, asset_class, daily)
     # Until the trend rules (200 sessions) are ready, the new-listing reading gives the verdict.
     v = young["verdict"] if young and len(daily) < 200 else verdict(states, close)
     return {
@@ -43,7 +45,8 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "estimated_days": [d.date().isoformat() for d in estimated(symbol, daily.tail(RECHECK["1d"]))[-3:]],
         "close": close,
         "verdict": v,
-        "holding_times": by_holding_time(states, v["action"], symbol in BROAD_INDEX),
+        "holding_times": by_holding_time(states, longer["monthly"], longer["long"], symbol in BROAD_INDEX),
+        "longer": longer,
         "young": young,
         "vertical_rise": setups.vertical_rise(daily, asset_class),
         "spark": [round(float(x), 6) for x in daily["close"].tail(120)],  # ~6 months of daily closes

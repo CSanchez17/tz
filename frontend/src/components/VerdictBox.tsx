@@ -1,18 +1,19 @@
-import type { HoldingTime, Verdict } from "../api";
+import type { Advice, Holding, HoldingTime, Verdict } from "../api";
 import { days, price } from "../format";
 
-export const verdictClass = (a: Verdict["action"]) =>
+export const verdictClass = (a: Advice) =>
   `verdict-${a.toLowerCase().replace(/[^a-z]+/g, "")}`;
 
-export function VerdictBadge({ action }: { action: Verdict["action"] }) {
+export function VerdictBadge({ action }: { action: Advice }) {
   return <span className={`badge verdict ${verdictClass(action)}`}>{action}</span>;
 }
 
 /** The advice word in plain words, shown as a title beside it. */
-export const VERDICT_MEANING: Record<Verdict["action"], string> = {
+export const VERDICT_MEANING: Record<Advice, string> = {
   "BUY / HOLD": "Buy or keep it",
   HOLD: "Keep it, don't buy more",
   WAIT: "Don't buy more, keep what you own",
+  "KEEP HALF": "Keep only half, don't buy more",
   "STAY OUT": "Sell and stay out",
   "N/A": "Not enough price history yet",
 };
@@ -20,22 +21,31 @@ export const VERDICT_MEANING: Record<Verdict["action"], string> = {
 interface Props {
   verdict: Verdict;
   holdingTimes?: HoldingTime[];
+  /** The user's choice. Held for longer, the line of that holding time counts instead of the daily advice. */
+  holding?: Holding | null;
   currency?: string;
   asOf?: string;
   saved?: boolean; // from saved prices, the source does not answer
   estimated?: string[]; // days whose price is built from hourly prices
 }
 
-export default function VerdictBox({ verdict: v, holdingTimes = [], currency, asOf, saved, estimated = [] }: Props) {
+export default function VerdictBox({ verdict: v, holdingTimes = [], holding, currency, asOf, saved, estimated = [] }: Props) {
   const cur = currency && currency !== "USD" ? ` ${currency}` : "";
+  const followed = holdingTimes.find((h) => h.period === (holding === "monthly" ? "Months" : holding === "long" ? "Long term" : null));
+  const label = followed ? "Daily advice" : "What to do now";
   return (
-    <div className={`verdict-box ${verdictClass(v.action)}`} aria-label={saved ? "What the saved prices said" : "What to do now"}>
+    <div className={`verdict-box ${verdictClass(v.action)}`} aria-label={saved ? "What the saved prices said" : label}>
       <div className="verdict-head">
         <h3 className="verdict-title">
           <VerdictBadge action={v.action} /> {VERDICT_MEANING[v.action]}
         </h3>
-        <small>{saved ? "From saved prices, not current" : "What to do now"}{asOf ? ` · ${asOf}` : ""}</small>
+        <small>{saved ? "From saved prices, not current" : label}{asOf ? ` · ${asOf}` : ""}</small>
       </div>
+      {followed && (
+        <p className="verdict-followed" data-testid="followed">
+          You hold this for {holding === "monthly" ? "months" : "years"}: follow the line "{followed.period}" below, not this daily advice.
+        </p>
+      )}
       <strong>{v.headline}.</strong> {v.detail}
       {estimated.length > 0 && (
         <p className="verdict-today" data-testid="estimated-days">
@@ -45,10 +55,10 @@ export default function VerdictBox({ verdict: v, holdingTimes = [], currency, as
       {v.today.length > 0 && <p className="verdict-today">Signal today: {v.today.join(", ")}.</p>}
       {holdingTimes.length > 0 && (
         <div className="scenarios">
-          <small>How long do you want to hold? Pick one line and follow it until it says sell or stay out</small>
+          <small>Advice by holding time. Follow one line only</small>
           <ul aria-label="Advice by holding time" className="holding-times">
             {holdingTimes.map((h) => (
-              <li key={h.period}>
+              <li key={h.period} className={h === followed ? "followed" : ""}>
                 <b>{h.period}</b>
                 <span>
                   {h.action === "BUY" || h.action === "SELL" ? (

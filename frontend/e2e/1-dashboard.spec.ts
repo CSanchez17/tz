@@ -202,16 +202,17 @@ test.describe("dashboard", () => {
   });
 
   test("separate advice for days, months and long term, also readable on a phone", async ({ page, request }) => {
-    const { holding_times: times, verdict } = await (await request.get("/api/strategies?symbol=DEMO")).json();
+    const { holding_times: times, longer } = await (await request.get("/api/strategies?symbol=DEMO")).json();
     expect(times.map((t: { period: string }) => t.period)).toEqual(["Days", "Months", "Long term"]);
     expect(times[0].action).toBe("N/A"); // DEMO is a single stock
-    expect(times[2].action).toBe(verdict.action);
+    expect(times[1].action).toBe(longer.monthly.action);
+    expect(times[2].action).toBe(longer.long.action);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     const list = page.getByRole("region", { name: "Technical analysis" }).getByRole("list", { name: "Advice by holding time" });
     await expect(list.getByRole("listitem")).toHaveCount(3);
     await expect(list).toContainText("only worked on broad index funds");
-    await expect(list.getByRole("listitem").nth(1)).toContainText("12-month trend was up");
+    await expect(list.getByRole("listitem").nth(1)).toContainText("✓ higher than 12 months ago");
     for (const li of await list.getByRole("listitem").all()) {
       expect(await li.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     }
@@ -307,7 +308,9 @@ test.describe("dashboard", () => {
     const paper = await (await request.get("/api/paper")).json();
     const alerts = await (await request.get("/api/alerts")).json();
     const buys = alerts.filter((a: { action: string }) => a.action === "BUY").length;
-    expect(paper.trades.length).toBe(buys);
+    const count = (id: string) => paper.trades.filter((t: { strategy: string }) => t.strategy === id).length;
+    expect(paper.trades.filter((t: { strategy: string }) => !t.strategy.startsWith("test_")).length).toBe(buys);
+    expect([count("test_monthly"), count("test_long_term")]).toEqual([3, 4]); // DEMOCOIN has no monthly light on
     const trade = paper.trades.find((t: { symbol: string; strategy: string }) => t.symbol === "BREAKOUT" && t.strategy === "donchian_55_20");
     expect(trade.open).toBe(true);
     expect(typeof trade.return_pct).toBe("number");

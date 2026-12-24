@@ -13,6 +13,7 @@ from app.agents import forensic_auditor
 from app.agents.triage import triage
 from app.config import BROAD_INDEX, AssetClass, settings
 from app.core import combined, extreme_fear
+from app.core.holding import ID_LONG, ID_MONTHLY
 from app.core.indicators import add_features
 from app.core.outcome import simulate
 from app.core.playbook import EventContext, build_signal
@@ -20,7 +21,7 @@ from app.core.strategies import BY_ID, DEEP_FALL, current_states, deep_fall_stat
 from app.core.risk_engine import evaluate
 from app.db.models import SignalRecord, StrategyAlert
 from app.schemas.trade_signal import TradeSignal
-from app.services import news_provider, sec_collector
+from app.services import holding, news_provider, sec_collector
 from app.services.market_hours import calendar_code
 from app.services.market_provider import get_bars, is_current
 
@@ -120,6 +121,24 @@ def record_extreme_fear(db: Session, symbol: str, asset_class: AssetClass) -> No
     if st["in_position"] == is_open or (st["in_position"] and st["bars"] > extreme_fear.LATE_BARS):
         return
     _record(db, extreme_fear.ID, symbol, asset_class, daily, "SELL" if is_open else "BUY", f"Test signal, not advice. VIX {st['vix']}.")
+
+
+def record_holding_rules(db: Session, symbol: str, asset_class: AssetClass) -> None:
+    """Record the monthly and the long-term rule for the paper record; they send no alert.
+
+    Like the combined signal, a record starts at the latest close even when its rule has said buy for a while.
+    """
+    daily = get_bars(symbol, asset_class, "1d", 1500)
+    rules = holding.rules(symbol, asset_class, daily)
+    for sid, rule in ((ID_MONTHLY, rules["monthly"]), (ID_LONG, rules["long"])):
+        last = _last_record(db, sid, symbol)
+        owned = last.share if last is not None and last.action != "SELL" else 0.0
+        # N/A changes nothing; WAIT means keep, but don't buy
+        share = {"BUY / HOLD": 1.0, "KEEP HALF": 0.5, "STAY OUT": 0.0}.get(rule["action"], owned)
+        if share == owned:
+            continue
+        action = "BUY" if not owned else "SIZE" if share else "SELL"
+        _record(db, sid, symbol, asset_class, daily, action, f"Test signal, not advice. {rule['text']}", share)
 
 
 def _last_record(db: Session, strategy: str, symbol: str) -> StrategyAlert | None:

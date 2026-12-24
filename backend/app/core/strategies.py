@@ -367,11 +367,9 @@ MEANING = {
 }
 
 
-def by_holding_time(states: list[dict], verdict_action: str, broad_index: bool) -> list[dict]:
-    """One line of advice per holding time. Each uses the rule that fitted that holding time in the signal audit."""
-    by_id = {s["id"]: s for s in states}
-    dip, trend = by_id["rsi2_meanrev"], by_id["tsmom_12m"]
-
+def by_holding_time(states: list[dict], monthly: dict, long: dict, broad_index: bool) -> list[dict]:
+    """One line of advice per holding time: the pullback rule for days, the rules of `core/holding.py` for longer."""
+    dip = next(s for s in states if s["id"] == "rsi2_meanrev")
     if not broad_index:
         days = ("N/A", "No reliable rule for this asset. The pullback rule only worked on broad index funds.")
     elif not dip["ready"]:
@@ -384,15 +382,11 @@ def by_holding_time(states: list[dict], verdict_action: str, broad_index: bool) 
             "WAIT": ("WAIT", "No pullback signal now."),
         }[dip["action"]]
 
-    if not trend["ready"]:
-        months = ("N/A", f"Needs {BY_ID[trend['id']].min_bars} days of prices.")
-    elif trend["in_position"]:
-        months = ("BUY / HOLD", "The 12-month trend was up at the last month end. Next check: this month's end.")
-    else:
-        months = ("STAY OUT", "The 12-month trend was down at the last month end. Next check: this month's end.")
+    def line(rule: dict) -> tuple[str, str]:
+        lights = ", ".join(f"{'✓' if x['on'] else '✗'} {x['text']}" for x in rule["lights"])
+        return rule["action"], f"{rule['text']} {lights}".strip()
 
-    long = "The advice above, from all rules together." if verdict_action != "N/A" else "Not enough price history yet."
-    rows = (("Days", *days), ("Months", *months), ("Long term", verdict_action, long))
+    rows = (("Days", *days), ("Months", *line(monthly)), ("Long term", *line(long)))
     return [{"period": p, "action": a, "text": t} for p, a, t in rows]
 
 

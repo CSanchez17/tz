@@ -17,7 +17,7 @@ const STEPS: Step[] = [
   {
     target: "round",
     title: "What to do now",
-    body: "One card per asset with one clear move: buy, keep, wait or sell. Each light is a rule that says buy. Press 'Got it' for the next asset. When all are checked, you are done until the next close.",
+    body: "One card per asset with one clear move: buy, keep, wait or sell. Each light is a rule that says buy. Press 'Got it' for the next asset. When all are checked, you are done until the next close. Choose how long you want to hold an asset: for months or years it moves to a round of its own, checked once a month.",
   },
   {
     target: "watchlist",

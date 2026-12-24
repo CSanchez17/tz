@@ -8,6 +8,7 @@ import {
   type PositionRow,
   type Portfolio as PortfolioData,
   type DataStatus,
+  type Holding,
   type PatternPeriod,
   type PlanLimits,
   type PublicConfig,
@@ -15,7 +16,7 @@ import {
   type WatchlistItem,
 } from "./api";
 import { time } from "./format";
-import { buildRound, loadChecked, saveChecked } from "./round";
+import { advice, buildRounds, loadChecked, openAfter, saveChecked } from "./round";
 import AdviceBar from "./components/AdviceBar";
 import AlertFeed from "./components/AlertFeed";
 import Analysis from "./components/Analysis";
@@ -224,10 +225,12 @@ export default function App({ account }: { account?: AppAccount }) {
   }, [adviceRequest]);
 
   const own = ownKnown ? holdings : null;
-  const round = buildRound(watchlist.map((w) => w.symbol), analysis, own, checked);
-  // Opens on the first card of the round, unless the user was faster.
+  const holdingOf = Object.fromEntries(watchlist.map((w) => [w.symbol, w.holding]));
+  const holding = (selected && holdingOf[selected]) || "daily";
+  const rounds = buildRounds(watchlist.map((w) => w.symbol), analysis, own, checked, holdingOf);
+  // Opens on the first card of the rounds, unless the user was faster.
   const chosen = useRef(false);
-  const first = ownKnown !== null && Object.keys(analysis).length > 0 ? round.open[0] : undefined;
+  const first = ownKnown !== null && Object.keys(analysis).length > 0 ? rounds.flatMap((r) => r.open)[0] : undefined;
   useEffect(() => {
     if (!first || chosen.current) return;
     chosen.current = true;
@@ -235,14 +238,25 @@ export default function App({ account }: { account?: AppAccount }) {
   }, [first]);
   const checkCard = () => {
     chosen.current = true;
-    const row = selected ? analysis[selected] : undefined;
-    if (selected && round.open.includes(selected)) {
-      const next = { ...checked, [selected]: { bar: row!.bar_ts!, action: row!.verdict!.action } };
+    if (selected && rounds.some((r) => r.open.includes(selected))) {
+      const next = { ...checked, [selected]: advice(analysis[selected], holding)! };
       setChecked(next);
       saveChecked(next);
     }
-    const following = round.open.find((s) => s !== selected);
+    const following = openAfter(rounds, holding, selected)[0];
     if (following) setSelected(following);
+  };
+
+  const chooseHolding = async (choice: Holding) => {
+    if (!selected) return;
+    chosen.current = true;
+    try {
+      await api.setHolding(selected, choice);
+      setWatchlist((w) => w.map((x) => (x.symbol === selected ? { ...x, holding: choice } : x)));
+      await refresh(); // the Portfolio follows the choice as well
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
 
   const item = watchlist.find((w) => w.symbol === selected) ?? null;
@@ -258,7 +272,13 @@ export default function App({ account }: { account?: AppAccount }) {
             row={analysis[selected]}
             loading={Object.keys(analysis).length === 0}
             holdings={own}
-            round={round}
+            holding={holdingOf[selected] ?? null}
+            rounds={rounds}
+            onHolding={chooseHolding}
+            onSelect={(symbol) => {
+              chosen.current = true;
+              setSelected(symbol);
+            }}
             onOpen={openAdvice}
             onPractice={() => {
               setPracticeSymbol(selected);
@@ -362,6 +382,7 @@ export default function App({ account }: { account?: AppAccount }) {
                 symbol={selected}
                 refreshKey={item?.last?.id}
                 currency={item?.currency}
+                holding={item?.holding}
                 holdings={holdings.filter((h) => h.symbol === selected)}
                 newsKey={newsMarks}
               />}
@@ -380,7 +401,7 @@ export default function App({ account }: { account?: AppAccount }) {
           </aside>
         </main>
       ) : tab === "analysis" ? (
-        <Analysis refreshKey={refreshKey} onOpenChart={openChart} />
+        <Analysis refreshKey={refreshKey} holdingOf={holdingOf} onOpenChart={openChart} />
       ) : tab === "patterns" ? (
         <Patterns onOpenChart={openChart} />
       ) : tab === "setups" ? (

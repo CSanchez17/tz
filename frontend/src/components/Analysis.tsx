@@ -6,6 +6,7 @@ import MarketRegime from "./MarketRegime";
 import { day, price } from "../format";
 import { NewsSignalBox, SignalBadge } from "./NewsMark";
 import Sparkline from "./Sparkline";
+import type { HoldingOf } from "../round";
 import VerdictBox, { VerdictBadge, VERDICT_MEANING } from "./VerdictBox";
 
 /** "SELL: RSI(2) pullback (Connors)" -> a small "SELL today · RSI(2) pullback" tag next to the verdict. The verdict
@@ -28,10 +29,11 @@ const COLUMNS: [string, string][] = [
 
 interface Props {
   refreshKey: number;
+  holdingOf: HoldingOf;
   onOpenChart: (symbol: string) => void;
 }
 
-export default function Analysis({ refreshKey, onOpenChart }: Props) {
+export default function Analysis({ refreshKey, holdingOf, onOpenChart }: Props) {
   const [rows, setRows] = useState<AnalysisRow[] | null>(null);
   const [news, setNews] = useState<Record<string, NewsSignal | null>>({});
   const [error, setError] = useState<string | null>(null);
@@ -174,7 +176,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                         <tr className="details-row">
                           <td colSpan={COLUMNS.length + 7}>
                             {r.verdict && (
-                              <VerdictBox verdict={r.verdict} holdingTimes={r.holding_times} currency={r.currency} asOf={r.bar_ts ? `${day(r.bar_ts)} close` : undefined} saved={r.stale} estimated={r.estimated_days} />
+                              <VerdictBox verdict={r.verdict} holdingTimes={r.holding_times} holding={holdingOf[r.symbol]} currency={r.currency} asOf={r.bar_ts ? `${day(r.bar_ts)} close` : undefined} saved={r.stale} estimated={r.estimated_days} />
                             )}
                             <NewsSignalBox signal={news[r.symbol]} />
                             <ul className="guidance" aria-label={`What to do: ${r.symbol}`}>

@@ -127,7 +127,7 @@ test("on a phone the card stays small and nothing is cut off", async ({ page }) 
   await page.goto("/");
   for (let i = 0; i < 4; i++) {
     await expect(move(page)).toBeVisible();
-    expect((await bar(page).boundingBox())!.height).toBeLessThan(135);
+    expect((await bar(page).boundingBox())!.height).toBeLessThan(150);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await gotIt(page).click();
   }

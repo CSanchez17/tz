@@ -32,6 +32,16 @@ HOLDING = {
 }
 
 
+HELD = {"monthly": "months", "long": "the long term"}
+LONGER = {  # advice for months and years, without knowing whether the asset is owned
+    "BUY / HOLD": "keep it, or buy if you don't own it",
+    "WAIT": "keep it, but don't buy",
+    "KEEP HALF": "keep only half, and don't buy",
+    "STAY OUT": "sell it, or stay out",
+    "N/A": "no move yet",
+}
+
+
 def _say(action: str) -> str:
     return action.lower().replace(" / ", " or ")
 
@@ -118,7 +128,7 @@ def spoken_name(name: str) -> str:
 
 
 def brief(name: str, asset_class: str, currency: str, state: dict, today: date, event: dict | None = None,
-          pnl_pct: float | None = None, headwind: bool = False, personal: bool = True) -> dict:
+          pnl_pct: float | None = None, headwind: bool = False, personal: bool = True, holding: str = "daily") -> dict:
     """`state` is the result of analysis.strategy_states. `short` is for an asset already heard today; `key` changes
     when the full summary is worth hearing again."""
     v, action = state["verdict"], state["verdict"]["action"]
@@ -129,6 +139,14 @@ def brief(name: str, asset_class: str, currency: str, state: dict, today: date, 
         verdict = "There was not enough price history." if action == "N/A" else f"The verdict then was {_say(action)}."
         return {"key": key, "short": f"{first} {verdict}",
                 "sentences": [first, verdict, "Don't buy or sell on it until the connection is back."]}
+    if holding != "daily":
+        rule = state["longer"][holding]
+        lead = f"{name}, held for {HELD[holding]}: "
+        what = f"{'' if personal else 'the rules say '}{LONGER[rule['action']]}."
+        out = [f"{lead}{what}", rule["text"], "The next check is at the end of the month."]
+        if personal and pnl_pct is not None:
+            out.append(_holding("", pnl_pct))
+        return {"key": f"{holding} {rule['action']} {rule['as_of']}", "short": f"{lead}still {what}", "sentences": out}
     if action == "N/A":
         text = f"{name}: not enough price history yet, nothing to act on."
         return {"key": key, "short": text, "sentences": [text]}

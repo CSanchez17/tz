@@ -67,6 +67,7 @@ class WatchlistItem(Base):
     asset_class: Mapped[str] = mapped_column(String(8))
     name: Mapped[str] = mapped_column(String(120))
     position: Mapped[int] = mapped_column(Integer, index=True)
+    holding: Mapped[str | None] = mapped_column(String(8))  # daily | monthly | long; None = not chosen, like daily
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

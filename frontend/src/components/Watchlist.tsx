@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { api, type AnalysisRow, type PlanLimits, type Verdict, type WatchlistItem } from "../api";
+import { api, type Advice, type AnalysisRow, type PlanLimits, type WatchlistItem } from "../api";
 import { price } from "../format";
+import { advice as adviceFor } from "../round";
 import { VERDICT_MEANING, VerdictBadge } from "./VerdictBox";
 
 interface Props {
@@ -14,10 +15,10 @@ interface Props {
 }
 
 /** The hourly setup while there is one, then the name and the advice in plain words. */
-function subline(w: WatchlistItem, advice?: Verdict): string {
+function subline(w: WatchlistItem, advice?: Advice): string {
   const setup = w.last?.status === "LONG" || w.last?.status === "SHORT" ? `Hourly setup: ${w.last.status}` : null;
   const name = w.name !== w.symbol ? w.name : null;
-  return [setup, name, advice && VERDICT_MEANING[advice.action]].filter(Boolean).join(" · ");
+  return [setup, name, w.holding === "monthly" ? "For months" : w.holding === "long" ? "For years" : null, advice && VERDICT_MEANING[advice]].filter(Boolean).join(" · ");
 }
 
 /** Crypto pairs ("BTC/USD") and indices ("^GSPC") are recognised from the ticker; stocks and ETFs need a choice. */
@@ -136,7 +137,9 @@ export default function Watchlist({ items, advice, selected, onSelect, onAdded, 
         </p>
       )}
       <ul className="list" aria-label="Watchlist">
-        {items.map((w) => (
+        {items.map((w) => {
+          const action = adviceFor(advice[w.symbol], w.holding ?? "daily")?.action;
+          return (
           <li key={w.symbol} className={editing ? "editing" : ""}>
             <button
               className={`row ${w.symbol === selected ? "selected" : ""}`}
@@ -152,7 +155,7 @@ export default function Watchlist({ items, advice, selected, onSelect, onAdded, 
                   paused
                 </span>
               ) : (
-                advice[w.symbol]?.verdict && <VerdictBadge action={advice[w.symbol].verdict!.action} />
+                action && <VerdictBadge action={action} />
               )}
               {w.quote && (
                 <span className="quote num" data-testid={`quote-${w.symbol}`}>
@@ -165,7 +168,7 @@ export default function Watchlist({ items, advice, selected, onSelect, onAdded, 
                 </span>
               )}
               <span className="sub" title={w.name}>
-                {subline(w, advice[w.symbol]?.verdict)}
+                {subline(w, action)}
               </span>
             </button>
             {editing && (
@@ -180,7 +183,8 @@ export default function Watchlist({ items, advice, selected, onSelect, onAdded, 
               </button>
             )}
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
   );

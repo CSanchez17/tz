@@ -62,6 +62,20 @@ def session_hours(symbol: str, day: pd.Timestamp) -> tuple[pd.Timestamp, pd.Time
     return cal.session_open(session), cal.session_close(session)
 
 
+def month_end(symbol: str, asset_class: str, day: str | None) -> str | None:
+    """Last trading day of the month of `day`. None past the calendar's end."""
+    if day is None:
+        return None
+    start = pd.Timestamp(day).replace(day=1)
+    end = start + pd.offsets.MonthEnd(1)
+    if asset_class == "CRYPTO":
+        return end.date().isoformat()
+    cal = _calendar(calendar_code(symbol))
+    if end > cal.last_session:
+        return None
+    return cal.date_to_session(end, direction="previous").date().isoformat()
+
+
 def session_after(symbol: str, asset_class: str, last: pd.Timestamp, sessions: int) -> str | None:
     """Date of the trading day `sessions` days after `last` (crypto trades every day). None past the calendar's end."""
     if sessions <= 0:

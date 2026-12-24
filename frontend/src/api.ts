@@ -67,6 +67,9 @@ export interface Quote {
   stale: boolean; // saved price: the source did not answer
 }
 
+/** How long the user wants to hold an asset: it decides which round and which rules it follows. */
+export type Holding = "daily" | "monthly" | "long";
+
 export interface WatchlistItem {
   symbol: string;
   asset_class: string;
@@ -75,6 +78,7 @@ export interface WatchlistItem {
   currency: string;
   quote: Quote | null;
   last: SignalRecord | null;
+  holding: Holding | null; // how long the user wants to hold it; null: not chosen yet
   paused?: boolean; // over the plan's limit: kept on the list, not scanned
 }
 
@@ -119,8 +123,27 @@ export interface Verdict {
 /** Advice for one holding time; each line follows its own rule. */
 export interface HoldingTime {
   period: "Days" | "Months" | "Long term";
-  action: Verdict["action"] | "BUY" | "SELL";
+  action: Advice | "BUY" | "SELL";
   text: string;
+}
+
+/** The long-term rule can also ask to keep only half. */
+export type Advice = Verdict["action"] | "KEEP HALF";
+
+/** Advice for months or years, decided at the last close of the month `as_of`. */
+export interface LongerRule {
+  action: Advice;
+  as_of: string | null;
+  text: string;
+  lights: { on: boolean; text: string }[]; // empty: no lights needed, or not enough prices yet
+}
+
+export interface Longer {
+  monthly: LongerRule;
+  long: LongerRule;
+  suggested: Holding;
+  next_check: string | null;
+  first_move: string | null; // new assets: date of the first advice
 }
 
 export interface Scenario {
@@ -200,6 +223,7 @@ export interface AnalysisRow {
   close?: number;
   verdict?: Verdict;
   holding_times?: HoldingTime[];
+  longer?: Longer;
   spark?: number[];
   history_bars?: number;
   long_count?: number;
@@ -258,7 +282,7 @@ export interface PositionRow {
   value: number | null;
   pnl: number | null;
   pnl_pct: number | null;
-  action: Verdict["action"] | null;
+  action: Advice | null;
   advice: string;
   stop: number | null;
   plan: ExitPlan | null;
@@ -894,6 +918,8 @@ export const api = {
     request<{ symbol: string }>("/api/watchlist", { method: "POST", body: JSON.stringify({ symbol, asset_class, name }) }),
   removeSymbol: (symbol: string) =>
     request<{ removed: string }>(`/api/watchlist/${encodeURIComponent(symbol)}`, { method: "DELETE" }),
+  setHolding: (symbol: string, holding: Holding) =>
+    request<{ symbol: string }>("/api/holding-time", { method: "PUT", body: JSON.stringify({ symbol, holding }) }),
   signals: () => request<SignalRecord[]>("/api/signals?status=LONG&status=SHORT&status=VETOED&limit=50"),
   candles: (symbol: string, timeframe: Timeframe, limit: number, currency?: string) =>
     request<Candle[]>(

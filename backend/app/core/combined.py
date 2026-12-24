@@ -11,7 +11,7 @@ NAME = "Combined signal (test)"
 MIN_BARS = 274  # 12 months for the trends plus one month end
 
 
-def _last_of(period: str, index: pd.DatetimeIndex) -> np.ndarray:
+def last_of(period: str, index: pd.DatetimeIndex) -> np.ndarray:
     """True on the last bar of each finished week or month; the period of the latest bar may still be running."""
     p = index.tz_localize(None).to_period(period)
     return np.r_[p[1:] != p[:-1], False]
@@ -20,7 +20,7 @@ def _last_of(period: str, index: pd.DatetimeIndex) -> np.ndarray:
 def shares(daily: pd.DataFrame, market: pd.DataFrame) -> pd.DataFrame:
     """Per bar: `share` to own (0, 0.25 ... 1) and its parts. `market` holds the daily bars of the S&P 500 index."""
     close = daily["close"]
-    month_end, week_end = _last_of("M", daily.index), _last_of("W", daily.index)
+    month_end, week_end = last_of("M", daily.index), last_of("W", daily.index)
 
     year, early = close > close.shift(252), close.shift(126) > close.shift(252)  # last 12 months; months 12 to 7
     known = month_end & close.shift(252).notna()

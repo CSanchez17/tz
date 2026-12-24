@@ -1,7 +1,7 @@
-import type { AnalysisRow, PositionRow, Verdict } from "./api";
+import type { Advice, AnalysisRow, Holding, PositionRow } from "./api";
 
-/** One clear move per asset, from the daily advice and whether the user owns it. */
-export type Move = "Sell" | "You can buy" | "Keep it" | "Wait";
+/** One clear move per asset, from the advice for its holding time and whether the user owns it. */
+export type Move = "Sell" | "Keep only half" | "You can buy" | "Keep it" | "Wait";
 
 export interface Play {
   move: Move;
@@ -13,42 +13,68 @@ export interface Play {
 /** Null while it is unknown, or when advice about the user's own holdings is switched off. */
 export type Holdings = PositionRow[] | null;
 
-type Action = Exclude<Verdict["action"], "N/A">;
-const OWNED: Record<Action, Move> = { "BUY / HOLD": "Keep it", HOLD: "Keep it", WAIT: "Keep it", "STAY OUT": "Sell" };
-const NOT_OWNED: Record<Action, Move> = { "BUY / HOLD": "You can buy", HOLD: "Wait", WAIT: "Wait", "STAY OUT": "Wait" };
+/** Every asset plays in one round only. Without a choice that is the daily one. */
+export const HOLDING_TIMES: Holding[] = ["daily", "monthly", "long"];
+export type HoldingOf = Record<string, Holding | null>;
+
+type Action = Exclude<Advice, "N/A">;
+const OWNED: Record<Action, Move> = {
+  "BUY / HOLD": "Keep it", HOLD: "Keep it", WAIT: "Keep it", "KEEP HALF": "Keep only half", "STAY OUT": "Sell",
+};
+const NOT_OWNED: Record<Action, Move> = {
+  "BUY / HOLD": "You can buy", HOLD: "Wait", WAIT: "Wait", "KEEP HALF": "Wait", "STAY OUT": "Wait",
+};
 
 const CHECKED_KEY = "traderz.round";
-/** Last card the user checked per symbol: its trading day and the advice on it. */
+/** Last card the user checked per symbol: the day its advice is from, and the advice. */
 export type Checked = Record<string, { bar: string; action: string }>;
 
 /** Rules that must say buy before a new purchase fits the advice (three quarters of them). */
 export const lightsToBuy = (ready: number) => Math.ceil(ready * 0.75);
 
-function why(row: AnalysisRow, v: Verdict): string {
+/** The advice for a holding time and the day it was decided. */
+export function advice(row: AnalysisRow | undefined, holding: Holding): { action: Advice; bar: string } | null {
+  if (!row?.verdict) return null;
+  if (holding === "daily") return { action: row.verdict.action, bar: row.bar_ts! };
+  const rule = row.longer![holding];
+  return { action: rule.action, bar: rule.as_of ?? "" };
+}
+
+function why(row: AnalysisRow, holding: Holding): string {
+  if (holding !== "daily") return row.longer![holding].text;
   const { long_count: on = 0, ready_count: all = 0 } = row;
-  if (v.young) return `${v.headline}.`;
+  if (row.verdict!.young) return `${row.verdict!.headline}.`;
   return on === 0 ? `None of the ${all} rules says buy.` : `${on} of ${all} rules say buy.`;
 }
 
 /** Null without current prices or enough history: then there is no move. */
-export function play(row: AnalysisRow | undefined, holdings: Holdings): Play | null {
-  const v = row?.verdict;
-  if (!row || !v || v.action === "N/A" || row.stale) return null;
-  const reason = why(row, v);
+export function play(row: AnalysisRow | undefined, holdings: Holdings, holding: Holding = "daily"): Play | null {
+  const action = advice(row, holding)?.action;
+  if (!row || !action || action === "N/A" || row.stale) return null;
+  const reason = why(row, holding);
+  const [owned, not] = [OWNED[action], NOT_OWNED[action]];
   if (!holdings) {
-    const [own, not] = [OWNED[v.action], NOT_OWNED[v.action]];
-    return { move: not, both: `If you own it: ${own.toLowerCase()}. If you don't: ${not === "Wait" ? "wait" : "you can buy"}.`, reason };
+    return { move: not, both: `If you own it: ${owned.toLowerCase()}. If you don't: ${not === "Wait" ? "wait" : "you can buy"}.`, reason };
   }
   const own = holdings.filter((h) => h.symbol === row.symbol);
-  if (own.length === 0) return { move: NOT_OWNED[v.action], both: null, reason };
-  const plans = own.map((h) => h.plan?.action);
-  if (OWNED[v.action] === "Keep it" && plans.includes("SELL")) {
+  if (own.length === 0) return { move: not, both: null, reason };
+  // The exit plan follows daily prices, so it does not count for assets held for longer.
+  const plans = holding === "daily" ? own.map((h) => h.plan?.action) : [];
+  if (owned === "Keep it" && plans.includes("SELL")) {
     return { move: "Sell", both: null, reason: "The price closed below the stop of your exit plan." };
   }
-  if (OWNED[v.action] === "Keep it" && plans.includes("TAKE PROFIT")) {
+  if (owned === "Keep it" && plans.includes("TAKE PROFIT")) {
     return { move: "Keep it", both: null, reason: "A target of your exit plan is reached: you can sell a part." };
   }
-  return { move: OWNED[v.action], both: null, reason: v.action === "WAIT" ? `Don't buy more. ${reason}` : reason };
+  return { move: owned, both: null, reason: action === "WAIT" ? `Don't buy more. ${reason}` : reason };
+}
+
+/** The move for another holding time in a few words, to compare. */
+export function inShort(row: AnalysisRow, holdings: Holdings, holding: Holding): string {
+  const action = advice(row, holding)?.action;
+  if (!action || action === "N/A") return "no move yet";
+  const words = holdings ? [play(row, holdings, holding)?.move ?? ""] : [OWNED[action], NOT_OWNED[action]];
+  return words.map((w) => w.toLowerCase().replace("you can", "can")).join(" / ");
 }
 
 export function loadChecked(): Checked {
@@ -62,6 +88,7 @@ export function loadChecked(): Checked {
 export const saveChecked = (c: Checked) => localStorage.setItem(CHECKED_KEY, JSON.stringify(c));
 
 export interface Round {
+  holding: Holding;
   /** Symbols with a move: sales first, then changed advice, then the order of the watchlist. */
   order: string[];
   open: string[];
@@ -69,23 +96,37 @@ export interface Round {
   buy: number;
 }
 
-/** A card is checked until the next daily close, or until its advice changes. */
-export function buildRound(symbols: string[], rows: Record<string, AnalysisRow>, holdings: Holdings, checked: Checked): Round {
-  const plays = new Map(symbols.flatMap((s) => {
-    const p = play(rows[s], holdings);
-    return p ? [[s, p] as const] : [];
-  }));
-  const rank = (s: string) => {
-    if (plays.get(s)!.move === "Sell") return 0;
-    const before = checked[s];
-    return before && before.action !== rows[s].verdict!.action ? 1 : 2;
-  };
-  const order = [...plays.keys()].sort((a, b) => rank(a) - rank(b));
-  const count = (m: Move) => (holdings ? order.filter((s) => plays.get(s)!.move === m).length : 0);
-  return {
-    order,
-    open: order.filter((s) => checked[s]?.bar !== rows[s].bar_ts || checked[s]?.action !== rows[s].verdict!.action),
-    sell: count("Sell"),
-    buy: count("You can buy"),
-  };
+/** The three rounds. A card is checked until its next close (daily or month end), or until its advice changes. */
+export function buildRounds(
+  symbols: string[], rows: Record<string, AnalysisRow>, holdings: Holdings, checked: Checked, holdingOf: HoldingOf,
+): Round[] {
+  return HOLDING_TIMES.map((holding) => {
+    const plays = new Map(symbols.filter((s) => (holdingOf[s] ?? "daily") === holding).flatMap((s) => {
+      const p = play(rows[s], holdings, holding);
+      return p ? [[s, p] as const] : [];
+    }));
+    const rank = (s: string) => {
+      if (["Sell", "Keep only half"].includes(plays.get(s)!.move)) return 0;
+      const before = checked[s];
+      return before && before.action !== advice(rows[s], holding)!.action ? 1 : 2;
+    };
+    const order = [...plays.keys()].sort((a, b) => rank(a) - rank(b));
+    const count = (m: Move) => (holdings ? order.filter((s) => plays.get(s)!.move === m).length : 0);
+    return {
+      holding,
+      order,
+      open: order.filter((s) => {
+        const now = advice(rows[s], holding)!;
+        return checked[s]?.bar !== now.bar || checked[s]?.action !== now.action;
+      }),
+      sell: count("Sell"),
+      buy: count("You can buy"),
+    };
+  });
+}
+
+/** Open cards after `symbol`: the rest of its round, then the other rounds. */
+export function openAfter(rounds: Round[], holding: Holding, symbol: string | null): string[] {
+  const own = rounds.filter((r) => r.holding === holding);
+  return [...own, ...rounds.filter((r) => r.holding !== holding)].flatMap((r) => r.open).filter((s) => s !== symbol);
 }

@@ -21,7 +21,8 @@ from app import auth, scanner
 from app.agents import news_tone
 from app.agents.forensic_auditor import spent_this_month
 from app.config import AssetClass, settings, symbol_info
-from app.core import brief, buy_plan, chart_commentary, chart_read, combined, extreme_fear, paper, pattern_library, strategies
+from app.core import brief, buy_plan, chart_commentary, chart_read, combined, extreme_fear, holding, paper, pattern_library, strategies
+from app.core.holding import Holding
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
 from app.core.playbook import EventContext, checklist
@@ -158,6 +159,7 @@ def watchlist(db: Session = Depends(get_db), uid: int = UserId, plan: str | None
     out = []
     wl = wl_service.current(uid)
     names = wl_service.names(uid)
+    holdings = wl_service.holdings(uid)
     active = plans.active(wl, plan) if plan else set(wl)
     prices = quotes(wl)
     for symbol, asset_class in wl.items():
@@ -172,6 +174,7 @@ def watchlist(db: Session = Depends(get_db), uid: int = UserId, plan: str | None
                 "currency": info["currency"],
                 "quote": prices[symbol],
                 "last": last.to_dict() if last else None,
+                "holding": holdings[symbol],
                 "paused": symbol not in active,  # over the plan's limit: kept, not scanned
             }
         )
@@ -307,6 +310,21 @@ def checks(symbol: str, uid: int = UserId) -> dict:
     return {"bar_ts": intraday.index[-1].isoformat(), "checks": checklist(asset_class, daily, intraday, events)}
 
 
+class HoldingIn(BaseModel):
+    symbol: str
+    holding: Holding | None  # None: not chosen, the asset is in the daily round
+
+
+@app.put("/api/holding-time")
+def set_holding_time(body: HoldingIn, uid: int = UserId) -> dict:
+    try:
+        wl_service.set_holding(uid, body.symbol, body.holding)
+    except wl_service.WatchlistError as e:
+        raise HTTPException(e.status, str(e)) from e
+    broadcaster.publish({"type": "watchlist"}, user_id=uid)
+    return {"symbol": body.symbol, "holding": body.holding}
+
+
 @app.get("/api/strategies")
 def strategy_states(symbol: str, uid: int = UserId) -> dict:
     """Current state of each technical-analysis strategy on closed daily bars, with what to do now."""
@@ -317,7 +335,7 @@ def strategy_states(symbol: str, uid: int = UserId) -> dict:
 def list_positions(db: Session = Depends(get_db), uid: int = UserId) -> dict:
     rows = db.scalars(select(Position).where(Position.user_id == uid).order_by(Position.symbol, Position.id)).all()
     targets = {t.symbol: t.weight_pct for t in db.scalars(select(TargetWeight).where(TargetWeight.user_id == uid))}
-    out = positions.enrich(list(rows), wl_service.current(uid), targets)
+    out = positions.enrich(list(rows), wl_service.current(uid), targets, wl_service.holdings(uid))
     names = wl_service.names(uid)
     for p in out["positions"]:
         p["name"] = names.get(p["symbol"], p["name"])
@@ -447,7 +465,10 @@ def get_brief(symbol: str, db: Session = Depends(get_db), uid: int = UserId) -> 
                 last = quote["last"] if quote else state["close"]
                 pnl_pct = (sum(p.quantity for p in rows) * last / cost - 1) * 100
     name = brief.spoken_name(wl_service.names(uid).get(symbol, info["name"]))
-    day = brief.brief(name, ac, info["currency"], state, today, event, pnl_pct, headwind, settings.personal_advice)
+    day = brief.brief(name, ac, info["currency"], state, today, event, pnl_pct, headwind, settings.personal_advice,
+                      wl_service.holdings(uid)[symbol] or "daily")
+    if month and day["key"].startswith(("monthly", "long")):  # its conflict is with the daily advice
+        month["conflict"] = None
     return {"symbol": symbol, "name": name, "day": day, "week": week, "month": month}
 
 
@@ -696,7 +717,8 @@ def list_smart_alerts(limit: int = Query(50, le=500), db: Session = Depends(get_
 
 
 # paper record only
-ON_TRIAL = {strategies.DEEP_FALL.id: strategies.DEEP_FALL.name, combined.ID: combined.NAME, extreme_fear.ID: extreme_fear.NAME}
+ON_TRIAL = {strategies.DEEP_FALL.id: strategies.DEEP_FALL.name, combined.ID: combined.NAME, extreme_fear.ID: extreme_fear.NAME,
+            **holding.NAMES}
 
 
 @app.get("/api/alerts")

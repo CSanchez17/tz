@@ -293,8 +293,10 @@ Data-snooping-corrected studies (Zarrabi et al. 2023, 6,406 rules, 41 indices) f
 rules on stock indices after costs, so the UI shows each strategy's backtest per symbol and how many agree.
 
 **Advice by holding time** (`by_holding_time`, `holding_times` in `/api/strategies` and `/api/analysis`): days = RSI(2)
-pullback, only for the broad index funds in `BROAD_INDEX` (`config.py`); months = 12-month momentum; long term = the verdict.
-No line for weeks: no rule was reliable there. Alerts and position advice still follow the verdict.
+pullback, only for the broad index funds in `BROAD_INDEX` (`config.py`); months and long term = `core/holding.py`, decided at the last close of each month.
+No line for weeks: no rule was reliable there. `watchlist_items.holding` (`PUT /api/holding-time`) holds the user's choice:
+the round, the watchlist, position advice and the spoken summary follow it, alerts still follow the verdict. Both rules
+are recorded as `test_monthly` and `test_long_term`.
 
 **On trial:** `DEEP_FALL` (buy when RSI(14) closes below 30, sell when it closes above 50; stocks and ETFs only). The scan
 stores its trades in `strategy_alerts` as `test_deep_fall` for the paper record, and the Analysis tab marks it as a test.
