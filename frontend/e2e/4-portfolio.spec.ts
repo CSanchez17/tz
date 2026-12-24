@@ -29,6 +29,10 @@ test.describe("portfolio", () => {
     await expect(page.getByTestId("holding")).toContainText(/You own 10 at 100\.00 \(\+1\d\.\d%\): Keep it/);
 
     await page.getByRole("button", { name: "Portfolio" }).click();
+    page.once("dialog", (d) => d.dismiss());
+    await main.getByRole("button", { name: "Remove DEMO position" }).click();
+    await expect(row).toBeVisible();
+    page.once("dialog", (d) => d.accept());
     await main.getByRole("button", { name: "Remove DEMO position" }).click();
     await expect(main).toContainText("No positions yet");
   });

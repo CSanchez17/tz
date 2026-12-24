@@ -110,7 +110,8 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
     }
   };
 
-  const remove = async (id: number) => {
+  const remove = async (id: number, symbol: string) => {
+    if (!window.confirm(`Remove the ${symbol} position? This cannot be undone.`)) return;
     try {
       await api.deletePosition(id);
       setReload((n) => n + 1);
@@ -229,7 +230,7 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
                       </td>
                     )}
                     <td>
-                      <button className="link" aria-label={`Remove ${p.symbol} position`} onClick={() => remove(p.id)}>
+                      <button className="link" aria-label={`Remove ${p.symbol} position`} onClick={() => remove(p.id, p.symbol)}>
                         Remove
                       </button>
                     </td>
