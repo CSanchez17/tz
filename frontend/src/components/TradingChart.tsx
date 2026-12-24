@@ -554,6 +554,14 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (menu.current?.open && !menu.current.contains(e.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", onDown, true); // capture: the chart stops some events
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, []);
   // Full size: the card covers the viewport (autoSize resizes the chart). Native fullscreen is
   // best-effort on top, so phones also hide the browser bar; leaving it (Esc, Android back) closes the view.
   useEffect(() => {
@@ -689,7 +697,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
               </button>
             ))}
           </div>
-          <details className="indicator-menu">
+          <details className="indicator-menu" ref={menu}>
             <summary>Indicators</summary>
             <fieldset aria-label="Indicators">
               {INDICATORS.map((i) => (

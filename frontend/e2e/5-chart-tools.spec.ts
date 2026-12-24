@@ -137,4 +137,14 @@ test.describe("chart tools", () => {
     expect(a[last].fx).toBe(1);
     expect((await request.get("/api/candles", { params: { symbol: "DEMO", currency: "GBP" } })).status()).toBe(400);
   });
+
+  test("the indicator menu closes with a click elsewhere", async ({ page }) => {
+    await page.goto("/");
+    await page.getByText("Indicators", { exact: true }).click();
+    const menu = page.getByRole("group", { name: "Indicators" });
+    await menu.getByLabel("EMA 50").check();
+    await expect(menu).toBeVisible(); // choosing does not close it
+    await page.getByTestId("chart").click({ position: { x: 300, y: 200 } });
+    await expect(menu).toBeHidden();
+  });
 });
