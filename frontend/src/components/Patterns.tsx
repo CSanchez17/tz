@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type PatternEntry, type PatternExample, type PatternLibrary, type PatternPeriod, type PatternRow } from "../api";
-import { lean, PATTERN_STATUS, patternText } from "../chart/patterns";
+import { lean, PATTERN_STATUS, patternText, savedNote } from "../chart/patterns";
+import { SAVED_RETRY_MS } from "../chart/usePatterns";
 import PatternChart from "./PatternChart";
 
 const PERIODS: [PatternPeriod, string][] = [
@@ -69,7 +70,22 @@ export default function Patterns({ onOpenChart }: Props) {
 
   useEffect(() => {
     api.patternLibrary().then(setLibrary).catch((e: Error) => setError(e.message));
-    api.watchlistPatterns().then(setRows).catch((e: Error) => setError(e.message));
+    let stopped = false;
+    let timer = 0;
+    const load = () =>
+      api
+        .watchlistPatterns()
+        .then((next) => {
+          if (stopped) return;
+          setRows(next);
+          if (next.some((r) => Object.keys(r.saved_until).length)) timer = window.setTimeout(load, SAVED_RETRY_MS);
+        })
+        .catch((e: Error) => !stopped && setError(e.message));
+    load();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const shown = library?.entries.filter((e) => group === "all" || e.group === group) ?? [];
@@ -105,6 +121,11 @@ export default function Patterns({ onOpenChart }: Props) {
                     {r.patterns ? (
                       PERIODS.map(([id]) => (
                         <td key={id}>
+                          {r.saved_until[id] && (
+                            <small className="saved" title={savedNote(r.saved_until[id], id === "1h")}>
+                              Saved prices, not current
+                            </small>
+                          )}
                           {r.patterns![id]?.map((p) => (
                             <button
                               key={p.id + p.start}

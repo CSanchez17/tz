@@ -360,7 +360,7 @@ def get_chart_read(symbol: str, uid: int = UserId) -> dict:
 
 
 @app.get("/api/patterns")
-def get_patterns(symbol: str, period: Literal["All"] | None = None, uid: int = UserId) -> dict[str, list[dict]]:
+def get_patterns(symbol: str, period: Literal["All"] | None = None, uid: int = UserId) -> dict:
     """Named chart patterns that are open or were just decided, per chart view. All needs the weekly history, so it is
     only sent when asked for. Information only, not part of the advice."""
     ac = wl_service.current(uid)[_known(symbol, uid)]

@@ -193,6 +193,9 @@ A banner on the dashboard shows the high-impact days of the next three days.
 | 1Y | Daily | Large ones of the last 12 months |
 | All | Weekly | All sizes; loaded when first opened |
 
+If the price source does not answer in time, patterns rest on saved prices. They are then marked with the last candle they
+include and load again every 30 seconds until they are current.
+
 Information only: no alert and no effect on the advice, because they were no better than random days
 ([test](ROADMAP.md#signal-findings)). Elliott waves are left out, because their count is not a fixed rule.
 

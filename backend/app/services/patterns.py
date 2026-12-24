@@ -12,7 +12,7 @@ import pandas as pd
 from app.config import AssetClass
 from app.core import pattern_library as library
 from app.core import patterns
-from app.services.market_provider import all_history, get_bars
+from app.services.market_provider import all_history, get_bars, is_current
 
 PERIODS = ("1h", "1d", "1M", "1Y")  # without All: its weekly bars are loaded only when that view is opened
 HOURLY_BARS = 500
@@ -74,10 +74,16 @@ def view(df: pd.DataFrame, f: patterns.Find) -> dict:
     }
 
 
-def for_symbol(symbol: str, asset_class: AssetClass, periods: tuple[str, ...] = PERIODS) -> dict[str, list[dict]]:
-    out = {}
+def for_symbol(symbol: str, asset_class: AssetClass, periods: tuple[str, ...] = PERIODS) -> dict:
+    """`patterns` per view, and `saved_until` with the last bar of each view that rests on saved prices: a single
+    missing day can turn an open pattern into a failed one, so the screen has to say it."""
+    out: dict[str, list[dict]] = {}
+    saved: dict[str, str] = {}
     for period in periods:
-        df, finds = _finds(symbol, asset_class, {"1h": "1h", "All": "1w"}.get(period, "1d"))
+        timeframe = {"1h": "1h", "All": "1w"}.get(period, "1d")
+        df, finds = _finds(symbol, asset_class, timeframe)
+        if not df.empty and not is_current(symbol, timeframe):
+            saved[period] = df.index[-1].isoformat()
         n = len(df)
         shortest, longest = 0, None
         if n and period in ("1M", "1Y"):
@@ -85,16 +91,16 @@ def for_symbol(symbol: str, asset_class: AssetClass, periods: tuple[str, ...] = 
             longest = n - 1 - int(df.index.searchsorted(df.index[-1] - pd.Timedelta(days=days)))
             shortest = int(longest * YEAR_MIN_SHARE) if period == "1Y" else 0
         out[period] = [view(df, f) for f in patterns.current(finds, n, shortest, longest)]
-    return out
+    return {"patterns": out, "saved_until": saved}
 
 
 def for_watchlist(watchlist: dict[str, AssetClass]) -> list[dict]:
     def row(symbol: str) -> dict:
         try:
-            return {"symbol": symbol, "patterns": for_symbol(symbol, watchlist[symbol]), "error": None}
+            return {"symbol": symbol, **for_symbol(symbol, watchlist[symbol]), "error": None}
         except Exception:  # one symbol without data must not empty the table
             log.warning("no patterns for %s", symbol, exc_info=True)
-            return {"symbol": symbol, "patterns": None, "error": "No price data right now"}
+            return {"symbol": symbol, "patterns": None, "saved_until": {}, "error": "No price data right now"}
 
     if not watchlist:
         return []

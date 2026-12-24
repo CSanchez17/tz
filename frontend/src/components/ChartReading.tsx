@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, type ChartRead, type PatternPeriod, type Patterns } from "../api";
-import { lean, patternText } from "../chart/patterns";
+import { api, type ChartRead, type PatternPeriod } from "../api";
+import { lean, patternText, savedNote } from "../chart/patterns";
+import { usePatterns } from "../chart/usePatterns";
 import { price } from "../format";
 
 interface Props {
@@ -25,7 +26,7 @@ const PERIODS: [PatternPeriod, string][] = [
 /** What an analyst would say looking at the daily chart, computed from the prices (no picture involved). */
 export default function ChartReading({ symbol, refreshKey }: Props) {
   const [data, setData] = useState<ChartRead | null>(null);
-  const [patterns, setPatterns] = useState<Patterns | null>(null);
+  const named = usePatterns(symbol, { reload: refreshKey });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,11 +36,6 @@ export default function ChartReading({ symbol, refreshKey }: Props) {
       .chartRead(symbol)
       .then((d) => !cancelled && (setData(d), setError(null)))
       .catch((e: Error) => !cancelled && setError(e.message));
-    setPatterns(null);
-    api
-      .patterns(symbol)
-      .then((p) => !cancelled && setPatterns(p))
-      .catch(() => undefined); // the reading works without them
     return () => {
       cancelled = true;
     };
@@ -71,19 +67,20 @@ export default function ChartReading({ symbol, refreshKey }: Props) {
               <p key={i}>{line}</p>
             ))}
           </div>
-          {patterns && (
+          {named && (
             <div className="read-patterns" data-testid="read-patterns">
               <h3>Patterns</h3>
               {PERIODS.map(([id, label]) => (
                 <div key={id} className="read-period">
                   <b className="muted">{label}</b>
                   <div>
-                    {patterns[id]?.map((p) => (
+                    {named.saved_until[id] && <p className="saved">{savedNote(named.saved_until[id], id === "1h")}</p>}
+                    {named.patterns[id]?.map((p) => (
                       <p key={p.id + p.start}>
                         <b className={lean(p) > 0 ? "up" : lean(p) < 0 ? "down" : ""}>{p.name}.</b> {patternText(p, id === "1h")}
                       </p>
                     ))}
-                    {!patterns[id]?.length && <p className="muted">No named pattern</p>}
+                    {!named.patterns[id]?.length && <p className="muted">No named pattern</p>}
                   </div>
                 </div>
               ))}

@@ -62,6 +62,25 @@ test.describe("chart patterns", () => {
     await expect(list).toContainText(/Rectangle\. Confirmed on .*: closed above/);
   });
 
+  test("patterns from saved prices say so on the chart, in the reading and in the tab", async ({ page }) => {
+    const until = "2026-12-13T00:00:00+00:00";
+    await page.route("**/api/patterns?**", async (route) => {
+      const json = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...json, saved_until: { "1d": until } } });
+    });
+    await page.route("**/api/patterns/watchlist", async (route) => {
+      const rows = await (await route.fetch()).json();
+      rows[0].saved_until = { "1d": until };
+      await route.fulfill({ json: rows });
+    });
+    await page.goto("/");
+    await page.getByTestId("watch-BREAKOUT").click();
+    await expect(page.getByTestId("patterns-saved")).toContainText("Saved prices until Dec 13: newer candles are missing");
+    await expect(page.getByTestId("read-patterns").getByText("Saved prices until Dec 13")).toHaveCount(1);
+    await page.getByRole("button", { name: "Patterns", exact: true }).click();
+    await expect(page.getByText("Saved prices, not current")).toHaveCount(1);
+  });
+
   test("the advice word has its meaning as a title", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("watch-DEMO").click();

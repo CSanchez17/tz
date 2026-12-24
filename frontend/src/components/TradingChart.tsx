@@ -17,12 +17,13 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type MarketEvent, type NewsItem, type Pattern, type PatternPeriod, type Patterns, type SignalRecord, type Strategies, type Timeframe } from "../api";
+import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type MarketEvent, type NewsItem, type Pattern, type PatternPeriod, type SignalRecord, type Strategies, type Timeframe } from "../api";
 import { compact, days, price, toLocalChartTime } from "../format";
 import { DRAW_COLORS } from "../chart/drawings";
 import NewsDots, { eventRoom } from "../chart/NewsDots";
 import { useDrawings } from "../chart/useDrawings";
-import { lean, PATTERN_COLOR, patternLevels, patternText } from "../chart/patterns";
+import { usePatterns } from "../chart/usePatterns";
+import { lean, PATTERN_COLOR, patternLevels, patternText, savedNote } from "../chart/patterns";
 import { buyVolume, VOLUME_COLORS } from "../chart/volume";
 
 interface Props {
@@ -222,7 +223,6 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const [coming, setComing] = useState<MarketEvent[]>([]);
   const [showComing, setShowComing] = useState<boolean>(() => stored("traderz.eventDots", true));
   const [showPatterns, setShowPatterns] = useState<boolean>(() => stored("traderz.patterns", true));
-  const [patterns, setPatterns] = useState<Patterns>({});
   const patternSeries = useRef<ISeriesApi<"Line">[]>([]);
   const patternTitles = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const loaded = data.length;
@@ -401,19 +401,9 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   // Named patterns of this view: outline, the lines that decide it, and its name as a title.
   useEffect(() => localStorage.setItem("traderz.patterns", JSON.stringify(showPatterns)), [showPatterns]);
   const wholeHistory = view.label === "All"; // asked for only in this view, see VIEWS
-  useEffect(() => {
-    let cancelled = false;
-    setPatterns({});
-    if (!showPatterns) return;
-    api
-      .patterns(symbol, wholeHistory)
-      .then((p) => !cancelled && setPatterns(p))
-      .catch(() => undefined); // the chart works without them
-    return () => {
-      cancelled = true;
-    };
-  }, [symbol, showPatterns, wholeHistory, record?.id, reloadKey]);
-  const shownPatterns = (showPatterns && loaded > 0 && patterns[view.label]) || NO_PATTERNS;
+  const named = usePatterns(symbol, { enabled: showPatterns, all: wholeHistory, reload: `${record?.id}-${reloadKey}` });
+  const patternsSaved = loaded > 0 ? named?.saved_until[view.label] : undefined;
+  const shownPatterns = (showPatterns && loaded > 0 && named?.patterns[view.label]) || NO_PATTERNS;
   useEffect(() => {
     const c = chart.current;
     if (!c) return;
@@ -766,8 +756,13 @@ export default function TradingChart({ symbol, name, record, currency: native = 
             )}
           </div>
         )}
-        {shownPatterns.length > 0 && !measuring && !tool && !draw.selected && (
+        {(shownPatterns.length > 0 || patternsSaved) && !measuring && !tool && !draw.selected && (
           <ul className="pattern-titles num" aria-label="Patterns on the chart">
+            {patternsSaved && (
+              <li className="saved" data-testid="patterns-saved">
+                {savedNote(patternsSaved, timeframe === "1h")}
+              </li>
+            )}
             {shownPatterns.map((p, i) => (
               <li key={p.id + p.start} data-testid="pattern-title" title={patternText(p, timeframe === "1h", fx)}>
                 <b style={{ color: PATTERN_COLOR[lean(p)] }}>

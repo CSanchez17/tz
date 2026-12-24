@@ -36,6 +36,9 @@ export function patternText(p: Pattern, hourly = false, fx = 1): string {
   return `Confirmed on ${when}: closed ${side}.${p.target ? ` Textbook target ${at(p.target)}: ${RESULT[p.result ?? "open"]}.` : ""}`;
 }
 
+export const savedNote = (until: string, hourly = false): string =>
+  `Saved prices until ${hourly ? time(until) : day(until)}: newer candles are missing, so this can be wrong. Updates by itself.`;
+
 /** The short form for the legend: the closes that decide an open pattern, otherwise what became of it. */
 export const patternLevels = (p: Pattern, fx = 1): string =>
   p.status === "forming" ? `▲ ${price(p.up * fx)} ▼ ${price(p.down * fx)}` : PATTERN_STATUS[p.status].toLowerCase();

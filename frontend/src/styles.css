@@ -299,6 +299,7 @@ button.notify.denied { color: #f87171; }
 .neutral { color: var(--amber); }
 .pattern-chart { display: block; width: 100%; background: #0b111c; border-radius: 6px; }
 .patterns-now td, .patterns-now th { text-align: left; vertical-align: top; }
+.patterns-now .saved, .read-patterns .saved, .pattern-titles .saved { color: #fbbf24; }
 .pattern-hit { display: block; text-align: left; font-size: 13px; }
 
 /* portfolio */

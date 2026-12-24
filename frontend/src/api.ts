@@ -518,6 +518,12 @@ export interface Pattern {
 export type PatternPeriod = "1h" | "1d" | "1M" | "1Y" | "All";
 export type Patterns = Partial<Record<PatternPeriod, Pattern[]>>;
 
+/** `saved_until`: last bar of each view that rests on saved prices, because the source did not answer in time. */
+export interface SymbolPatterns {
+  patterns: Patterns;
+  saved_until: Partial<Record<PatternPeriod, string>>;
+}
+
 export interface PatternExample {
   symbol?: string;
   bars: { time: string; open: number; high: number; low: number; close: number }[];
@@ -545,6 +551,7 @@ export interface PatternLibrary {
 export interface PatternRow {
   symbol: string;
   patterns: Patterns | null;
+  saved_until: SymbolPatterns["saved_until"];
   error: string | null;
 }
 
@@ -929,7 +936,7 @@ export const api = {
   chartRead: (symbol: string) => request<ChartRead>(`/api/chart-read?symbol=${encodeURIComponent(symbol)}`),
   /** Hour, day, month and year at once; All separately, because it loads the whole history. */
   patterns: (symbol: string, all = false) =>
-    request<Patterns>(`/api/patterns?symbol=${encodeURIComponent(symbol)}${all ? "&period=All" : ""}`),
+    request<SymbolPatterns>(`/api/patterns?symbol=${encodeURIComponent(symbol)}${all ? "&period=All" : ""}`),
   watchlistPatterns: () => request<PatternRow[]>("/api/patterns/watchlist"),
   patternLibrary: () => request<PatternLibrary>("/api/patterns/library"),
   patternExamples: (id: string) => request<PatternExample[]>(`/api/patterns/library/${id}/examples`),

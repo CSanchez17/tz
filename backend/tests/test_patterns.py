@@ -80,7 +80,17 @@ def test_month_and_year_keep_patterns_of_that_size(monkeypatch):
     slow = bars([(x * 3, p) for x, p in W] + [(200, 110)])
     monkeypatch.setattr(service, "get_bars", lambda *a, **k: slow)
     service._cache.clear()
-    out = service.for_symbol("X", "STOCK")
+    out = service.for_symbol("X", "STOCK")["patterns"]
     service._cache.clear()
     assert "double_bottom" in [p["id"] for p in out["1Y"]]
     assert "double_bottom" not in [p["id"] for p in out["1M"]]
+
+
+def test_patterns_from_saved_prices_are_marked(monkeypatch):
+    monkeypatch.setattr(service, "get_bars", lambda *a, **k: bars([*W, (64, 107)]))
+    monkeypatch.setattr(service, "is_current", lambda symbol, timeframe: timeframe == "1h")
+    service._cache.clear()
+    saved = service.for_symbol("X", "CRYPTO")["saved_until"]
+    service._cache.clear()
+    assert set(saved) == {"1d", "1M", "1Y"}
+    assert saved["1d"].startswith("2026-03-06")
