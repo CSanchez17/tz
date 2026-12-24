@@ -7,6 +7,7 @@ interface Props {
   items: WatchlistItem[];
   selected: string | null;
   onSelect: (symbol: string) => void;
+  onAdded: (symbol: string) => void; // selects it, but the list stays in view
   onChanged: () => void;
   limits?: PlanLimits; // with sign-in: the plan's symbol limit
 }
@@ -79,7 +80,7 @@ function AddSymbol({ onAdded }: { onAdded: (symbol: string) => void }) {
   );
 }
 
-export default function Watchlist({ items, selected, onSelect, onChanged, limits }: Props) {
+export default function Watchlist({ items, selected, onSelect, onAdded, onChanged, limits }: Props) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,7 +125,7 @@ export default function Watchlist({ items, selected, onSelect, onChanged, limits
         <AddSymbol
           onAdded={(s) => {
             onChanged();
-            onSelect(s);
+            onAdded(s);
           }}
         />
       ) : (

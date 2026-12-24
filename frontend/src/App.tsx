@@ -175,12 +175,26 @@ export default function App({ account }: { account?: AppAccount }) {
   };
   const [chartView, setChartView] = useState<PatternPeriod>("1d");
   const openChart = (symbol: string, view: PatternPeriod = "1d") => {
-    setSelected(symbol);
+    showSymbol(symbol);
     setChartView(view);
     setTab("dashboard");
   };
   const onPortfolio = useCallback((p: { positions: PositionRow[] }) => setHoldings(p.positions), []);
   const refreshKey = updatedAt?.getTime() ?? 0;
+
+  // On a phone the chart is far below the lists: opening a symbol goes there.
+  const [chartRequest, setChartRequest] = useState(0);
+  const showSymbol = (symbol: string) => {
+    setSelected(symbol);
+    setChartRequest((n) => n + 1);
+  };
+  useEffect(() => {
+    const chart = document.querySelector("[data-tour=chart]");
+    if (!chartRequest || !chart || !window.matchMedia("(max-width: 820px)").matches) return;
+    const header = document.querySelector("header")!;
+    const covered = getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
+    window.scrollTo({ top: window.scrollY + chart.getBoundingClientRect().top - covered - 8 });
+  }, [chartRequest]);
 
   const item = watchlist.find((w) => w.symbol === selected) ?? null;
   const itemSource = status[item?.asset_class === "CRYPTO" ? "crypto" : "stock"];
@@ -251,12 +265,13 @@ export default function App({ account }: { account?: AppAccount }) {
             <Watchlist
               items={watchlist}
               selected={selected}
-              onSelect={setSelected}
+              onSelect={showSymbol}
+              onAdded={setSelected}
               onChanged={refresh}
               limits={account?.limits}
             />
-            <AlertFeed alerts={alerts} smart={smart} onSelect={setSelected} />
-            <SignalFeed signals={signals} onSelect={setSelected} />
+            <AlertFeed alerts={alerts} smart={smart} onSelect={showSymbol} />
+            <SignalFeed signals={signals} onSelect={showSymbol} />
           </aside>
           <section className="col center">
             <TodayBanner refreshKey={refreshKey} today={config?.today ?? new Date().toISOString().slice(0, 10)} />
