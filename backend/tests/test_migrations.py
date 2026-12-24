@@ -8,7 +8,7 @@ import pytest
 from app.db.models import OWNER_EMAIL, Base
 from app.db.session import BASELINE, BASELINE_TABLES, alembic_config, migrate
 
-HEAD = "0014"
+HEAD = "0015"
 ACCOUNT_TABLES = ("sessions", "email_tokens", "consents", "users")  # migration 0003
 
 
@@ -58,3 +58,17 @@ def test_baseline_table_list_matches_migration_0001(tmp_path):
     with engine.begin() as conn:
         command.upgrade(alembic_config(conn), BASELINE)
     assert set(inspect(engine).get_table_names()) - {"alembic_version"} == set(BASELINE_TABLES)
+
+
+def test_simulated_accounts_become_the_daily_record(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'sim.db'}")
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0014")
+        conn.execute(text("INSERT INTO sim_accounts VALUES ('AAPL', 'STOCK', '2026-12-23 15:35:01', 341, 0, 2.9, '2026-12-22', 340)"))
+        conn.execute(text("INSERT INTO sim_trades (symbol, side, at, price, shares, amount, reason) "
+                          "VALUES ('AAPL', 'BUY', '2026-12-23 15:35:01', 341, 2.9, 1000, 'why')"))
+    migrate(engine)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT symbol, holding, start_price, shares, started_at FROM sim_accounts")).all() == [
+            ("AAPL", "daily", 341, 2.9, "2026-12-23 15:35:01.000000")]
+        assert conn.execute(text("SELECT holding, amount FROM sim_trades")).all() == [("daily", 1000)]

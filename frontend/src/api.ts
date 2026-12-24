@@ -362,26 +362,16 @@ export interface Practice {
   }[];
 }
 
-/** 1,000 of pretend money per asset, traded by "What to do now". */
+/** 1,000 of pretend money per asset and holding time, traded by the moves of the Game page. */
 export interface Simulation {
   start_value: number;
-  since: string | null;
+  since: Record<Holding, string | null>;
   cost_pct: number;
-  closed: number;
-  won: number;
-  totals: { currency: string; start: number; value: number; hold: number }[];
-  accounts: {
-    symbol: string;
-    name: string;
-    currency: string;
-    state: "waiting" | "invested" | "cash";
-    since: string | null;
-    value: number | null;
-    return_pct: number | null;
-    hold_return_pct: number | null;
-  }[];
+  totals: { holding: Holding; currency: string; start: number; value: number; hold: number }[];
+  accounts: { symbol: string; name: string; currency: string; results: Record<Holding, SimulatedAccount> }[];
   trades: {
     symbol: string;
+    holding: Holding;
     side: "BUY" | "SELL";
     at: string;
     price: number;
@@ -389,6 +379,14 @@ export interface Simulation {
     reason: string;
     result_pct: number | null;
   }[];
+}
+
+export interface SimulatedAccount {
+  state: "waiting" | "invested" | "half" | "cash";
+  since: string | null;
+  value: number | null;
+  return_pct: number | null;
+  hold_return_pct: number | null;
 }
 
 /** Well-known fund portfolios with pretend money, on trial. */

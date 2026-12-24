@@ -304,7 +304,8 @@ export default function Guide({ onStartTour }: Props) {
           <dt>Simulation</dt>
           <dd>
             Its own tab, only pretend money. "Your trades": buy and sell yourself with 10,000. "The app trades": 1,000 for each
-            asset on your watchlist, traded by "What to do now", next to buying once and holding.
+            asset on your watchlist and each holding time, traded by the Day, Month and Year moves of the Game page, next to
+            buying once and holding.
           </dd>
           <dt>Model portfolios (test)</dt>
           <dd>

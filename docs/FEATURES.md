@@ -54,7 +54,7 @@ flowchart LR
 | Patterns | Named chart patterns on the watchlist, and the library with examples |
 | Setups | Daily search of about 3,700 US stocks for two setups on trial |
 | Portfolio | What you own, profit or loss, exit plan, target weights |
-| Simulation | Your own trades with pretend money, and 1,000 per asset traded by the app |
+| Simulation | Your own trades with pretend money, and 1,000 per asset and holding time traded by the app |
 | Performance | Backtests, paper record, results of the hourly setups, model portfolios |
 | Guide | Every feature and term in plain words, plus a guided tour |
 | Users | Accounts; only for admins with `AUTH_MODE=on` |
@@ -205,7 +205,7 @@ Day, the last year for Month and Year.
 - **Month and Year lights:** higher than 12 months ago, above the 10-month average, higher 6 months ago than 12 months ago. Year uses the
   first two. They are checked after the last trading day of the month; prices in between change nothing.
 - **No move** without enough prices or while only saved prices are available. A new asset shows the date of its first Month and Year move.
-- Alerts, exit plans and the Simulation tab stay daily. The Month and Year rules are recorded on [trial](#signals-and-models-on-trial).
+- Alerts and exit plans stay daily. The Simulation tab trades all three. The Month and Year rules are recorded on [trial](#signals-and-models-on-trial).
 
 ## Analysis tab
 
@@ -271,7 +271,7 @@ Only pretend money; no order goes to a broker. Every asset on the watchlist take
 | Feature | What it does |
 | :--- | :--- |
 | Your trades | Buy and sell by hand with 10,000 of the base currency at the latest hourly price; shows cash, holdings and the result of each sale |
-| The app trades | 1,000 per watched asset, traded by "What to do now", with every trade and next to buying and holding |
+| The app trades | 1,000 per watched asset and holding time, traded by the Day, Month and Year moves, with every trade and next to buying and holding |
 
 ## Performance tab
 

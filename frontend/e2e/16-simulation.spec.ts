@@ -6,10 +6,15 @@ test.describe("simulation with 1,000 per asset", () => {
     await page.getByRole("button", { name: "Simulation" }).click();
     const card = page.getByRole("region", { name: "The app trades" });
     await expect(card).toContainText("Pretend money, no real orders");
-    await expect(card.getByTestId("sim-DEMO")).toContainText("Invested since");
-    await expect(card.getByTestId("sim-DEMOCOIN/USD")).toContainText("In cash, waits for BUY / HOLD");
-    await expect(card.getByTestId("sim-DEMOCOIN/USD")).toContainText("1,000.00 USD");
-    await expect(card.getByTestId("sim-total-USD")).toContainText("just holding");
+    await expect(card.getByTestId("sim-DEMO")).toContainText("invested");
+    await expect(card.getByTestId("sim-DEMOCOIN/USD-daily")).toContainText("in cash");
+    // CHOP: the daily rules wait, the monthly lights are all on
+    await expect(card.getByTestId("sim-CHOP-daily")).toContainText("in cash");
+    await expect(card.getByTestId("sim-CHOP-monthly")).toContainText("invested");
+    await expect(card.getByTestId("sim-CHOP-monthly")).toContainText("holding -0.03%");
+    for (const h of ["daily", "monthly", "long"]) {
+      await expect(card.getByTestId(`sim-total-${h}-USD`)).toContainText("4,000.00 USD");
+    }
     await expect(card.getByRole("table", { name: "Simulated trades" })).toContainText("Bought 1,000.00 USD at");
   });
 

@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
-import { api, type Simulation as Data } from "../api";
+import { api, type Simulation as Data, type SimulatedAccount } from "../api";
 import { price, time } from "../format";
+import { HOLDING_TIMES, PERIOD } from "../round";
 
 const pct = (x: number | null) => (x === null ? "–" : `${x > 0 ? "+" : ""}${x.toFixed(2)}%`);
 const tone = (x: number | null) => (x === null || x === 0 ? "" : x > 0 ? "up" : "down");
 const gain = (value: number, start: number) => (value / start - 1) * 100;
+const STATE: Record<SimulatedAccount["state"], string> = {
+  waiting: "starts when the exchange is open",
+  invested: "invested",
+  half: "half invested",
+  cash: "in cash",
+};
 
-/** 1,000 of pretend money per asset that follows "What to do now". */
+/** 1,000 of pretend money per asset and holding time that follows the moves of the Game page. */
 export default function Simulation() {
   const [data, setData] = useState<Data | null>(null);
   useEffect(() => {
@@ -21,33 +28,42 @@ export default function Simulation() {
     <section className="card paper-card" aria-label="The app trades">
       <div className="card-title">
         <h2>The app trades: {data.start_value.toLocaleString("en-US")} per asset</h2>
-        {data.since && <span className="chip">since {time(data.since)}</span>}
       </div>
       <p className="muted small">
-        Pretend money, no real orders. You do nothing here: each asset has its own account that follows "What to do now": it buys at BUY / HOLD,
-        sells at STAY OUT and otherwise changes nothing. Trades are made at the latest hourly price while the exchange is
-        open and cost {data.cost_pct}% each. An index is
-        traded as if you could buy it. Dividends and taxes are not counted.
+        Pretend money, no real orders. You do nothing here. Each asset has three accounts that follow its Day, Month and Year
+        moves: buy at "can buy", sell at "sell", sell half at "keep only half", otherwise no change. Trades are made at the
+        latest hourly price while the exchange is open and cost {data.cost_pct}% each. An index is traded as if you could buy
+        it. Dividends and taxes are not counted. "Holding" is the same money invested once at the start of that account.
       </p>
       {data.totals.length > 0 && (
-        <div className="tiles num">
-          {data.totals.map((t) => (
-            <div className="tile" key={t.currency} data-testid={`sim-total-${t.currency}`}>
-              <small>
-                Total {t.currency}, started with {price(t.start)}
-              </small>
-              <strong>{price(t.value)}</strong>
-              <small>
-                <span className={tone(gain(t.value, t.start))}>{pct(gain(t.value, t.start))}</span>, just holding{" "}
-                {pct(gain(t.hold, t.start))}
-              </small>
-            </div>
-          ))}
-          <div className="tile">
-            <small>Finished trades</small>
-            <strong>{data.closed}</strong>
-            <small>{data.closed ? `${data.won} with a profit` : "none sold yet"}</small>
-          </div>
+        <div className="table-wrap">
+          <table className="table" aria-label="Simulation totals">
+            <thead>
+              <tr>
+                <th>Follows</th>
+                <th>Started with</th>
+                <th>Worth now</th>
+                <th>Result</th>
+                <th>Holding</th>
+              </tr>
+            </thead>
+            <tbody className="num">
+              {data.totals.map((t) => (
+                <tr key={`${t.holding}:${t.currency}`} data-testid={`sim-total-${t.holding}-${t.currency}`}>
+                  <td>
+                    <strong>{PERIOD[t.holding].name}</strong>
+                    <div className="muted small">since {time(data.since[t.holding]!)}</div>
+                  </td>
+                  <td>
+                    {price(t.start)} {t.currency}
+                  </td>
+                  <td>{price(t.value)}</td>
+                  <td className={tone(gain(t.value, t.start))}>{pct(gain(t.value, t.start))}</td>
+                  <td className={tone(gain(t.hold, t.start))}>{pct(gain(t.hold, t.start))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
       <div className="table-wrap">
@@ -55,10 +71,9 @@ export default function Simulation() {
           <thead>
             <tr>
               <th>Asset</th>
-              <th>Now</th>
-              <th>Worth now</th>
-              <th>Result</th>
-              <th>Just holding</th>
+              {HOLDING_TIMES.map((h) => (
+                <th key={h}>{PERIOD[h].name}</th>
+              ))}
             </tr>
           </thead>
           <tbody className="num">
@@ -68,14 +83,16 @@ export default function Simulation() {
                   <strong>{a.symbol}</strong>
                   <div className="muted small">{a.name}</div>
                 </td>
-                <td>
-                  {a.state === "waiting" && "Starts when the exchange is open"}
-                  {a.state === "invested" && `Invested since ${time(a.since!)}`}
-                  {a.state === "cash" && "In cash, waits for BUY / HOLD"}
-                </td>
-                <td>{a.value === null ? "–" : `${price(a.value)} ${a.currency}`}</td>
-                <td className={tone(a.return_pct)}>{pct(a.return_pct)}</td>
-                <td className={tone(a.hold_return_pct)}>{pct(a.hold_return_pct)}</td>
+                {HOLDING_TIMES.map((h) => {
+                  const r = a.results[h];
+                  return (
+                    <td key={h} data-testid={`sim-${a.symbol}-${h}`}>
+                      <span className={tone(r.return_pct)}>{pct(r.return_pct)}</span>
+                      <div className="muted small">{STATE[r.state]}</div>
+                      {r.hold_return_pct !== null && <div className="muted small">holding {pct(r.hold_return_pct)}</div>}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
@@ -97,9 +114,12 @@ export default function Simulation() {
             </thead>
             <tbody className="num">
               {data.trades.map((t) => (
-                <tr key={`${t.symbol}:${t.at}`}>
+                <tr key={`${t.symbol}:${t.holding}:${t.at}`}>
                   <td>{time(t.at)}</td>
-                  <td>{t.symbol}</td>
+                  <td>
+                    {t.symbol}
+                    <div className="muted small">{PERIOD[t.holding].name}</div>
+                  </td>
                   <td>
                     {t.side === "BUY" ? "Bought" : "Sold"} {price(t.amount)} {currency[t.symbol]} at {price(t.price)}
                   </td>

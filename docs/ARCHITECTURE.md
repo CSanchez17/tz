@@ -351,9 +351,11 @@ Weather, Permanent Portfolio, dual momentum, Keller's hybrid and the S&P 500 wit
 - Monthly rules use the last close of the month and trade at the next close; fixed mixes are rebalanced in January.
 - Prices include dividends and come straight from Yahoo, so it follows `MARKET_SCAN` and is off with `AUTH_MODE=on`.
 
-**Simulation** (`services/simulation.py`, `/api/simulation`): 1,000 of pretend money per watched asset, in its own currency.
+**Simulation** (`services/simulation.py`, `/api/simulation`): 1,000 of pretend money per watched asset and
+holding time, in the currency of the asset.
 
-- It follows the verdict: buys everything at BUY / HOLD, sells everything at STAY OUT, does nothing at HOLD or WAIT.
+- It follows the Day, Month and Year moves: buys with all cash at BUY / HOLD, sells everything at STAY OUT and half at KEEP HALF,
+  does nothing at HOLD or WAIT. Exit plans do not count. Day started on 2026-12-23, Month and Year on 2026-12-24.
 - A job every 15 minutes trades at the latest hourly close, only while the exchange is open. An index trades at its own level.
 - Stored in `sim_accounts` and `sim_trades`. Results stand next to buying and holding since the same moment.
 - Fees and slippage as in the backtests; no dividends or taxes. Share counts follow splits. Off with `AUTH_MODE=on`.

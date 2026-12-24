@@ -365,11 +365,12 @@ class ModelPortfolioDay(Base):
 
 
 class SimAccount(Base):
-    """Pretend account of one asset (services/simulation.py). It holds either cash or shares."""
+    """Pretend account of one asset and holding time (services/simulation.py)."""
 
     __tablename__ = "sim_accounts"
 
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    holding: Mapped[str] = mapped_column(String(8), primary_key=True)  # daily | monthly | long
     asset_class: Mapped[str] = mapped_column(String(8))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     start_price: Mapped[float] = mapped_column(Float)
@@ -385,6 +386,7 @@ class SimTrade(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     symbol: Mapped[str] = mapped_column(String(32))
+    holding: Mapped[str] = mapped_column(String(8))
     side: Mapped[str] = mapped_column(String(4))  # BUY | SELL
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     price: Mapped[float] = mapped_column(Float)

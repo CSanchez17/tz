@@ -99,7 +99,7 @@ Full list of features: [FEATURES.md](FEATURES.md).
 | Price cache | Bars stored in `price_bars`; the data source is asked only for bars after the last stored one; without internet the stored bars are served within seconds and marked as saved | [ARCHITECTURE §4](ARCHITECTURE.md#database-tables) |
 | Accounts (off by default) | Sign-in, own data per account, plan limits, admin Users tab; `AUTH_MODE=on` switches it on | [USER_MANAGEMENT.md](USER_MANAGEMENT.md) |
 | Operations | Docker image, PostgreSQL, Alembic migrations on start, one-step redeploy (Windows or WSL shell) | [README](../README.md#docker) |
-| Tests | Playwright UI and API tests (117), pytest (295) | [README](../README.md#tests) |
+| Tests | Playwright UI and API tests (161), pytest (314) | [README](../README.md#tests) |
 
 ## In progress
 
@@ -107,7 +107,7 @@ Full list of features: [FEATURES.md](FEATURES.md).
 | :--- | :--- | :--- |
 | Shadow mode run | 4+ weeks of scheduled scans on the PC without manual fixes | Counts from the last deploy that needed no fix |
 | Paper record | Collect ≥ 200 paper trades or 3+ months of live alerts | Started 2026-12-20; nothing to build, only time |
-| Simulation | See whether following "What to do now" with 1,000 per asset beats buying and holding | Started 2026-12-23; the advice changes a few times a year per asset, so expect months before it says anything |
+| Simulation | See whether following the Day, Month or Year moves with 1,000 per asset beats buying and holding | Day started 2026-12-23, Month and Year 2026-12-24; the advice changes a few times a year per asset, so expect months before it says anything |
 | Deep-fall trial | Enough live trades to judge the signal before it can become part of the advice | Started 2026-12-22; one or two trades per stock and year, so a longer watchlist gives an answer sooner |
 | Combined-signal trial | See whether it also beats the verdict on broad index funds with new prices | Started 2026-12-22; it trades rarely, so expect years, not months, for a clear answer |
 | Extreme-fear trial | See whether buying after a VIX close above 40 pays with new prices | Started 2026-12-22; only 11 cases since 1998, so it can stay empty for years |

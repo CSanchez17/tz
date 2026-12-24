@@ -699,7 +699,7 @@ def list_model_portfolios(db: Session = Depends(get_db)) -> dict:
 
 @app.get("/api/simulation")
 def simulated_accounts(db: Session = Depends(get_db)) -> dict:
-    """1,000 of pretend money per watched asset, traded by "What to do now", next to buying and holding."""
+    """1,000 of pretend money per watched asset and holding time, traded by the Day, Month and Year moves, next to holding."""
     if not simulation.enabled():
         raise HTTPException(404, "The simulation is off")
     return simulation.overview(db)
