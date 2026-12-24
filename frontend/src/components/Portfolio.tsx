@@ -200,20 +200,20 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
                         {p.currency}
                       </div>
                     </td>
-                    <td className="num">{p.quantity}</td>
-                    <td className="num">{price(p.entry_price)}</td>
-                    <td className="num">{p.last !== null ? price(p.last) : "–"}</td>
-                    <td className="num">{p.value !== null ? price(p.value) : "–"}</td>
-                    <td className={`num ${p.pnl !== null && p.pnl >= 0 ? "up" : "down"}`}>
+                    <td data-label="Quantity" className="num">{p.quantity}</td>
+                    <td data-label="Buy price" className="num">{price(p.entry_price)}</td>
+                    <td data-label="Last" className="num">{p.last !== null ? price(p.last) : "–"}</td>
+                    <td data-label="Value" className="num">{p.value !== null ? price(p.value) : "–"}</td>
+                    <td data-label="Profit / loss" className={`num ${p.pnl !== null && p.pnl >= 0 ? "up" : "down"}`}>
                       {p.pnl !== null ? `${signed(p.pnl)} (${signed(p.pnl_pct ?? 0)}%)` : "–"}
                     </td>
                     {personal && (
-                      <td className="advice">
+                      <td data-label="What to do" className="advice">
                         {p.action && <VerdictBadge action={p.action} />} <span>{p.advice}</span>
                       </td>
                     )}
                     {personal && (
-                      <td className="exit-plan num" data-testid={`plan-${p.symbol}`}>
+                      <td data-label="Exit plan" className="exit-plan num" data-testid={`plan-${p.symbol}`}>
                         {p.plan ? (
                           <>
                             <span className={`badge plan-${p.plan.action.toLowerCase().replace(" ", "")}`}>{p.plan.action}</span>
@@ -239,10 +239,10 @@ export default function Portfolio({ symbols, refreshKey, onOpenChart, onLoaded }
                   <tr key={t.currency} className="muted totals">
                     <td>Total {t.currency}</td>
                     <td />
-                    <td className="num">{price(t.cost)}</td>
+                    <td className="num" data-label="Paid">{price(t.cost)}</td>
                     <td />
-                    <td className="num">{price(t.value)}</td>
-                    <td className={`num ${t.pnl >= 0 ? "up" : "down"}`}>
+                    <td className="num" data-label="Value">{price(t.value)}</td>
+                    <td data-label="Profit / loss" className={`num ${t.pnl >= 0 ? "up" : "down"}`}>
                       {signed(t.pnl)} ({signed(t.pnl_pct ?? 0)}%)
                     </td>
                     <td colSpan={personal ? 3 : 1} />

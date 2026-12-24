@@ -61,7 +61,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
       <MarketRegime refreshKey={refreshKey} />
       <MarketMood refreshKey={refreshKey} />
       <MarketCalendar refreshKey={refreshKey} />
-      <div className="card wide-card">
+      <div className="card wide-card all-symbols">
         <div className="card-title">
           <h2>Technical analysis · all symbols</h2>
           {rows && <span className="chip">{rows.length}</span>}
@@ -80,14 +80,14 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
               <thead>
                 <tr>
                   <th>Symbol</th>
-                  <th>6 months</th>
+                  <th className="wide-only">6 months</th>
                   <th className="num">Close</th>
                   <th>What to do</th>
-                  <th title="Good or bad news of the last days. Not part of the advice.">News</th>
+                  <th className="wide-only" title="Good or bad news of the last days. Not part of the advice.">News</th>
                   {COLUMNS.map(([id, label]) => (
-                    <th key={id}>{label}</th>
+                    <th key={id} className="wide-only">{label}</th>
                   ))}
-                  <th>Long</th>
+                  <th className="wide-only">Long</th>
                   <th />
                 </tr>
               </thead>
@@ -110,7 +110,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                             {r.exchange}
                           </div>
                         </td>
-                        <td>{r.spark && <Sparkline values={r.spark} />}</td>
+                        <td className="wide-only">{r.spark && <Sparkline values={r.spark} />}</td>
                         <td className="num">
                           {r.close !== undefined ? price(r.close) : "–"}
                           {r.close !== undefined && <div className="muted small">{r.currency}{r.bar_ts ? ` · ${day(r.bar_ts)}` : ""}</div>}
@@ -137,13 +137,13 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                                 </span>
                               )}
                             </td>
-                            <td data-testid={`news-${r.symbol}`}>
+                            <td className="wide-only" data-testid={`news-${r.symbol}`}>
                               <SignalBadge signal={news[r.symbol]} />
                             </td>
                             {COLUMNS.map(([id]) => {
                               const s = byId[id];
                               return (
-                                <td key={id}>
+                                <td key={id} className="wide-only">
                                   {s && (
                                     <span
                                       className={`badge action-${s.action.toLowerCase()} ${s.ready ? "" : "faded"}`}
@@ -155,7 +155,7 @@ export default function Analysis({ refreshKey, onOpenChart }: Props) {
                                 </td>
                               );
                             })}
-                            <td className="num">{r.ready_count ? `${r.long_count}/${r.ready_count}` : "–"}</td>
+                            <td className="num wide-only">{r.ready_count ? `${r.long_count}/${r.ready_count}` : "–"}</td>
                           </>
                         )}
                         <td>

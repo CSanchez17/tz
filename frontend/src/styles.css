@@ -493,3 +493,17 @@ button.link:hover:not(:disabled) { text-decoration: underline; }
 .models-table td { vertical-align: top; }
 .models-table td:first-child { min-width: 220px; }
 .models-table th:nth-child(2), .models-table td:nth-child(2) { text-align: left; min-width: 240px; }
+
+/* Phones: the advice comes first, and tables fit without scrolling sideways */
+@media (max-width: 820px) {
+  .analysis > .all-symbols { order: -1; }
+  .analysis-table .wide-only { display: none; }
+  .analysis-table th, .analysis-table td { padding: 8px 5px; }
+  .analysis-table .today-marker { white-space: normal; margin-left: 0; }
+  .positions-table thead, .positions-table td:empty { display: none; }
+  .positions-table, .positions-table tbody { display: block; }
+  .positions-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .positions-table td, .positions-table td.advice { padding: 0; border: 0; text-align: left; max-width: none; min-width: 0; }
+  .positions-table td:first-child, .positions-table td.advice, .positions-table td.exit-plan { grid-column: 1 / -1; }
+  .positions-table td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+}
