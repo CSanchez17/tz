@@ -215,6 +215,8 @@ Traderz/
 │   ├── requirements.txt
 │   ├── app/
 │   │   ├── main.py               # FastAPI routes (/api/*) and the WebSocket
+│   │   ├── web.py                # page titles, robots.txt, sitemap.xml, track record as plain HTML
+│   │   ├── mcp_server.py         # read-only MCP server at /mcp for AI assistants
 │   │   ├── config.py             # settings from .env: risk limits, watchlist seed, model endpoints, budget
 │   │   ├── pipeline.py           # scan one symbol end to end
 │   │   ├── scanner.py            # watchlist scans, alerts, scheduler

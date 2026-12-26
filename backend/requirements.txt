@@ -17,4 +17,5 @@ ccxt==4.5.98
 yfinance==1.8.0
 openai==3.72.0
 anthropic==2.22.0
+mcp==2.4.1
 pytest==9.2.0

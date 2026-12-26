@@ -4,14 +4,14 @@ import logging
 import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
@@ -28,7 +28,7 @@ from app.core.outcome import metrics
 from app.core.playbook import checklist
 from app.db.models import Drawing, NewsMark, Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
 from app.db.session import get_db, init_db
-from app import admin, plans
+from app import admin, mcp_server, plans, web
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
@@ -55,7 +55,8 @@ async def lifespan(_: FastAPI):
         threading.Thread(target=analysis.warm_up, args=(wl_service.all_symbols,), daemon=True).start()
         threading.Thread(target=mood.market_mood, daemon=True).start()
         threading.Thread(target=economy.background, daemon=True).start()
-    yield
+    async with mcp_server.endpoint.run(app) if settings.auth_mode == "off" else nullcontext():
+        yield
     if sched:
         sched.shutdown(wait=False)
 
@@ -63,6 +64,8 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Traderz", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(admin.router)
+if settings.auth_mode == "off":
+    app.router.routes.append(mcp_server.route)
 
 
 @app.exception_handler(source.SourceDown)
@@ -842,10 +845,7 @@ def track_record(db: Session = Depends(get_db)) -> dict:
             "playbook": metrics([s["r"] for s in signals if s["r"] is not None]), "signals": signals}
 
 
-@app.get("/track-record", include_in_schema=False)
-def track_record_page() -> FileResponse:
-    """The public track-record page is part of the dashboard bundle; serve its HTML at a clean URL."""
-    return FileResponse(Path(settings.frontend_dist) / "index.html", headers={"Cache-Control": "no-cache"})
+app.state.track_record = track_record  # also shown as plain HTML on the public page (web.py)
 
 
 @app.websocket("/api/ws")
@@ -868,4 +868,5 @@ async def ws(websocket: WebSocket) -> None:
 
 _dist = Path(settings.frontend_dist)
 if _dist.is_dir():
+    app.include_router(web.router)
     app.mount("/", StaticFiles(directory=_dist, html=True), name="frontend")

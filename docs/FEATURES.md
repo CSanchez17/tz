@@ -1,6 +1,6 @@
 # Features
 
-Everything the app does today (2026-12-23), what each feature shows and where its code is. Exact trading rules are in
+Everything the app does today (2026-12-26), what each feature shows and where its code is. Exact trading rules are in
 [PLAYBOOK.md](PLAYBOOK.md), technical details in [ARCHITECTURE.md](ARCHITECTURE.md), plans in [ROADMAP.md](ROADMAP.md). The
 **Guide** tab explains the same features inside the app.
 
@@ -299,6 +299,9 @@ Only pretend money; no order goes to a broker. Every asset on the watchlist take
 `/track-record` is a read-only page with every strategy alert and hourly setup, the time it was given and how it ended, losses
 included. It shows no positions, no advice and nothing on trial.
 
+Search engines and AI crawlers are asked to stay away until `SEARCH_INDEXING=true`. Then they may list the start page and
+the track record; its results by strategy are readable without JavaScript.
+
 ## Alerts
 
 | Alert | When |
@@ -383,6 +386,7 @@ Details: [USER_MANAGEMENT.md](USER_MANAGEMENT.md).
 | Without internet | Saved prices within seconds, clearly marked; no new alerts from old prices |
 | Live updates | New signals and alerts appear without reloading the page |
 | Demo mode | `DATA_MODE=demo`: made-up prices, no keys needed |
+| AI assistants | MCP server at `/mcp`: an assistant can read advice, news, setups, market state, events, portfolio and track record. Read-only, only with `AUTH_MODE=off` |
 | Backtest command | `python -m app.backtest SPY --asset-class ETF` |
 | Tests | `test.bat` or `./test.sh`, only Docker needed |
 
@@ -432,6 +436,8 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Credits, auto mode | `services/practice.py`, `services/auto_trade.py` | `/api/practice/auto` | `Credits.tsx`, `practice.ts` |
 | Model portfolios | `core/model_portfolios.py`, `services/model_portfolios.py` | `/api/model-portfolios` | `ModelPortfolios.tsx` |
 | Track record | `main.py` | `/api/track-record` | `TrackRecord.tsx` |
+| Search engines, page titles | `web.py` | `/robots.txt`, `/sitemap.xml` | `index.html` |
+| AI assistants (MCP) | `mcp_server.py` | `/mcp` | |
 | Alerts | `services/smart_alerts.py`, `services/telegram_notifier.py` | `/api/alerts`, `/api/smart-alerts` | `AlertFeed.tsx`, `notify.ts` |
 | Jobs | `scanner.py` | `/api/scan` | `App.tsx` |
 | Accounts, plans, admin | `auth.py`, `plans.py`, `admin.py` | `/api/auth/*`, `/api/admin/*` | `Auth.tsx`, `AdminUsers.tsx` |

@@ -120,6 +120,7 @@ class Settings(BaseSettings):
     # Accounts (docs/USER_MANAGEMENT.md). "off": single-user install, no sign-in. "on": every user signs in.
     auth_mode: Literal["off", "on"] = "off"
     public_url: str = "http://localhost:8500"  # base of links in emails; https:// makes the session cookie Secure
+    search_indexing: bool = False  # true: search engines and AI crawlers may list the start page and track record
     session_days: int = 30
     admin_emails: list[str] = []  # accounts that get the admin role at sign-in, e.g. ["me@example.com"]
     terms_version: str = "2026-12-21"  # version of the terms + privacy policy a new user accepts

@@ -13,6 +13,8 @@ high-signal events, and a React dashboard plus Telegram deliver the tickets.
 - [Quick start (demo data, no keys)](#quick-start-demo-data-no-keys)
 - [Docker](#docker)
 - [Live setup](#live-setup)
+- [AI assistants (MCP)](#ai-assistants-mcp)
+- [Public website](#public-website)
 - [Backtest](#backtest)
 - [Tests](#tests)
 - [Repository layout](#repository-layout)
@@ -108,6 +110,22 @@ flowchart LR
    stocks only during NYSE hours, crypto 24/7.
 
 TradingView alerts: POST `{"symbol": "AAPL", "secret": "<WEBHOOK_SECRET>"}` to `/api/webhook/tradingview`.
+
+## AI assistants (MCP)
+
+The running app is an MCP server at `http://localhost:8500/mcp` (Streamable HTTP), so an AI assistant can read the
+watchlist advice, one asset, news, hourly setups, market state, events, the portfolio and the track record.
+
+- Read-only: no tool changes data or places orders.
+- Only with `AUTH_MODE=off`. Clients must run on this computer or use the address in `PUBLIC_URL`; other host names and
+  websites are refused.
+- What a tool returns, the portfolio included, goes to the AI service behind the client.
+
+## Public website
+
+Crawlers are asked to stay away (`robots.txt`, `noindex`) until `SEARCH_INDEXING=true`. Then `robots.txt` and
+`sitemap.xml` offer the start page and `/track-record`, which is also sent as plain HTML for crawlers without JavaScript.
+Set `PUBLIC_URL` to the https address first, and see [MONETIZATION](docs/MONETIZATION.md) for the legal steps before that.
 
 ## Backtest
 
