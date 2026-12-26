@@ -119,13 +119,16 @@ sequenceDiagram
 
 ### Connect
 
-Claude Code, once per PC:
+Add an MCP server in the assistant's settings, once per PC:
 
-```powershell
-claude mcp add --transport http --scope user traderz http://localhost:8500/mcp
-```
+| Field | Value |
+| :--- | :--- |
+| Name | `traderz` |
+| Transport | HTTP (also called Streamable HTTP) |
+| URL | `http://localhost:8500/mcp` |
+| Sign-in | none |
 
-Other clients: add an MCP server of the type "HTTP" or "Streamable HTTP" with that address. Services that connect from the
+Services that connect from the
 internet cannot reach a localhost address.
 
 ### Tools

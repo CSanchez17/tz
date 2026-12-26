@@ -114,13 +114,9 @@ TradingView alerts: POST `{"symbol": "AAPL", "secret": "<WEBHOOK_SECRET>"}` to `
 ## AI assistants (MCP)
 
 An AI assistant on this PC can read the advice, news, events, portfolio and track record through the MCP server at
-`http://localhost:8500/mcp`. It cannot trade or change anything. For Claude Code, run once:
+`http://localhost:8500/mcp`. (Streamable HTTP). It cannot trade or change anything.
 
-```powershell
-claude mcp add --transport http --scope user traderz http://localhost:8500/mcp
-```
-
-Other clients, all tools and the safety rules: [developer guide](docs/DEVELOPER.md#ai-assistants-mcp).
+How to connect, all tools and the safety rules: [developer guide](docs/DEVELOPER.md#ai-assistants-mcp).
 
 ## Backtest
 
