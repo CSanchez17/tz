@@ -440,7 +440,7 @@ button.notify.denied { color: #f87171; }
 @media (max-width: 1280px) { .ta-card { scroll-margin-top: 240px; } } /* below the sticky top part */
 
 /* patterns */
-.pattern-titles { position: absolute; top: 22px; left: 6px; z-index: 3; margin: 0; padding: 0; list-style: none; font-size: 12px; pointer-events: none; }
+.pattern-titles { margin: 0; padding: 0; list-style: none; font-size: 12px; }
 .pattern-titles li { pointer-events: auto; width: fit-content; background: rgba(15, 22, 35, 0.75); border-radius: 4px; padding: 0 5px; color: #cbd5e1; }
 .pattern-titles b { font-size: 13px; }
 .read-patterns { border-top: 1px solid var(--border); margin: 10px 0; padding-top: 8px; }
@@ -484,7 +484,11 @@ button.tool.active { background: var(--blue); border-color: var(--blue); color: 
 .indicator-menu summary::-webkit-details-marker { display: none; }
 .indicator-menu fieldset { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 210px; margin: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--panel); border: 1px solid #2b3a55; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 13px; }
 .indicator-menu label { display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
-.volume-box { position: absolute; top: 4px; left: 6px; z-index: 3; pointer-events: none; font-size: 11px; color: var(--muted); background: rgba(15, 22, 35, 0.75); border-radius: 4px; padding: 1px 5px; }
+/* What the candle under the cursor says, then the patterns; the mouse goes through to the chart. */
+.chart-info { position: absolute; top: 4px; left: 6px; z-index: 3; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; }
+.bar-box { font-size: 13px; background: rgba(15, 22, 35, 0.75); border-radius: 4px; padding: 1px 5px; }
+.bar-box span { margin-left: 6px; white-space: nowrap; }
+.volume-box { font-size: 11px; color: var(--muted); background: rgba(15, 22, 35, 0.75); border-radius: 4px; padding: 1px 5px; }
 .volume-box b { color: var(--text); }
 .chart-wrap.measuring .chart { cursor: crosshair; }
 .news-dot { position: absolute; z-index: 4; transform: translate(-50%, -50%); width: 18px; height: 18px; padding: 0; border: 2px solid #0f1623; border-radius: 50%; font-size: 9px; font-weight: 700; line-height: 14px; color: #0b111c; background: #94a3b8; }

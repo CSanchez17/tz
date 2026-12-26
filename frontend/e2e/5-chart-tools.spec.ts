@@ -90,6 +90,40 @@ test.describe("chart tools", () => {
     await expect(page.getByRole("list", { name: "Chart levels" })).toContainText("MACD (12, 26, 9)");
   });
 
+  for (const [device, viewport] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 412, height: 839 }]] as const) {
+    test(`the high and low of the candle under the cursor show in every view on a ${device}`, async ({ page, request }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      await page.getByTestId("watch-DEMO").click();
+      const chart = page.getByTestId("chart");
+      const range = page.getByTestId("bar-range");
+      const usd = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const date = (t: number) =>
+        new Date(t * 1000).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+      for (const [view, timeframe, limit] of [["1h", "1h", 300], ["1d", "1d", 400], ["1M", "1d", 400], ["1Y", "1d", 400], ["All", "1w", 5000]] as const) {
+        await page.getByRole("group", { name: "Timeframe" }).getByRole("button", { name: view, exact: true }).click();
+        await expect(chart).not.toHaveAttribute("data-candles", "0");
+        const rows: { time: number; high: number; low: number }[] = await (
+          await request.get("/api/candles", { params: { symbol: "DEMO", timeframe, limit } })
+        ).json();
+        const text = (d: (typeof rows)[number]) => `High ${usd(d.high)} Low ${usd(d.low)}`;
+
+        // Without a cursor: the latest candle.
+        await page.mouse.move(0, 0);
+        await expect(range, view).toContainText(text(rows.at(-1)!));
+
+        await chart.scrollIntoViewIfNeeded();
+        const box = (await chart.boundingBox())!;
+        await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
+        await expect(range, view).not.toContainText(text(rows.at(-1)!));
+        const shown = await range.innerText();
+        const bar = rows.find((d) => shown.includes(text(d)));
+        expect(bar, `${view}: ${shown}`).toBeDefined();
+        if (view !== "1h") expect(shown).toContain(date(bar!.time));
+      }
+    });
+  }
+
   test("volume is split into estimated buying and selling", async ({ page, request }) => {
     await page.goto("/");
     await page.getByTestId("watch-DEMO").click();

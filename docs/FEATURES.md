@@ -76,6 +76,7 @@ The market regime does not change "What to do now", but the buy plan uses it for
 | Watchlist | Last price, change since the previous close, the daily advice ("What to do now") and the hourly setup while there is one. Add US stocks, funds, indices (`^NDX`), Xetra (`.DE`) and crypto (`SOL/USD`); a symbol is added only if prices are found. Removing one keeps its history |
 | Views | 1h, 1d, 1M and 1Y (daily candles), All (whole history in weekly candles, loaded when first opened) |
 | Full size | The chart over the whole window |
+| High and low | Date, highest and lowest price of the candle under the cursor, in every view; without a cursor the latest candle |
 | Indicators | EMA 20/50/200, SMA 50/200, Bollinger Bands, volume, RSI, MACD, news dots, coming events. The choice is remembered |
 | Buy and sell volume | Each volume bar split into buying and selling. An estimate from where the candle closed, used by no signal |
 | Rule arrows | Past buy and sell days of one daily rule, and the closes that would trigger the next signal |

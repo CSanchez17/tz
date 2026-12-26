@@ -18,7 +18,7 @@ import {
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type MarketEvent, type NewsItem, type Pattern, type PatternPeriod, type SignalRecord, type Strategies, type Timeframe } from "../api";
-import { compact, days, price, toLocalChartTime } from "../format";
+import { compact, days, fullDay, price, time, toLocalChartTime } from "../format";
 import { DRAW_COLORS } from "../chart/drawings";
 import NewsDots, { eventRoom } from "../chart/NewsDots";
 import { useDrawings } from "../chart/useDrawings";
@@ -156,6 +156,13 @@ const TOOLS: { kind: DrawingKind; label: string; name: string; hint: string }[] 
   { kind: "trend", label: "Trend", name: "Trend line", hint: "Click the start, then the end (or drag)" },
   { kind: "vline", label: "V-line", name: "Vertical line", hint: "Click or tap the bar" },
 ];
+
+// The day, week or hour a candle stands for.
+function barDate(bar: Candle, timeframe: Timeframe): string {
+  const iso = new Date(bar.time * 1000).toISOString();
+  if (timeframe === "1h") return time(iso);
+  return timeframe === "1w" ? `Week from ${fullDay(iso)}` : fullDay(iso);
+}
 
 interface Level {
   name: string;
@@ -756,34 +763,44 @@ export default function TradingChart({ symbol, name, record, currency: native = 
         {!measuring && !tool && loaded > 0 && (
           <NewsDots chart={chart} container={container} data={data} news={showNews ? news : NO_NEWS} events={coming} layout={active} />
         )}
-        {active.includes("volume") && bar && !measuring && !tool && !draw.selected && (
-          <div className="volume-box num" data-testid="volume-legend">
-            {bar.volume > 0 ? (
-              <>
-                Volume <b>{compact(bar.volume)}</b> <span className="up">Buy {compact(buy)} ({Math.round((buy / bar.volume) * 100)}%)</span>{" "}
-                <span className="down">Sell {compact(bar.volume - buy)}</span> · estimated split
-              </>
-            ) : (
-              "No volume from the price source for this candle"
+        {!measuring && !tool && !draw.selected && (
+          <div className="chart-info num">
+            {bar && (
+              <div className="bar-box" data-testid="bar-range">
+                {barDate(bar, timeframe)} <span className="up">High <b>{price(bar.high)}</b></span>{" "}
+                <span className="down">Low <b>{price(bar.low)}</b></span>
+              </div>
+            )}
+            {active.includes("volume") && bar && (
+              <div className="volume-box" data-testid="volume-legend">
+                {bar.volume > 0 ? (
+                  <>
+                    Volume <b>{compact(bar.volume)}</b> <span className="up">Buy {compact(buy)} ({Math.round((buy / bar.volume) * 100)}%)</span>{" "}
+                    <span className="down">Sell {compact(bar.volume - buy)}</span> · estimated split
+                  </>
+                ) : (
+                  "No volume from the price source for this candle"
+                )}
+              </div>
+            )}
+            {(shownPatterns.length > 0 || patternsSaved) && (
+              <ul className="pattern-titles" aria-label="Patterns on the chart">
+                {patternsSaved && (
+                  <li className="saved" data-testid="patterns-saved">
+                    {savedNote(patternsSaved, timeframe === "1h")}
+                  </li>
+                )}
+                {shownPatterns.map((p, i) => (
+                  <li key={p.id + p.start} data-testid="pattern-title" title={patternText(p, timeframe === "1h", fx)}>
+                    <b style={{ color: PATTERN_COLOR[lean(p)] }}>
+                      {i + 1} {p.name}
+                    </b>{" "}
+                    {patternLevels(p, fx)}
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
-        )}
-        {(shownPatterns.length > 0 || patternsSaved) && !measuring && !tool && !draw.selected && (
-          <ul className="pattern-titles num" aria-label="Patterns on the chart">
-            {patternsSaved && (
-              <li className="saved" data-testid="patterns-saved">
-                {savedNote(patternsSaved, timeframe === "1h")}
-              </li>
-            )}
-            {shownPatterns.map((p, i) => (
-              <li key={p.id + p.start} data-testid="pattern-title" title={patternText(p, timeframe === "1h", fx)}>
-                <b style={{ color: PATTERN_COLOR[lean(p)] }}>
-                  {i + 1} {p.name}
-                </b>{" "}
-                {patternLevels(p, fx)}
-              </li>
-            ))}
-          </ul>
         )}
         {tool && (
           <div className="measure-box" data-testid="draw-hint" aria-live="polite">
