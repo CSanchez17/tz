@@ -175,6 +175,9 @@ January 2000 to December 2026 for the 126 markets with prices for the whole time
   winning on later years. Chosen on 1995-2019; Apple, Microsoft, Nvidia, SPY and QQQ 2020-2026: 324 trades, 82% won, 0.77% per
   trade after 0.1% costs, worst trade -20%. With a full range as limit: 157 trades, 87%, 1.47%. It failed on EUNL.DE, SXR8.DE,
   Bitcoin and Ethereum. Hourly trades, short selling and signals for one to six months gave nothing reliable. On trial.
+- 1-hour playbook setups, 88 stocks and funds, March 2024 to December 2026: 1,173 trades, 15% won, 0.37 of the amount risked lost per
+  trade. Bitcoin and Ether since 2018: 216 trades, +0.08, which can be luck. Not entering before macro releases and company
+  results removed 30 and 14 trades, too few to tell whether it helps. The setups are marked experimental.
 - All collected markets are used up as test data. Only new live trades can confirm a rule.
 
 ## Monetization path

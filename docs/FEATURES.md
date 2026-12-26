@@ -122,7 +122,9 @@ The meaning stands as a title beside the word.
 
 ### Hourly setups
 
-The playbook looks for a pullback in the daily trend with rising volume on the entry bar.
+The playbook looks for a pullback in the daily trend with rising volume on the entry bar. The setups are marked **experimental**:
+in the test they lost money on stocks and funds ([PLAYBOOK.md](PLAYBOOK.md)). New entries are blocked from two days before
+company results and four hours before a macro release.
 
 - **Playbook checks** list each condition with its value, so a missing setup is explained.
 - **Trade ticket:** entry, stop, two targets, reward against risk, size, confidence and three reasons it could fail.

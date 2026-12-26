@@ -82,6 +82,7 @@ def checklist(asset_class: AssetClass, daily: pd.DataFrame, intraday: pd.DataFra
     ext = abs(t["close"] - t["ema20"]) / t["atr14"]
     pull_max = float(intraday["rvol"].iloc[-settings.pullback_bars - 1 : -1].max())
     blocked = event_block(asset_class, intraday.index[-1].to_pydatetime(), events)
+    no_event = "none ahead" if events.earnings_dates or asset_class != "STOCK" else "no macro release ahead, results date unknown"
     structure = "HH/HL" if hh and hl else "LH/LL" if lh and ll else "mixed"
 
     label = {"LONG": "bullish", "SHORT": "bearish"}.get(bias, "no clear")
@@ -95,7 +96,7 @@ def checklist(asset_class: AssetClass, daily: pd.DataFrame, intraday: pd.DataFra
     if asset_class == "CRYPTO":
         items.append(("Long-only (crypto spot)", bias != "SHORT", f"daily bias {bias}"))
     items += [
-        ("No earnings/macro event", blocked is None, blocked or "none ahead"),
+        ("No earnings/macro event", blocked is None, blocked or no_event),
         ("Not extended from EMA20", ext <= settings.max_extension_atr, f"{ext:.1f} ATR (max {settings.max_extension_atr})"),
         ("Trigger volume", t["rvol"] >= settings.trigger_rvol, f"RVOL {t['rvol']:.2f} (min {settings.trigger_rvol})"),
         (

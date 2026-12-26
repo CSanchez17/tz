@@ -6,12 +6,13 @@ test.describe("dashboard", () => {
     await expect(page.getByText("DEMO DATA")).toBeVisible();
     await expect(page.locator(".dot.on")).toBeVisible(); // websocket connected
     const demo = page.getByTestId("watch-DEMO");
-    await expect(demo).not.toContainText("Hourly setup");
+    await expect(demo).not.toContainText("Experimental 1h");
 
     // Scan through the API, not the UI: only the websocket can update the page.
     await request.post("/api/scan", { data: {} });
-    await expect(demo).toContainText("Hourly setup: LONG");
+    await expect(demo).toContainText("Experimental 1h LONG");
     await expect(page.getByRole("list", { name: "Signal feed" })).toContainText("DEMO");
+    await expect(page.locator("[data-tour=signals]")).toContainText("EXPERIMENTAL");
     // The same scan evaluates the daily strategies: BREAKOUT broke its 55-day high.
     await expect(page.getByRole("list", { name: "Strategy alerts" })).toContainText("BREAKOUT");
   });
@@ -49,6 +50,8 @@ test.describe("dashboard", () => {
     await expect(panel).toContainText("LONG SIGNAL");
     // Bar opened 14:00 UTC; the viewer runs in Europe/Berlin (UTC+1), so local time must be shown.
     await expect(panel).toContainText("1h bar of Dec 15, 03:00 PM");
+    await expect(panel.getByText("EXPERIMENTAL", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("experimental-note")).toContainText("lost 0.37 of the amount risked");
     const ticket = panel.getByRole("region", { name: "Trade ticket" });
     await expect(ticket).toContainText("LONG DEMO");
     await expect(ticket).toContainText(/Entry [\d.,]+ – [\d.,]+/);
@@ -389,7 +392,9 @@ test.describe("dashboard", () => {
     await expect(page).toHaveTitle("Traderz · Track record");
     await expect(page.getByRole("region", { name: "Results by strategy" })).toContainText("Donchian breakout");
     await expect(page.getByRole("region", { name: "Every alert" })).toContainText("BREAKOUT");
-    await expect(page.getByRole("region", { name: "Intraday setups" })).toContainText("DEMO");
+    const setups = page.getByRole("region", { name: "Intraday setups" });
+    await expect(setups).toContainText("DEMO");
+    await expect(setups).toContainText("EXPERIMENTAL");
     await expect(page.getByRole("button", { name: "Portfolio" })).toHaveCount(0);
     await expect(page.getByTestId("watch-DEMO")).toHaveCount(0);
   });

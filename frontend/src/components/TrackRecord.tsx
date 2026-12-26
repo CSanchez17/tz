@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type TrackRecord as Record } from "../api";
 import { day, price, time } from "../format";
+import { ExperimentalBadge } from "./StatusBadge";
 
 const pct = (x: number | null) => (x === null ? "–" : `${x > 0 ? "+" : ""}${x.toFixed(2)}%`);
 const tone = (x: number | null) => (x === null ? "" : x > 0 ? "up" : "down");
@@ -125,6 +126,7 @@ export default function TrackRecord() {
             <section className="card" aria-label="Intraday setups">
               <div className="card-title">
                 <h2>Intraday setups</h2>
+                <ExperimentalBadge />
                 <span className="chip">
                   {r.playbook.trades} closed · total {r.playbook.total_r} R
                 </span>

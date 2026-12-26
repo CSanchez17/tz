@@ -14,3 +14,8 @@ export default function StatusBadge({ status }: { status: Status | null }) {
   const s = status ?? "WAITING";
   return <span className={`badge status-${s.toLowerCase()}`}>{LABELS[s]}</span>;
 }
+
+/** The 1-hour setups lost money in the test, so every place that shows them carries this mark. */
+export function ExperimentalBadge() {
+  return <span className="badge saved">EXPERIMENTAL</span>;
+}

@@ -324,7 +324,7 @@ export default function Guide({ onStartTour }: Props) {
             against the S&amp;P 500. Not advice.
           </dd>
           <dt>Signal feed</dt>
-          <dd>Playbook setups (LONG, SHORT, VETOED) and how they ended: stop loss, TP1 (half sold there, rest back at entry), TP2 or not filled.</dd>
+          <dd>Experimental 1-hour playbook setups (LONG, SHORT, VETOED): they lost money in the test on stocks and funds. The list shows how they ended: stop loss, TP1 (half sold there, rest back at entry), TP2 or not filled.</dd>
           <dt>Strategy alerts</dt>
           <dd>
             Every BUY or SELL from the daily strategies, newest first. Also sent to Telegram if configured. Click{" "}
@@ -360,7 +360,7 @@ export default function Guide({ onStartTour }: Props) {
           <dt>NO TRADE</dt>
           <dd>At least one rule failed. The reasons say which one. Doing nothing is the normal state.</dd>
           <dt>BLOCKED: EVENT</dt>
-          <dd>A setup existed, but earnings or a macro release are too close.</dd>
+          <dd>A setup existed, but earnings (today or in the next 2 days) or a macro release (within 4 hours) are too close.</dd>
           <dt>VETOED: NARRATIVE</dt>
           <dd>The news audit found a high manipulation or hype risk. Tracked as if taken to measure the veto.</dd>
           <dt>REJECTED: RISK</dt>

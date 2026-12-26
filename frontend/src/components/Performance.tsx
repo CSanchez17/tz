@@ -57,7 +57,7 @@ export default function Performance({ symbols }: { symbols: string[] }) {
       <ModelPortfolios />
       <StrategyBacktest symbols={symbols} />
       <MetricsCard
-        title="Signals"
+        title="1-hour setups (experimental)"
         hint="No closed trades yet. Outcomes appear once a signal hits its stop, or TP1 and then the entry or TP2."
         m={p.signals}
       />

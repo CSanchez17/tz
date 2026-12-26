@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, type SignalRecord } from "../api";
 import { money, price, time } from "../format";
 import PlaybookChecks from "./PlaybookChecks";
-import StatusBadge from "./StatusBadge";
+import StatusBadge, { ExperimentalBadge } from "./StatusBadge";
 
 interface Props {
   symbol: string | null;
@@ -48,6 +48,7 @@ export default function SignalPanel({ symbol, record, paperTrading, onOrdered }:
       <div className="card-title">
         <h2>Decision</h2>
         <StatusBadge status={record.status} />
+        {s && <ExperimentalBadge />}
       </div>
       <div className="muted">
         {record.symbol} · {record.timeframe} bar of {time(record.bar_ts)}
@@ -63,6 +64,11 @@ export default function SignalPanel({ symbol, record, paperTrading, onOrdered }:
 
       {s && r && (
         <>
+          <p className="muted" data-testid="experimental-note">
+            Experimental, not part of "What to do now". In a test on 88 stocks and funds (March 2024 to December 2026)
+            these 1-hour setups lost 0.37 of the amount risked per trade on average, and 15% of the trades won. For
+            Bitcoin and Ether (216 trades since 2018) the result was about zero.
+          </p>
           <section aria-label="Trade ticket">
             <div className="levels num">
               <div className="level wide">

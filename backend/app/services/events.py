@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from app.config import settings
+from app.core.playbook import EventContext
 from app.services import source
 from app.services.market_hours import _calendar
 
@@ -249,7 +250,7 @@ EARNINGS_TTL = 12 * 3600.0
 NO_DATE_TTL = 900.0  # Yahoo also answers with an empty calendar when it refuses the request, so ask again soon
 
 
-def earnings_dates(symbol: str) -> list[date]:
+def earnings_dates(symbol: str, wait: float = source.WAIT) -> list[date]:
     """Upcoming earnings dates of a stock (yfinance in live mode; Finnhub when a key is set; fixed date in demo)."""
     if settings.data_mode == "demo":
         now = (settings.demo_now or datetime.now(timezone.utc)).date()
@@ -284,10 +285,23 @@ def earnings_dates(symbol: str) -> list[date]:
         return dates
 
     try:
-        return source.call("earnings", symbol, fetch)
+        return source.call("earnings", symbol, fetch, wait)
     except source.SourceDown as e:
         log.warning("earnings dates failed for %s: %s", symbol, e.__cause__ or e)
         return hit[1] if hit else []
+
+
+def playbook_context(symbol: str, asset_class: str, wait: float = source.WAIT) -> EventContext:
+    """Results and macro dates the playbook blocks entries for."""
+    from app.services.news_provider import macro_events  # news_provider uses this module
+
+    # Demo: the fixed results date of DEMO is for the calendar; it would block the only hourly setup.
+    has_results = asset_class == "STOCK" and settings.data_mode == "live"
+    days = earnings_dates(symbol, wait) if has_results else []
+    return EventContext(
+        earnings_dates=[datetime(d.year, d.month, d.day, tzinfo=timezone.utc) for d in days],
+        macro_events=macro_events(),
+    )
 
 
 def earnings(symbols: dict[str, str], start: date, end: date, held: set[str] = frozenset()) -> list[dict]:

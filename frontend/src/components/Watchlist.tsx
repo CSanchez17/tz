@@ -16,7 +16,7 @@ interface Props {
 
 /** The hourly setup while there is one, then the name and the advice in plain words. */
 function subline(w: WatchlistItem, advice?: Advice): string {
-  const setup = w.last?.status === "LONG" || w.last?.status === "SHORT" ? `Hourly setup: ${w.last.status}` : null;
+  const setup = w.last?.status === "LONG" || w.last?.status === "SHORT" ? `Experimental 1h ${w.last.status}` : null;
   const name = w.name !== w.symbol ? w.name : null;
   return [setup, name, w.holding === "monthly" ? "For months" : w.holding === "long" ? "For years" : null, advice && VERDICT_MEANING[advice]].filter(Boolean).join(" · ");
 }

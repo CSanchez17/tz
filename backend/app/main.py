@@ -25,7 +25,7 @@ from app.core import brief, buy_plan, chart_commentary, chart_read, combined, di
 from app.core.holding import Holding
 from app.core.indicators import CHART_INDICATORS, add_features, chart_indicators
 from app.core.outcome import metrics
-from app.core.playbook import EventContext, checklist
+from app.core.playbook import checklist
 from app.db.models import Drawing, NewsMark, Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
 from app.db.session import get_db, init_db
 from app import admin, plans
@@ -307,11 +307,8 @@ def checks(symbol: str, uid: int = UserId) -> dict:
     if daily.empty or intraday.empty:  # the data source returned nothing (e.g. Yahoo refusing requests for a while)
         raise HTTPException(503, "No price data right now. Try again in a few minutes.")
     daily, intraday = add_features(daily), add_features(intraday)
-    events = EventContext(
-        earnings_dates=news_provider.earnings_dates(symbol) if asset_class == "STOCK" else [],
-        macro_events=news_provider.macro_events(),
-    )
-    return {"bar_ts": intraday.index[-1].isoformat(), "checks": checklist(asset_class, daily, intraday, events)}
+    context = events.playbook_context(symbol, asset_class)
+    return {"bar_ts": intraday.index[-1].isoformat(), "checks": checklist(asset_class, daily, intraday, context)}
 
 
 class HoldingIn(BaseModel):

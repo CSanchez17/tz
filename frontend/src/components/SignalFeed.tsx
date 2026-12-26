@@ -1,6 +1,6 @@
 import type { SignalRecord } from "../api";
 import { time } from "../format";
-import StatusBadge from "./StatusBadge";
+import StatusBadge, { ExperimentalBadge } from "./StatusBadge";
 
 interface Props {
   signals: SignalRecord[];
@@ -12,6 +12,7 @@ export default function SignalFeed({ signals, onSelect }: Props) {
     <div className="card scroll grow" data-tour="signals">
       <div className="card-title">
         <h2>Signal feed</h2>
+        <ExperimentalBadge />
       </div>
       {signals.length === 0 ? (
         <p className="empty">No signals yet. Setups appear here as soon as a scan finds one.</p>

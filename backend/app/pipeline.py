@@ -16,12 +16,12 @@ from app.core import combined, dip, extreme_fear
 from app.core.holding import ID_LONG, ID_MONTHLY
 from app.core.indicators import add_features
 from app.core.outcome import simulate
-from app.core.playbook import EventContext, build_signal
+from app.core.playbook import build_signal
 from app.core.strategies import BY_ID, DEEP_FALL, current_states, deep_fall_state
 from app.core.risk_engine import evaluate
 from app.db.models import SignalRecord, StrategyAlert
 from app.schemas.trade_signal import TradeSignal
-from app.services import holding, news_provider, sec_collector
+from app.services import events, holding, news_provider, sec_collector, source
 from app.services.market_hours import calendar_code
 from app.services.market_provider import get_bars, is_current
 
@@ -209,11 +209,9 @@ def scan_symbol(db: Session, symbol: str, asset_class: AssetClass) -> tuple[Sign
         return existing, False
 
     has_news = asset_class in ("STOCK", "ETF") and not any(c in symbol for c in ".^")  # Finnhub: US tickers
-    events = EventContext(
-        earnings_dates=news_provider.earnings_dates(symbol) if asset_class == "STOCK" else [],
-        macro_events=news_provider.macro_events(),
-    )
-    ev = build_signal(symbol, asset_class, daily, intraday, events, tf)
+    # The scan can wait: without the results date a setup just before the report would pass.
+    context = events.playbook_context(symbol, asset_class, source.FIRST_WAIT)
+    ev = build_signal(symbol, asset_class, daily, intraday, context, tf)
     rec = SignalRecord(symbol=symbol, asset_class=asset_class, timeframe=tf, bar_ts=bar_ts, status=ev.status, reasons=ev.reasons)
 
     if ev.signal:
@@ -224,7 +222,7 @@ def scan_symbol(db: Session, symbol: str, asset_class: AssetClass) -> tuple[Sign
         move = float(last["close"] - intraday["close"].iloc[-6])
         divergence = bool(tri and abs(move) > last["atr14"] and (tri.sentiment > 0) != (move > 0))
         now = datetime.now(timezone.utc)
-        earnings_recent = any(timedelta(0) <= now - d <= timedelta(days=2) for d in events.earnings_dates)
+        earnings_recent = any(timedelta(0) <= now - d <= timedelta(days=2) for d in context.earnings_dates)
         audit = None
         if forensic_auditor.should_audit(bool(filings), earnings_recent, float(last["rvol"]), divergence, db):
             market = {"close": float(last["close"]), "move_5_bars": move, "rvol": float(last["rvol"]), "atr14": float(last["atr14"])}
