@@ -14,7 +14,6 @@ high-signal events, and a React dashboard plus Telegram deliver the tickets.
 - [Docker](#docker)
 - [Live setup](#live-setup)
 - [AI assistants (MCP)](#ai-assistants-mcp)
-- [Public website](#public-website)
 - [Backtest](#backtest)
 - [Tests](#tests)
 - [Repository layout](#repository-layout)
@@ -38,6 +37,7 @@ typed opinion. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Document | Contents |
 | :--- | :--- |
 | [docs/FEATURES.md](docs/FEATURES.md) | Every feature, what it shows and where its code is |
+| [docs/DEVELOPER.md](docs/DEVELOPER.md) | Run, change, test and deploy the app; MCP server; search engines |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, pipeline, playbook, dashboard, database, implementation status |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, what is done, in progress and next |
 | [docs/PLAYBOOK.md](docs/PLAYBOOK.md) | Trading rules in plain words |
@@ -113,19 +113,14 @@ TradingView alerts: POST `{"symbol": "AAPL", "secret": "<WEBHOOK_SECRET>"}` to `
 
 ## AI assistants (MCP)
 
-The running app is an MCP server at `http://localhost:8500/mcp` (Streamable HTTP), so an AI assistant can read the
-watchlist advice, one asset, news, hourly setups, market state, events, the portfolio and the track record.
+An AI assistant on this PC can read the advice, news, events, portfolio and track record through the MCP server at
+`http://localhost:8500/mcp`. It cannot trade or change anything. For Claude Code, run once:
 
-- Read-only: no tool changes data or places orders.
-- Only with `AUTH_MODE=off`. Clients must run on this computer or use the address in `PUBLIC_URL`; other host names and
-  websites are refused.
-- What a tool returns, the portfolio included, goes to the AI service behind the client.
+```powershell
+claude mcp add --transport http --scope user traderz http://localhost:8500/mcp
+```
 
-## Public website
-
-Crawlers are asked to stay away (`robots.txt`, `noindex`) until `SEARCH_INDEXING=true`. Then `robots.txt` and
-`sitemap.xml` offer the start page and `/track-record`, which is also sent as plain HTML for crawlers without JavaScript.
-Set `PUBLIC_URL` to the https address first, and see [MONETIZATION](docs/MONETIZATION.md) for the legal steps before that.
+Other clients, all tools and the safety rules: [developer guide](docs/DEVELOPER.md#ai-assistants-mcp).
 
 ## Backtest
 
@@ -162,7 +157,7 @@ demo clock, so runs are deterministic and need no keys. Report: `frontend/playwr
 ## Repository layout
 
 ```text
-docs/                    features, architecture, roadmap, playbook, monetization
+docs/                    developer guide, features, architecture, roadmap, playbook, monetization
 backend/app/core         pure math: indicators, playbook, risk engine, strategies, buy/exit plans, chart reading
 backend/app/services     market data, quotes, FX, market hours, events, news, SEC, alerts, Telegram, broker
 backend/app/agents       LLM clients, news triage, forensic auditor

@@ -206,6 +206,7 @@ Traderz/
 ├── README.md                     # overview, quick start, table of contents
 ├── docs/
 │   ├── ARCHITECTURE.md           # this file
+│   ├── DEVELOPER.md              # run, change, test, deploy; MCP server; search engines
 │   ├── ROADMAP.md                # done, in progress, next
 │   ├── PLAYBOOK.md               # human-readable version of core/playbook.py
 │   └── MONETIZATION.md           # business model and EU/Germany regulatory notes
