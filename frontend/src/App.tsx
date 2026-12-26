@@ -386,7 +386,7 @@ export default function App({ account }: { account?: AppAccount }) {
                 holdings={holdings.filter((h) => h.symbol === selected)}
                 newsKey={newsMarks}
               />}
-            {selected && <ChartReading key={`read-${reloads}`} symbol={selected} refreshKey={item?.last?.id} />}
+            {selected && <ChartReading key={`read-${reloads}`} symbol={selected} crypto={item?.asset_class === "CRYPTO"} refreshKey={item?.last?.id} />}
             {selected && <BuyPlan key={`plan-${reloads}`} symbol={selected} refreshKey={item?.last?.id} />}
           </section>
           <aside className="col right">

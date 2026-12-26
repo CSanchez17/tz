@@ -593,6 +593,12 @@ export interface PatternRow {
   error: string | null;
 }
 
+/** US recession and Fed check beside the patterns. `state` is null while its source gives no data. */
+export interface PatternBackground {
+  summary: string;
+  parts: { key: "recession" | "warning" | "fed"; name: string; state: string | null; label: string; text: string; past: string | null }[];
+}
+
 export interface PositionIn {
   symbol: string;
   quantity: number;
@@ -979,6 +985,7 @@ export const api = {
   patterns: (symbol: string, all = false) =>
     request<SymbolPatterns>(`/api/patterns?symbol=${encodeURIComponent(symbol)}${all ? "&period=All" : ""}`),
   watchlistPatterns: () => request<PatternRow[]>("/api/patterns/watchlist"),
+  patternBackground: () => request<PatternBackground>("/api/patterns/background"),
   patternLibrary: () => request<PatternLibrary>("/api/patterns/library"),
   patternExamples: (id: string) => request<PatternExample[]>(`/api/patterns/library/${id}/examples`),
   brief: (symbol: string) => request<Brief>(`/api/brief?symbol=${encodeURIComponent(symbol)}`),

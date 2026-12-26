@@ -171,6 +171,11 @@ January 2000 to December 2026 for the 126 markets with prices for the whole time
 - 52 chart patterns on 116 markets, daily prices since 2000: 83,900 confirmed shapes reached their textbook target within 60 days in
   43.5% of the cases, random days with the same target and stop in 43.6%. The same on hourly (43.6% and 43.6%) and weekly prices
   (44.9% and 44.0%). No pattern with enough cases stood out, so patterns are information only.
+- Recession and Fed against the 26 Ws of the S&P 500 since 1962 that broke out (16 reached their target). By the official recession
+  dates, 2 of 10 worked in or up to nine months before a recession and 14 of 16 otherwise. Those dates come out months later. With
+  what was known on the day it turns around: 6 of 7 worked with a recession visible in unemployment, 10 of 19 without, and 7 of
+  those 9 failures came shortly before or early in a recession nobody could see yet. Early warning by interest rates: 6 of 11,
+  without it 10 of 15. With rising rates the ones that worked took 78 trading days, otherwise 48. Shown as background only.
 - Trades per asset, about 20 million combinations of signal, order and exit: only buying a short drop with a limit order kept
   winning on later years. Chosen on 1995-2019; Apple, Microsoft, Nvidia, SPY and QQQ 2020-2026: 324 trades, 82% won, 0.77% per
   trade after 0.1% costs, worst trade -20%. With a full range as limit: 157 trades, 87%, 1.47%. It failed on EUNL.DE, SXR8.DE,

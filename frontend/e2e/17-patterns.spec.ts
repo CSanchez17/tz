@@ -81,6 +81,22 @@ test.describe("chart patterns", () => {
     await expect(page.getByText("Saved prices, not current")).toHaveCount(1);
   });
 
+  test("recession and Fed check stands beside the patterns, not on crypto", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("watch-BREAKOUT").click();
+    const line = page.getByTestId("pattern-background-line");
+    await expect(line).toContainText("No US recession visible; the Fed is raising rates, so a W may take longer.");
+    await page.getByTestId("watch-DEMOCOIN/USD").click();
+    await expect(page.getByTestId("read-patterns")).toBeVisible();
+    await expect(line).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Patterns", exact: true }).click();
+    const card = page.getByRole("region", { name: "Recession and Fed" });
+    await expect(card.getByTestId("economy-recession")).toContainText("With none visible, 10 of 19 Ws reached their target.");
+    await expect(card.getByTestId("economy-warning")).toContainText("None");
+    await expect(card.getByTestId("economy-fed")).toContainText("Raising");
+  });
+
   test("the advice word has its meaning as a title", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("watch-DEMO").click();

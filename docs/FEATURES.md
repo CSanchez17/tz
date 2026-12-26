@@ -238,6 +238,7 @@ A banner on the dashboard shows the high-impact days of the next three days.
 | Feature | What it does |
 | :--- | :--- |
 | On your watchlist now | Open and just decided patterns per symbol for hour, day, month and year; a click opens that chart view |
+| Recession and Fed | US recession visible or not (unemployment), early warning (10-year against 3-month interest rate) and Fed direction, each with how 26 earlier Ws of the S&P 500 ended in that situation. One line of it stands under the patterns of the chart reading, except for crypto |
 | Library | A drawn example per pattern, what confirms and cancels it, and its test result. The app must recognise each example itself; a test checks it |
 | Real examples | The latest decided cases on the daily prices of your symbols, good and bad ones |
 
@@ -343,6 +344,7 @@ What was tested and why most ideas were rejected: [ROADMAP.md](ROADMAP.md#signal
 | Filings, company numbers | SEC | US companies only |
 | Results dates | Yahoo or Finnhub | Asked again after 15 minutes |
 | Fed, inflation, jobs dates | Official schedules, stored in the code until the end of 2027 | Must be extended in autumn 2027 |
+| Recession and Fed check | US Bureau of Labor Statistics, New York Fed, Yahoo Finance | That part says "No data right now" |
 | Market mood | San Francisco Fed, policy uncertainty and geopolitical risk indices, VIX | That line stays empty |
 
 News feeds and Yahoo prices are for personal use. The feeds, the company channels, the Setups tab and the model portfolios are
@@ -418,6 +420,7 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Read aloud | `core/brief.py` | `/api/brief` | `SpokenSummary.tsx` |
 | News and marks | `services/news_sources.py`, `services/filings.py`, `agents/news_tone.py` | `/api/news`, `/api/news-marks`, `/api/news-signals` | `NewsCard.tsx`, `NewsMark.tsx` |
 | News dots | `services/chart_news.py` | `/api/chart-news` | `chart/NewsDots.tsx` |
+| Recession and Fed check | `services/economy.py` | `/api/patterns/background` | `PatternBackground.tsx` |
 | Calendar, coming events | `services/events.py` | `/api/events`, `/api/chart-events` | `MarketCalendar.tsx`, `TodayBanner.tsx`, `chart/NewsDots.tsx` |
 | Results line, reason for a move | `services/background.py` | `/api/background` | `NewsCard.tsx` |
 | Company check | `services/quality.py` | `/api/quality` | `CompanyCheck.tsx` |

@@ -3,9 +3,11 @@ import { api, type ChartRead, type PatternPeriod } from "../api";
 import { lean, patternText, savedNote } from "../chart/patterns";
 import { usePatterns } from "../chart/usePatterns";
 import { price } from "../format";
+import { PatternBackgroundLine } from "./PatternBackground";
 
 interface Props {
   symbol: string;
+  crypto?: boolean;
   refreshKey?: number;
 }
 
@@ -24,7 +26,7 @@ const PERIODS: [PatternPeriod, string][] = [
 ];
 
 /** What an analyst would say looking at the daily chart, computed from the prices (no picture involved). */
-export default function ChartReading({ symbol, refreshKey }: Props) {
+export default function ChartReading({ symbol, crypto = false, refreshKey }: Props) {
   const [data, setData] = useState<ChartRead | null>(null);
   const named = usePatterns(symbol, { reload: refreshKey });
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +86,7 @@ export default function ChartReading({ symbol, refreshKey }: Props) {
                   </div>
                 </div>
               ))}
+              {!crypto && <PatternBackgroundLine />}
               <p className="muted small">
                 Examples of every pattern are in the Patterns tab. In our test they were no better than random days, so they are not
                 part of the advice.

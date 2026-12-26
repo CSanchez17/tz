@@ -52,12 +52,8 @@ def _fear() -> pd.Series:
     return c.set_axis(c.index.tz_localize(None))
 
 
-def _saved(key: str, fetch: Callable[[], pd.Series]) -> pd.Series:
-    if settings.data_mode == "demo":
-        days = pd.date_range(end=(settings.demo_now or pd.Timestamp.now("UTC")).date(), periods=WINDOW, freq="D")
-        s = pd.Series([100.0 + i % 7 for i in range(WINDOW)], index=days)
-        s.iloc[-1] = {"news": 90.0, "war": 120.0}.get(key, 103.0)
-        return s
+def cached(key: str, fetch: Callable[[], pd.Series]) -> pd.Series:
+    """The series, downloaded again after 12 hours; the last copy while its source does not answer."""
     hit = _cache.get(key)
     if hit and time.monotonic() - hit[0] < TTL:
         return hit[1]
@@ -73,6 +69,15 @@ def _saved(key: str, fetch: Callable[[], pd.Series]) -> pd.Series:
         if hit:
             return hit[1]
         raise
+
+
+def _saved(key: str, fetch: Callable[[], pd.Series]) -> pd.Series:
+    if settings.data_mode == "demo":
+        days = pd.date_range(end=(settings.demo_now or pd.Timestamp.now("UTC")).date(), periods=WINDOW, freq="D")
+        s = pd.Series([100.0 + i % 7 for i in range(WINDOW)], index=days)
+        s.iloc[-1] = {"news": 90.0, "war": 120.0}.get(key, 103.0)
+        return s
+    return cached(key, fetch)
 
 
 # key, name, series, what low / normal / high means

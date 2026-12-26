@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type PatternEntry, type PatternExample, type PatternLibrary, type PatternPeriod, type PatternRow } from "../api";
 import { lean, PATTERN_STATUS, patternText, savedNote } from "../chart/patterns";
 import { SAVED_RETRY_MS } from "../chart/usePatterns";
+import PatternBackground from "./PatternBackground";
 import PatternChart from "./PatternChart";
 
 const PERIODS: [PatternPeriod, string][] = [
@@ -157,6 +158,8 @@ export default function Patterns({ onOpenChart }: Props) {
           close has decided it yet.
         </p>
       </section>
+
+      <PatternBackground />
 
       <section className="card wide-card" aria-label="Pattern library">
         <div className="card-title">

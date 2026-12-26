@@ -32,7 +32,7 @@ from app import admin, plans
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
-from app.services import analysis, auto_trade, background, chart_news, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, patterns, positions, practice, quality, simulation, source
+from app.services import analysis, auto_trade, background, chart_news, economy, regime, broker, events, fx, market_scan, model_portfolios, mood, news_provider, news_scores, news_sources, patterns, positions, practice, quality, simulation, source
 from app.services import watchlist as wl_service
 from app.services.market_provider import all_history, estimated, get_bars, saved_until, source_of
 from app.services.quotes import quotes
@@ -54,6 +54,7 @@ async def lifespan(_: FastAPI):
     if settings.data_mode == "live":
         threading.Thread(target=analysis.warm_up, args=(wl_service.all_symbols,), daemon=True).start()
         threading.Thread(target=mood.market_mood, daemon=True).start()
+        threading.Thread(target=economy.background, daemon=True).start()
     yield
     if sched:
         sched.shutdown(wait=False)
@@ -389,6 +390,12 @@ def get_patterns(symbol: str, period: Literal["All"] | None = None, uid: int = U
 @app.get("/api/patterns/watchlist")
 def get_watchlist_patterns(uid: int = UserId) -> list[dict]:
     return patterns.for_watchlist(wl_service.current(uid))
+
+
+@app.get("/api/patterns/background")
+def get_pattern_background(_: int = UserId) -> dict:
+    """US recession and Fed check beside the patterns. Information only."""
+    return economy.background()
 
 
 @app.get("/api/patterns/library")
