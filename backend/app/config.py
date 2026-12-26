@@ -122,6 +122,10 @@ class Settings(BaseSettings):
     public_url: str = "http://localhost:8500"  # base of links in emails; https:// makes the session cookie Secure
     search_indexing: bool = False  # true: search engines and AI crawlers may list the start page and track record
     session_days: int = 30
+    # Who runs the sold edition, shown in the imprint and the legal pages (drafts until a lawyer checks them)
+    legal_name: str = ""
+    legal_address: str = ""
+    legal_email: str = ""
     admin_emails: list[str] = []  # accounts that get the admin role at sign-in, e.g. ["me@example.com"]
     terms_version: str = "2026-12-21"  # version of the terms + privacy policy a new user accepts
     smtp_host: str = ""  # empty: mails are not sent (demo mode keeps them for the e2e tests)

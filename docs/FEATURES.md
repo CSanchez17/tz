@@ -373,7 +373,11 @@ With `AUTH_MODE=on`:
 - Register with email confirmation, sign in and out, reset the password.
 - Own watchlist, positions, target weights, drawings and news marks per account; market data is shared.
 - Plans: Free 3 symbols, Pro 30, Premium 100 with crypto. Payments are not built yet.
-- Admins see all accounts, change plans and disable accounts.
+- Admins see all accounts, change plans and disable accounts, and the cancellations and withdrawals received.
+- Footer on every page: "Verträge hier kündigen" (cancel without signing in) and "Vertrag widerrufen" (withdraw
+  within 14 days), both confirmed on screen and by email; imprint, terms, privacy policy and risk notice (drafts until
+  a lawyer checks them).
+- Account page: plan, "Download my data" (everything stored, as JSON) and "Delete account" (with the password).
 
 Details: [USER_MANAGEMENT.md](USER_MANAGEMENT.md).
 
@@ -441,5 +445,6 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Alerts | `services/smart_alerts.py`, `services/telegram_notifier.py` | `/api/alerts`, `/api/smart-alerts` | `AlertFeed.tsx`, `notify.ts` |
 | Jobs | `scanner.py` | `/api/scan` | `App.tsx` |
 | Accounts, plans, admin | `auth.py`, `plans.py`, `admin.py` | `/api/auth/*`, `/api/admin/*` | `Auth.tsx`, `AdminUsers.tsx` |
+| Own data, legal pages, consumer buttons | `account.py`, `legal.py`, `legal/*.md` | `/api/account/*`, `/api/legal/*` | `Account.tsx`, `Legal.tsx` |
 
 The full API is listed at `/docs` of the running app.

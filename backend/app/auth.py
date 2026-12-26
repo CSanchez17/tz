@@ -242,7 +242,7 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)) 
         user = User(email=email, password_hash=_hasher.hash(body.password))
         db.add(user)
         db.flush()
-        for doc in ("terms", "privacy"):
+        for doc in ("terms", "privacy", "risk"):  # one checkbox: terms, privacy policy and risk notice
             db.add(Consent(user_id=user.id, document=doc, version=settings.terms_version))
         _send_link(db, user, "verify")
     elif user.email_verified_at is None:

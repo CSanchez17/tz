@@ -40,6 +40,8 @@ import ChartReading from "./components/ChartReading";
 import Tour, { TOUR_DONE_KEY } from "./components/Tour";
 import Watchlist from "./components/Watchlist";
 import AdminUsers from "./components/AdminUsers";
+import Account from "./components/Account";
+import { LegalLinks } from "./components/Legal";
 import { notifyAlert, notifySmartAlert, notifyState, toggleNotify, type NotifyState } from "./notify";
 
 const NOTIFY_LABEL: Record<NotifyState, string> = {
@@ -58,7 +60,7 @@ const NOTIFY_TITLE: Record<NotifyState, string> = {
 const STATUS_POLL_MS = 30_000;
 const SOURCE_NAME: Record<string, string> = { stock: "Stocks and funds", crypto: "Crypto" };
 
-type Tab = "dashboard" | "game" | "analysis" | "patterns" | "setups" | "portfolio" | "simulation" | "performance" | "guide" | "users";
+type Tab = "dashboard" | "game" | "analysis" | "patterns" | "setups" | "portfolio" | "simulation" | "performance" | "guide" | "users" | "account";
 
 const TABS: [Tab, string][] = [
   ["dashboard", "Dashboard"],
@@ -324,6 +326,9 @@ export default function App({ account }: { account?: AppAccount }) {
                 {account.email}
               </span>
               {account.limits && <span className="badge plan">{account.limits.label}</span>}
+              <button onClick={() => setTab("account")} aria-pressed={tab === "account"}>
+                Account
+              </button>
               <button onClick={account.onSignOut}>Sign out</button>
             </div>
           )}
@@ -445,11 +450,19 @@ export default function App({ account }: { account?: AppAccount }) {
         <Performance symbols={watchlist.map((w) => w.symbol)} />
       ) : tab === "users" ? (
         <AdminUsers me={account?.email ?? ""} />
+      ) : tab === "account" && account ? (
+        <Account email={account.email} limits={account.limits} onDeleted={account.onSignOut} />
       ) : (
         <Guide onStartTour={startTour} />
       )}
       <Tour open={tourOpen && tab === "dashboard" && watchlist.length > 0} onClose={() => setTourOpen(false)} />
-      <footer>Automated research signals. Not investment advice.</footer>
+      <footer>
+        <span>
+          Automated research signals. Not investment advice.{" "}
+          {account && <a href="/legal/risk">Read the risk notice.</a>}
+        </span>
+        {account && <LegalLinks />}
+      </footer>
     </div>
   );
 }

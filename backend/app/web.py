@@ -26,6 +26,18 @@ PAGES = {
         "Every alert Traderz gave, with the time it was given and its result after fees. Losses stay in the record.",
     ),
 }
+# Served with their own titles, not listed in the sitemap. Legal texts are drafts until a lawyer checks them.
+LEGAL_PAGES = {
+    "/legal/imprint": ("Traderz · Imprint", "Who runs Traderz and how to reach them."),
+    "/legal/terms": ("Traderz · Terms of use", "The terms for using Traderz."),
+    "/legal/privacy": ("Traderz · Privacy policy", "What Traderz stores about you, why, and your rights."),
+    "/legal/risk": ("Traderz · Risk notice", "The risks of trading and investing, and what Traderz is not."),
+}
+# Pages of the edition with accounts only (AUTH_MODE=on), never offered to crawlers.
+ACCOUNT_PAGES = {
+    "/cancel": ("Traderz · Cancel contract", "Cancel a Traderz subscription."),
+    "/withdraw": ("Traderz · Withdraw from contract", "Withdraw from a Traderz contract within 14 days."),
+}
 # The track record page loads its data from here, so crawlers that run JavaScript need both.
 CRAWLABLE_API = ("/api/track-record", "/api/auth/me")
 
@@ -37,7 +49,7 @@ def _url(path: str) -> str:
 
 
 def _head(path: str) -> str:
-    title, description = (escape(t) for t in PAGES[path])
+    title, description = (escape(t) for t in (PAGES | LEGAL_PAGES | ACCOUNT_PAGES)[path])
     tags = [
         f"<title>{title}</title>",
         f'<meta name="description" content="{description}" />',
@@ -90,6 +102,21 @@ def start_page() -> HTMLResponse:
 def track_record_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     """The public track-record page is part of the dashboard bundle; serve its HTML at a clean URL."""
     return _page("/track-record", _record_html(request.app.state.track_record(db)) if settings.search_indexing else "")
+
+
+@router.api_route("/legal/{name}", methods=["GET", "HEAD"])
+def legal_page(name: str) -> HTMLResponse:
+    if f"/legal/{name}" not in LEGAL_PAGES:
+        return HTMLResponse("Not found", status_code=404)
+    return _page(f"/legal/{name}")
+
+
+@router.api_route("/cancel", methods=["GET", "HEAD"])
+@router.api_route("/withdraw", methods=["GET", "HEAD"])
+def notice_page(request: Request) -> HTMLResponse:
+    if settings.auth_mode != "on":
+        return HTMLResponse("Not found", status_code=404)
+    return _page(request.url.path)
 
 
 @router.api_route("/robots.txt", methods=["GET", "HEAD"])

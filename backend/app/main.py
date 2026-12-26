@@ -28,7 +28,7 @@ from app.core.outcome import metrics
 from app.core.playbook import checklist
 from app.db.models import Drawing, NewsMark, Position, SignalRecord, SmartAlert, StrategyAlert, TargetWeight
 from app.db.session import get_db, init_db
-from app import admin, mcp_server, plans, web
+from app import account, admin, legal, mcp_server, plans, web
 from app.auth import current_plan, current_user_id
 from app.realtime import broadcaster
 from app.schemas.drawing import POINTS, DrawingIn, DrawingUpdate
@@ -64,6 +64,8 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Traderz", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(admin.router)
+app.include_router(account.router)
+app.include_router(legal.router)
 if settings.auth_mode == "off":
     app.router.routes.append(mcp_server.route)
 
@@ -74,7 +76,7 @@ def source_down(_: Request, __: source.SourceDown) -> JSONResponse:
 
 
 # Reachable without signing in when AUTH_MODE=on. The TradingView webhook checks its own secret.
-PUBLIC_API = ("/api/health", "/api/auth/", "/api/track-record", "/api/webhook/")
+PUBLIC_API = ("/api/health", "/api/auth/", "/api/track-record", "/api/webhook/", "/api/legal/")
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
 

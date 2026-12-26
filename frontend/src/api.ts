@@ -875,7 +875,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 401 && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail ?? `${res.status} ${res.statusText}`);
+    const d = body.detail;
+    // FastAPI validation errors are a list; show the first message in plain words.
+    throw new Error(Array.isArray(d) ? String(d[0]?.msg ?? "Check the form").replace(/^Value error, /, "") : (d ?? `${res.status} ${res.statusText}`));
   }
   return res.json();
 }
@@ -938,7 +940,49 @@ export const auth = {
   reset: (token: string, password: string) => send("/api/auth/reset", { token, password }),
 };
 
+export interface LegalPage {
+  name: string;
+  title: string;
+  draft: string;
+  markdown: string;
+}
+
+export interface NoticeReceipt {
+  id: number;
+  kind: "cancel" | "withdraw";
+  received_at: string;
+  title: string;
+  text: string;
+}
+
+export interface ContractNotice {
+  id: number;
+  kind: "cancel" | "withdraw";
+  name: string;
+  email: string;
+  contract: string;
+  cancel_type: string | null;
+  reason: string | null;
+  effective: string | null;
+  has_account: boolean;
+  received_at: string;
+}
+
+export const legal = {
+  page: (name: string) => request<LegalPage>(`/api/legal/page/${encodeURIComponent(name)}`),
+  cancel: (body: { name: string; email: string; contract: string; cancel_type: string; reason?: string; effective?: string }) =>
+    request<NoticeReceipt>("/api/legal/cancel", { method: "POST", body: JSON.stringify(body) }),
+  withdraw: (body: { name: string; email: string; contract: string }) =>
+    request<NoticeReceipt>("/api/legal/withdraw", { method: "POST", body: JSON.stringify(body) }),
+};
+
+export const account = {
+  exportUrl: "/api/account/export",
+  remove: (password: string) => send("/api/account/delete", { password }),
+};
+
 export const admin = {
+  notices: () => request<ContractNotice[]>("/api/admin/notices"),
   users: () => request<AdminUser[]>("/api/admin/users"),
   update: (id: number, change: { plan?: string; disabled?: boolean }) =>
     request<AdminUser>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(change) }),

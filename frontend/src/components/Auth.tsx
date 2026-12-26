@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { auth, SIGNED_OUT_EVENT, type Account } from "../api";
+import { LegalLinks } from "./Legal";
 
 type Mode = "signin" | "register" | "forgot" | "reset";
 
@@ -139,7 +140,11 @@ function AuthPage({ onSignedIn }: { onSignedIn: () => void }) {
         {mode === "register" && (
           <label className="auth-check">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-            <span>I accept the terms of use and the privacy policy</span>
+            <span>
+              I accept the <a href="/legal/terms" target="_blank">terms of use</a> and the{" "}
+              <a href="/legal/privacy" target="_blank">privacy policy</a> and have read the{" "}
+              <a href="/legal/risk" target="_blank">risk notice</a>
+            </span>
           </label>
         )}
         <button className="primary" type="submit" disabled={busy}>
@@ -161,8 +166,11 @@ function AuthPage({ onSignedIn }: { onSignedIn: () => void }) {
             </button>
           )}
         </div>
-        <p className="muted auth-foot">Research software. Not investment advice.</p>
+        <p className="muted auth-foot">
+          Research software, not investment advice. You can lose money. <a href="/legal/risk">Risk notice</a>
+        </p>
       </form>
+      <LegalLinks />
     </div>
   );
 }

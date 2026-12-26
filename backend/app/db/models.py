@@ -419,3 +419,23 @@ class PracticeTrade(Base):
         at = self.at if self.at.tzinfo else self.at.replace(tzinfo=timezone.utc)  # SQLite drops the time zone
         return {"id": self.id, "symbol": self.symbol, "side": self.side, "at": at.isoformat(), "price": self.price,
                 "amount": round(self.amount, 2), "reason": self.reason}
+
+
+class ContractNotice(Base):
+    """A cancellation (§ 312k BGB) or withdrawal (§ 356a BGB) sent with the buttons in the footer.
+
+    Kept as proof of what was received and when, also after the account is deleted, so `user_id` is a plain
+    reference (matched by email, None when no account has that address)."""
+
+    __tablename__ = "contract_notices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8))  # cancel | withdraw
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(254))
+    contract: Mapped[str] = mapped_column(String(200))
+    cancel_type: Mapped[str | None] = mapped_column(String(16), nullable=True)  # ordinary | extraordinary
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)  # for an extraordinary cancellation
+    effective: Mapped[str | None] = mapped_column(String(32), nullable=True)  # a date or "earliest possible"
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

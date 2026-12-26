@@ -1,6 +1,8 @@
 # Traderz — User Management Plan
 
-> Status: **phases 1–3 done** (accounts, per-user data, plans and limits), phases 4–6 planned. Research checked 2026-12-21. Payments and legal points are prepared for the
+> Status: **phases 1–3 and 5 done** (accounts, per-user data, plans and limits, GDPR and consumer buttons; legal
+> texts are drafts until a lawyer checks them). Phase 4 (Stripe) and 6 (live payments) are open.
+> Research checked 2026-12-21. Payments and legal points are prepared for the
 > lawyer and tax-advisor check in [MONETIZATION.md](MONETIZATION.md); they are not legal advice.
 
 ---
@@ -296,13 +298,16 @@ whether positions are offered at all there is a product decision (section 11).
 | Legal basis | Contract (Art. 6(1)(b)) for account and subscription; no marketing mails without separate opt-in |
 | Data minimisation | Email, password hash, plan, the user's own watchlist/positions/drawings. No name or address unless billing needs it (Stripe collects that as merchant of record). Server logs keep IPs for at most 7 days. |
 | Cookies | Only the strictly necessary session cookie, no analytics or tracking → no consent banner needed (§ 25(2) TDDDG). Adding analytics later changes this. |
-| Right of access / portability (Art. 15, 20) | `GET /api/account/export` → JSON of everything stored for the user |
-| Right to erasure (Art. 17) | `DELETE /api/account` (password re-entry): cancels the Stripe subscription, deletes sessions, tokens and all per-user rows, then the user row. Billing records are Stripe's under Managed Payments; we keep only what tax law requires. |
+| Right of access / portability (Art. 15, 20) | Done: Account → "Download my data", `GET /api/account/export` → one JSON file with every row that has the user's `user_id` (found by column, so new tables are included); password and token hashes are left out |
+| Right to erasure (Art. 17) | Done: Account → "Delete account", `POST /api/account/delete` with the password: deletes sessions, tokens, consents and all per-user rows, then the user. Received cancellations and withdrawals stay as proof, unlinked from the account. With Stripe (phase 4) it must also cancel the subscription. |
 | Rectification (Art. 16) | Change email / password in the account page |
 | Processors (Art. 28) | DPA with hosting provider (EU region), Stripe, email provider. The cloud LLM receives no user data (public filings and news only). |
 | Records of processing (Art. 30) | One page in the private business docs: purposes, data categories, processors, retention |
 | Breach notification (Art. 33) | Report to the data-protection authority within 72 h; sessions can be revoked globally |
-| Privacy policy, Impressum, AGB | Written with the lawyer before the first paying user |
+| Privacy policy, Impressum, AGB, risk notice | Drafts at `/legal/privacy`, `/legal/imprint`, `/legal/terms`, `/legal/risk` (`backend/app/legal/*.md`, operator from `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_EMAIL`), each with a "Draft, not yet checked by a lawyer" banner. Registration stores consent to terms, privacy policy and risk notice. Final texts with the lawyer before the first paying user |
+| Cancel button (§ 312k BGB) | Done: "Verträge hier kündigen" in the footer of every page and on the sign-in page, form at `/cancel` without sign-in: name, email, contract, ordinary or extraordinary (reason required), end date or earliest possible, button "jetzt kündigen". Confirmation with date and time on screen (save as file) and by email |
+| Withdrawal button (§ 356a BGB) | Done: "Vertrag widerrufen", form at `/withdraw`: name, email, contract, button "Widerruf bestätigen", confirmation on screen and by email. Both are stored in `contract_notices` (migration `0017`) and listed for admins; without payments nothing changes by itself |
+| Retention of notices | Privacy draft says 3 years after the year's end; no automatic purge yet |
 
 ---
 
@@ -339,7 +344,7 @@ flowchart LR
 | 2. Per-user data | Two users never see each other's watchlist, positions or drawings (e2e). **Done 2026-12-22** (`e2e/12-per-user-data.spec.ts`) |
 | 3. Plans and limits | Free user blocked at symbol 4 with an upgrade hint; admin user list. **Done 2026-12-22** (`e2e/13-plans.spec.ts`) |
 | 4. Stripe test mode | Test checkout upgrades the plan; cancel and failed payment downgrade it; replayed webhooks are ignored |
-| 5. GDPR and legal | Export and delete work end to end; privacy policy, Impressum, AGB, withdrawal and cancel buttons reviewed |
+| 5. GDPR and legal | Export and delete work end to end; privacy policy, Impressum, AGB, withdrawal and cancel buttons reviewed. **Built 2026-12-26** (`e2e/14-legal.spec.ts`); the lawyer review is still open |
 | 6. Live payments | ROADMAP monetization steps 5 (legal check) and 6 (data licences) done |
 
 Phases 1–5 can be built now; only phase 6 waits on the legal and data-licence steps in [ROADMAP.md](ROADMAP.md#monetization-path).

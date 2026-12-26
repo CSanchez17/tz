@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import require_admin
-from app.db.models import OWNER_EMAIL, AuthSession, User, WatchlistItem
+from app.db.models import OWNER_EMAIL, AuthSession, ContractNotice, User, WatchlistItem
 from app.db.session import get_db
 from app.services import watchlist as wl_service
 
@@ -31,6 +31,15 @@ def list_users(db: Session = Depends(get_db), _: User = Depends(require_admin)) 
     counts = dict(db.execute(select(WatchlistItem.user_id, func.count()).group_by(WatchlistItem.user_id)).all())
     users = db.scalars(select(User).where(User.email != OWNER_EMAIL).order_by(User.created_at, User.id))
     return [_row(u, counts.get(u.id, 0)) for u in users]
+
+
+@router.get("/notices")
+def list_notices(db: Session = Depends(get_db), _: User = Depends(require_admin)) -> list[dict]:
+    """Cancellations and withdrawals received, newest first. No payments run yet: act on them by hand."""
+    rows = db.scalars(select(ContractNotice).order_by(ContractNotice.received_at.desc(), ContractNotice.id.desc()))
+    return [{"id": n.id, "kind": n.kind, "name": n.name, "email": n.email, "contract": n.contract,
+             "cancel_type": n.cancel_type, "reason": n.reason, "effective": n.effective,
+             "has_account": n.user_id is not None, "received_at": _iso(n.received_at)} for n in rows]
 
 
 class UserUpdate(BaseModel):

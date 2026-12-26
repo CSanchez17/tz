@@ -198,7 +198,7 @@ unblocks the next:
 | 4 | Public track-record page | `/track-record`: every alert and setup with the time it was given and its result, losses included, nothing personal. To make it public it needs hosting on the internet | Done (page); hosting open |
 | 5 | Legal check | Research done 2026-12-22 ([MONETIZATION](MONETIZATION.md)). Open: lawyer's answers, BaFin notification, disclosures on every recommendation, legal pages | Needs a lawyer |
 | 6 | Data licences | Compared 2026-12-22: Twelve Data Venture, from $149/month. Open: written answer on add-ons and Xetra, then a provider in `market_provider.py` | Needs the provider's answer |
-| 7 | Accounts and payments | Sign-in, one watchlist per user, subscription billing (Free / Pro / Premium); plan in [USER_MANAGEMENT.md](USER_MANAGEMENT.md) | Accounts, per-user data, plans and limits (phases 1–3 of 6) done behind `AUTH_MODE=on`; next: Stripe in test mode. Live payments after 5 and 6 |
+| 7 | Accounts and payments | Sign-in, one watchlist per user, subscription billing (Free / Pro / Premium); plan in [USER_MANAGEMENT.md](USER_MANAGEMENT.md) | Accounts, per-user data, plans and limits, data export and deletion, cancel and withdrawal buttons and draft legal pages (phases 1–3 and 5) done behind `AUTH_MODE=on`; legal texts wait for the lawyer; next: Stripe in test mode. Live payments after 5 and 6 |
 | 8 | Closed beta, then launch | 20–50 free beta users, then Pro; Premium signal feed only if the track record holds | After 7 |
 
 ## Later

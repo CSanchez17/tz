@@ -82,7 +82,8 @@ flowchart TD
 - **Consumer law (B2C, EU):** Impressum, AGB, 14-day withdrawal right. A subscription is a digital service, so the right
   does **not** end when access starts (CJEU C-234/25, 2026-07-09): no waiver, but a pro-rata charge if the customer asked
   for an immediate start. Withdrawal button (§ 356a BGB, since 2026-06-19) and cancel button (§ 312k BGB), the latter
-  usable without signing in.
+  usable without signing in. Both are built (2026-12-26, [USER_MANAGEMENT.md](USER_MANAGEMENT.md) §8), with draft
+  imprint, terms, privacy policy and risk notice for the lawyer to check.
 - **GDPR:** privacy policy, DPA with hosting/payment/LLM providers; don't send user data to the cloud LLM (it only needs public filings and news).
 - **Tax:** business registration (Gewerbe), VAT; EU B2C digital services → VAT of the customer's country via OSS.
 - **Trademark:** check "Traderz" availability before branding spend.
