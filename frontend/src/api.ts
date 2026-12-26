@@ -147,6 +147,19 @@ export interface SellPrice {
   text: string;
 }
 
+/** The close above which a move turns to buy; `from`: first day on which it can happen, null: any daily close. */
+export interface BuyPrice {
+  price: number;
+  from: string | null;
+}
+
+/** A day on which a move turned: buy, sell, or keep only half. */
+export interface PastMove {
+  time: number;
+  side: "BUY" | "SELL" | "HALF";
+  price: number;
+}
+
 export interface Longer {
   monthly: LongerRule;
   long: LongerRule;
@@ -217,6 +230,7 @@ export interface Strategies {
   ready_count: number;
   strategies: StrategyState[];
   events: SignalEvent[];
+  moves: Record<Holding, PastMove[]>;
 }
 
 export interface AnalysisRow {
@@ -234,6 +248,7 @@ export interface AnalysisRow {
   holding_times?: HoldingTime[];
   longer?: Longer;
   sell_prices?: Record<Holding, SellPrice | null>;
+  buy_prices?: Record<Holding, BuyPrice | null>;
   spark?: number[];
   history_bars?: number;
   long_count?: number;

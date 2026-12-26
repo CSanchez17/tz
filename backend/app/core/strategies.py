@@ -359,6 +359,10 @@ def _classify(longs: int, n: int) -> tuple[str, str, str]:
     return "STAY OUT", f"No rule is long (0 of {n})", "Sell what you own and stay out. Buy only at BUY / HOLD."
 
 
+def action_for(longs: int, n: int) -> str:
+    return _classify(longs, n)[0]
+
+
 MEANING = {
     "BUY / HOLD": "buying or holding is in line with the rules",
     "HOLD": "keep what you own, no new buy",

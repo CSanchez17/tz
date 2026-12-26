@@ -247,8 +247,8 @@ export default function Guide({ onStartTour }: Props) {
             <b>breakdown</b> (a close beyond a level), a <b>false breakout</b> (back inside within three days), a{" "}
             <b>sweep</b> (the high or low pierces a level but the close comes back; a trader-community hypothesis, not
             a validated signal) and RSI <b>divergences</b>. The
-            commentary is written from those numbers only. Pick <b>Chart reading</b> under the chart to draw
-            the levels and marks.
+            commentary is written from those numbers only. Open <b>Rule details</b> under the chart and pick{" "}
+            <b>Chart reading</b> to draw the levels and marks.
           </dd>
           <dt>Chart patterns</dt>
           <dd>
@@ -291,11 +291,17 @@ export default function Guide({ onStartTour }: Props) {
           </dd>
           <dt>Chart signals</dt>
           <dd>
-            The chart opens on daily bars, the same bars the rules use. Green ▲ Buy and red ▼ Sell arrows mark where a
-            rule turned on or off at the day's close; pick the rule under the chart (Trend, Momentum, Breakout, RSI2).
-            Dashed lines show the closes that would trigger the next signal ("Buy signal above", "Sell signal below").
-            For an hourly setup the entry zone, stop loss and targets are drawn too. The 1h view shows the lines but no
-            arrows.
+            The chart shows the same move as the Game page, for the holding time you follow. The line under it says what to
+            do now. Green ▲ Buy and red ▼ Sell arrows mark the closes where that move turned to buy or sell; auto mode
+            follows the same moves. The dashed lines <b>Buy above</b> and <b>Sell below</b> are the closes that turn it next. No line means that no
+            price decides it, or that the price is past it already and only the day of the decision is missing; the text then names that day. A short pullback in an uptrend can also turn the Day move to buy, without a fixed price.
+            If you own the asset, only the sell line shows. Arrows show on daily candles only.
+          </dd>
+          <dt>Rule details</dt>
+          <dd>
+            The button under the chart shows the arrows of one rule at a time (Trend, Momentum, Breakout, RSI2), the closes
+            that switch the next rule on or off, and the entry zone, stop loss and targets of an hourly setup. One rule alone is not
+            the advice.
           </dd>
           <dt>Analysis tab</dt>
           <dd>

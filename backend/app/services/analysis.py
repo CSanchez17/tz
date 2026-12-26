@@ -48,6 +48,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "holding_times": by_holding_time(states, longer["monthly"], longer["long"], symbol in BROAD_INDEX),
         "longer": longer,
         "sell_prices": holding.sell_prices(symbol, asset_class, daily, states, v, longer),
+        "buy_prices": holding.buy_prices(symbol, asset_class, daily, states, v, longer),
         "young": young,
         "vertical_rise": setups.vertical_rise(daily, asset_class),
         "spark": [round(float(x), 6) for x in daily["close"].tail(120)],  # ~6 months of daily closes
@@ -59,6 +60,7 @@ def strategy_states(symbol: str, asset_class: AssetClass) -> dict:
         "combined_test": _combined_test(symbol, daily),
         "dip_test": dip.state(symbol, daily),
         "events": events(daily),
+        "moves": holding.past_moves(symbol, asset_class, daily, longer),
     }
 
 
@@ -81,7 +83,8 @@ def _row(symbol: str, asset_class: AssetClass) -> dict:
         log.warning("analysis failed for %s", symbol, exc_info=True)
         return base | {"error": str(e) or type(e).__name__}
     keep = ("id", "name", "action", "in_position", "guidance", "ready")
-    st.pop("events", None)  # chart-only, keeps the overview small
+    for chart_only in ("events", "moves"):  # keeps the overview small
+        st.pop(chart_only, None)
     return base | {**st, "strategies": [{k: s[k] for k in keep} for s in st["strategies"]], "error": None}
 
 

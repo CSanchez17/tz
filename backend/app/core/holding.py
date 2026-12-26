@@ -23,17 +23,32 @@ def year_bars(asset_class: str) -> int:
     return 365 if asset_class == "CRYPTO" else 252
 
 
-def state(daily: pd.DataFrame, asset_class: str, broad_index: bool, month_over: bool) -> dict:
-    """The monthly and long-term advice from the last finished month. `month_over`: the latest bar is the last of its month."""
+def month_lights(daily: pd.DataFrame, asset_class: str, month_over: bool) -> pd.DataFrame:
+    """The three lights at every finished month end with a year of prices before it."""
     close, year = daily["close"], year_bars(asset_class)
     ends = last_of("M", daily.index)
     ends[-1] = month_over
     past = close.shift(year)
-    lights = pd.DataFrame({
+    return pd.DataFrame({
         0: close > past,
         1: close > close.rolling(year * 10 // 12).mean(),
         2: close.shift(year // 2) > past,
     })[ends & past.notna()]
+
+
+def monthly_action(on: int) -> str:
+    return ("STAY OUT", "WAIT", "BUY / HOLD", "BUY / HOLD")[on]
+
+
+def long_action(on: bool) -> str:
+    return "BUY / HOLD" if on else "KEEP HALF"
+
+
+def state(daily: pd.DataFrame, asset_class: str, broad_index: bool, month_over: bool) -> dict:
+    """The monthly and long-term advice from the last finished month. `month_over`: the latest bar is the last of its month."""
+    ends = last_of("M", daily.index)
+    ends[-1] = month_over
+    lights = month_lights(daily, asset_class, month_over)
     month = daily.index[ends][-1].date() if ends.any() else None
     as_of = month.isoformat() if month else None
     ready = not lights.empty and lights.index[-1].date() == month
@@ -47,8 +62,8 @@ def state(daily: pd.DataFrame, asset_class: str, broad_index: bool, month_over: 
         return f"{sum(on[:count])} of {count} {what} lights were on at the end of {month:%B}."
 
     if ready:
-        monthly = result(("STAY OUT", "WAIT", "BUY / HOLD", "BUY / HOLD")[sum(on)], 3, said(3, "monthly"))
-        long = result("BUY / HOLD" if any(on[:2]) else "KEEP HALF", 2, said(2, "long-term"))
+        monthly = result(monthly_action(sum(on)), 3, said(3, "monthly"))
+        long = result(long_action(any(on[:2])), 2, said(2, "long-term"))
     else:
         monthly, long = result("N/A", 0, NOT_READY), result("N/A", 0, NOT_READY)
     if broad_index:

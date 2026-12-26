@@ -149,10 +149,10 @@ test.describe("chart tools", () => {
 
   test("prices switch between USD and EUR", async ({ page, request }) => {
     await page.goto("/");
-    await page.getByTestId("watch-DEMO").click();
+    await page.getByTestId("watch-CHOP").click();
     const chart = page.getByTestId("chart");
     await expect(chart).toHaveAttribute("data-currency", "USD");
-    const level = page.getByRole("list", { name: "Chart levels" }).locator("li", { hasText: "Sell signal below" });
+    const level = page.getByRole("list", { name: "Chart levels" }).locator("li", { hasText: "Buy above" });
     const usd = Number((await level.locator("strong").innerText()).replace(/,/g, ""));
     await page.getByRole("group", { name: "Currency" }).getByRole("button", { name: "EUR" }).click();
     await expect(chart).toHaveAttribute("data-currency", "EUR");

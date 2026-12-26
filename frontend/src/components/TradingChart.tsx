@@ -17,7 +17,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type MarketEvent, type NewsItem, type Pattern, type PatternPeriod, type SignalRecord, type Strategies, type Timeframe } from "../api";
+import { api, type AnalysisRow, type DrawingKind, type Candle, type ChartEvent, type ChartRead, type Holding, type MarketEvent, type NewsItem, type Pattern, type PatternPeriod, type SignalRecord, type Strategies, type Timeframe } from "../api";
 import { compact, days, fullDay, price, time, toLocalChartTime } from "../format";
 import { DRAW_COLORS } from "../chart/drawings";
 import NewsDots, { eventRoom } from "../chart/NewsDots";
@@ -25,12 +25,16 @@ import { useDrawings } from "../chart/useDrawings";
 import { usePatterns } from "../chart/usePatterns";
 import { lean, PATTERN_COLOR, patternLevels, patternText, savedNote } from "../chart/patterns";
 import { buyVolume, VOLUME_COLORS } from "../chart/volume";
+import { PERIOD, sentence, turns, type Holdings } from "../round";
 
 interface Props {
   symbol: string;
   name?: string;
   record: SignalRecord | null;
   currency?: string; // the symbol's own quote currency
+  row?: AnalysisRow; // the advice, shared with the Game page
+  holdings: Holdings;
+  holding: Holding; // the move the chart shows
   saved?: boolean; // the price source does not answer: these are saved bars
   reloadKey?: number; // changes when the price source is back
   newsKey?: number; // changes when the user marks a headline
@@ -171,7 +175,17 @@ interface Level {
   dashed?: boolean;
 }
 
-function levelsOf(record: SignalRecord | null, info: Strategies | null, read: ChartRead | null): Level[] {
+/** The closes that turn the move to buy or sell. */
+function moveLevels(row: AnalysisRow | undefined, holdings: Holdings, holding: Holding): Level[] {
+  const { buy, sell } = turns(row, holdings, holding);
+  const out: Level[] = [];
+  if (buy && !buy.due) out.push({ name: "Buy above", price: buy.price, color: "#22c55e", dashed: true });
+  if (sell && !sell.due) out.push({ name: holding === "long" ? "Sell half below" : "Sell below", price: sell.price, color: "#ef4444", dashed: true });
+  return out;
+}
+
+/** Rule details: the levels of single rules, of the chart reading, or of the hourly setup. */
+function detailLevels(record: SignalRecord | null, info: Strategies | null, read: ChartRead | null): Level[] {
   const out: Level[] = [];
   const r = read?.reading;
   if (r) {
@@ -180,9 +194,13 @@ function levelsOf(record: SignalRecord | null, info: Strategies | null, read: Ch
     return out;
   }
   const v = info?.verdict;
-  // Daily rules: the closes that would change "What to do now".
-  if (v?.next_buy) out.push({ name: "Buy signal above", price: v.next_buy.price, color: "#22c55e", dashed: true });
-  if (v?.next_sell) out.push({ name: "Sell signal below", price: v.next_sell.price, color: "#ef4444", dashed: true });
+  // Each level belongs to one rule. A new listing has its own levels instead.
+  const named = (from: string, does: string) => {
+    const label = RULES.find((x) => x.id === info?.strategies.find((s) => s.name === from)?.id)?.label;
+    return label ? `${label} ${does}` : `${from}: ${does}`;
+  };
+  if (v?.next_buy) out.push({ name: named(v.next_buy.rule, "buys above"), price: v.next_buy.price, color: "#22c55e", dashed: true });
+  if (v?.next_sell) out.push({ name: named(v.next_sell.rule, "sells below"), price: v.next_sell.price, color: "#ef4444", dashed: true });
   const s = record?.signal;
   if (s && ["LONG", "SHORT", "VETOED"].includes(record.status)) {
     out.push(
@@ -196,7 +214,7 @@ function levelsOf(record: SignalRecord | null, info: Strategies | null, read: Ch
   return out;
 }
 
-export default function TradingChart({ symbol, name, record, currency: native = "USD", saved, reloadKey, newsKey, openWith = "1d" }: Props) {
+export default function TradingChart({ symbol, name, record, currency: native = "USD", row, holdings, holding, saved, reloadKey, newsKey, openWith = "1d" }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -212,6 +230,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
   const timeframe = view.timeframe;
   const [info, setInfo] = useState<Strategies | null>(null);
   const [read, setRead] = useState<ChartRead | null>(null);
+  const [details, setDetails] = useState(false); // single rules instead of the move
   const [rule, setRule] = useState<string>(RULES[0].id);
   const [active, setActive] = useState<string[]>(() => stored("traderz.indicators", DEFAULT_INDICATORS));
   const [choice, setChoice] = useState<string>(() => stored("traderz.currency", ""));
@@ -461,7 +480,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     );
   }, [data, shownPatterns, fx]);
 
-  const reading = timeframe === "1d" && rule === "chart_read";
+  const reading = details && timeframe === "1d" && rule === "chart_read";
   useEffect(() => {
     let cancelled = false;
     setRead(null);
@@ -475,10 +494,10 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     };
   }, [symbol, record?.id, reading, reloadKey]);
 
-  // Arrows where a daily rule bought or sold; daily bars only, hourly bars would not line up.
+  // Arrows where the move turned, or in the details where one daily rule bought or sold; daily bars only, hourly bars would not line up.
   const events = useMemo(
-    () => (timeframe === "1d" && loaded > 0 ? (info?.events ?? []).filter((e) => e.strategy === rule) : []),
-    [timeframe, loaded, info, rule],
+    () => (timeframe === "1d" && loaded > 0 ? details ? (info?.events ?? []).filter((e) => e.strategy === rule) : (info?.moves[holding] ?? []) : []),
+    [timeframe, loaded, info, rule, details, holding],
   );
   const readEvents = reading && loaded > 0 ? (read?.reading?.events ?? []) : [];
   useEffect(() => {
@@ -503,7 +522,7 @@ export default function TradingChart({ symbol, name, record, currency: native = 
         position: e.side === "BUY" ? ("belowBar" as const) : ("aboveBar" as const),
         color: e.side === "BUY" ? "#22c55e" : "#ef4444",
         shape: e.side === "BUY" ? ("arrowUp" as const) : ("arrowDown" as const),
-        text: e.side === "BUY" ? "Buy" : "Sell",
+        text: { BUY: "Buy", SELL: "Sell", HALF: "Sell half" }[e.side],
       }))),
     );
   }, [events, reading, read, loaded]); // readEvents derives from read and loaded
@@ -607,24 +626,20 @@ export default function TradingChart({ symbol, name, record, currency: native = 
     return { change, pct: (change / a.price) * 100, bars, days };
   }, [a, end, data]);
 
-  const levels = levelsOf(record, info, reading ? read : null).map((l) => ({ ...l, price: l.price * fx }));
+  const levels = (details ? detailLevels(record, info, reading ? read : null) : moveLevels(row, holdings, holding)).map((l) => ({ ...l, price: l.price * fx }));
   useEffect(() => {
     const series = candles.current;
     if (!series) return;
     lines.current.forEach((l) => series.removePriceLine(l));
-    // Keep entry, stop and targets inside the visible price range.
+    // Keep the lines in view. A price of the move can be far away and would then flatten the candles: it stays in the text.
     const prices = levels.map((l) => l.price);
     series.applyOptions({
       autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
         const res = original();
         if (!res?.priceRange || prices.length === 0) return res;
-        return {
-          ...res,
-          priceRange: {
-            minValue: Math.min(res.priceRange.minValue, ...prices),
-            maxValue: Math.max(res.priceRange.maxValue, ...prices),
-          },
-        };
+        const { minValue: low, maxValue: high } = res.priceRange;
+        const near = details ? prices : prices.filter((p) => p > low - (high - low) / 2 && p < high + (high - low) / 2);
+        return { ...res, priceRange: { minValue: Math.min(low, ...near), maxValue: Math.max(high, ...near) } };
       },
     });
     lines.current = levels.map((l) =>
@@ -637,14 +652,15 @@ export default function TradingChart({ symbol, name, record, currency: native = 
         title: l.name,
       }),
     );
-  }, [record?.id, record?.status, info, fx, reading, read]); // levels derive from record, info, read and fx
+  }, [record?.id, record?.status, info, fx, reading, read, details, row, holdings, holding]); // what the levels derive from
 
   const toggle = (id: string) => setActive((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const overlays = INDICATORS.filter((i) => active.includes(i.id) && i.lines.length);
   const bar = data.find((d) => toLocalChartTime(d.time) === hovered) ?? data.at(-1);
   const buy = bar ? buyVolume(bar) : 0;
   const cur = shown === "USD" ? "$" : `${shown} `;
-  const last = record?.signal;
+  const last = details ? record?.signal : null;
+  const move = sentence(row, holdings, holding, (p) => price(p * fx));
   return (
     <div className={`card chart-card grow ${full ? "full" : ""}`} data-tour="chart" data-testid="chart-card">
       <div className="card-title chart-title">
@@ -855,8 +871,21 @@ export default function TradingChart({ symbol, name, record, currency: native = 
           </div>
         )}
       </div>
+      {move && (
+        <p className="chart-move" data-testid="chart-move">
+          <small>{PERIOD[holding].name}</small> {move}
+        </p>
+      )}
       <div className="rule-row">
-        {timeframe === "1d" && (
+        <button
+          className={`tool ${details ? "active" : ""}`}
+          aria-pressed={details}
+          title="Arrows and levels of single rules. One rule alone is not the advice."
+          onClick={() => setDetails((d) => !d)}
+        >
+          Rule details
+        </button>
+        {details && timeframe === "1d" && (
           <div className="tabs small rule-picker" role="group" aria-label="Arrows for rule">
             {RULES.map((r) => (
               <button key={r.id} className={r.id === rule ? "active" : ""} aria-pressed={r.id === rule} onClick={() => setRule(r.id)}>
@@ -883,8 +912,15 @@ export default function TradingChart({ symbol, name, record, currency: native = 
             </li>
           ) : (
             <li data-testid="marker-legend">
-              <span className="up">▲ Buy</span> / <span className="down">▼ Sell</span> signal at the day's close
-              {info && ` (${events.length} on this chart)`}
+              {!details && info && events.length === 0 ? (
+                `The ${PERIOD[holding].name} move did not turn to buy or sell in this time`
+              ) : (
+                <>
+                  <span className="up">▲ Buy</span> / <span className="down">▼ Sell</span>{" "}
+                  {details ? "signal of this rule alone, not the advice" : `the ${PERIOD[holding].name} move turned at this close`}
+                  {info && ` (${events.length} on this chart)`}
+                </>
+              )}
             </li>
           ))}
         {levels.map((l) => (

@@ -45,12 +45,17 @@ def daily(bars: pd.DataFrame, states: list[dict], verdict: dict, ends: list[tupl
     return _answer(f"The 12-month light changes only at a month end: the close of {_day(ends[0][0])} decides.", min(levels), close, after)
 
 
-def _month_end_level(close: pd.Series, year: int, days: int) -> float:
-    """The month-end close, `days` trading days ahead, below which both first lights are off: at or below the price of 12
-    months before and the 10-month average, which includes that close itself."""
+def month_end_levels(close: pd.Series, year: int, days: int) -> tuple[float, float]:
+    """The month-end closes, `days` trading days ahead, above which each of the first two lights is on: the price of 12
+    months before, and the 10-month average, which includes that close itself."""
     average = year * 10 // 12
     known = close.iloc[-(average - days):].sum() + (days - 1) * close.iloc[-1]
-    return float(min(close.iloc[len(close) - 1 + days - year], known / (average - 1)))
+    return float(close.iloc[len(close) - 1 + days - year]), float(known / (average - 1))
+
+
+def _month_end_level(close: pd.Series, year: int, days: int) -> float:
+    """The month-end close below which both of them are off."""
+    return min(month_end_levels(close, year, days))
 
 
 def longer(bars: pd.DataFrame, asset_class: str, broad_index: bool, state: dict, ends: list[tuple[str, int]]) -> dict:

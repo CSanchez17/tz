@@ -63,6 +63,8 @@ test.describe("dashboard", () => {
     await expect(chart.locator("canvas").first()).toBeVisible();
     await expect(chart).not.toHaveAttribute("data-candles", "0");
     const legend = page.getByRole("list", { name: "Chart levels" });
+    await expect(legend).not.toContainText("Entry zone"); // the chart shows the advice, not the experimental setup
+    await page.getByRole("button", { name: "Rule details" }).click();
     for (const level of ["EMA 20", "EMA 200", "Entry zone top", "Entry zone bottom", "Stop loss", "Target 1", "Target 2"]) {
       await expect(legend).toContainText(level);
     }
@@ -119,13 +121,15 @@ test.describe("dashboard", () => {
     await page.goto("/");
     await page.getByTestId("watch-BREAKOUT").click();
     const levels = page.getByRole("list", { name: "Chart levels" });
-    await expect(page.getByTestId("marker-legend")).toContainText(/▲ Buy \/ ▼ Sell signal at the day's close \([1-9]\d* on this chart\)/);
     const rules = page.getByRole("group", { name: "Arrows for rule" });
+    await expect(rules).toHaveCount(0);
+    await page.getByRole("button", { name: "Rule details" }).click();
+    await expect(page.getByTestId("marker-legend")).toContainText(/▲ Buy \/ ▼ Sell signal of this rule alone, not the advice \([1-9]\d* on this chart\)/);
     await expect(rules.getByRole("button", { name: "Trend" })).toHaveAttribute("aria-pressed", "true");
     await rules.getByRole("button", { name: "RSI2" }).click();
     await expect(rules.getByRole("button", { name: "RSI2" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("marker-legend")).toContainText(/\([1-9]\d* on this chart\)/);
-    await expect(levels).toContainText(/Sell signal below: [\d.]+/);
+    await expect(levels).toContainText(/(Trend|Breakout) sells below: [\d.]+/);
     const next = page.getByRole("region", { name: "Technical analysis" }).getByRole("list", { name: "What the next close can change" });
     await expect(next.getByTestId("scenario-below")).toContainText(/▼ Close below [\d.]+ \(-\d+\.\d%\)/);
     await expect(next.getByTestId("scenario-below")).toContainText(/(HOLD|WAIT).+ turns to sell/);

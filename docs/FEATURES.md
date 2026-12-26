@@ -79,9 +79,8 @@ The market regime does not change "What to do now", but the buy plan uses it for
 | High and low | Date, highest and lowest price of the candle under the cursor, in every view; without a cursor the latest candle |
 | Indicators | EMA 20/50/200, SMA 50/200, Bollinger Bands, volume, RSI, MACD, news dots, coming events. The choice is remembered |
 | Buy and sell volume | Each volume bar split into buying and selling. An estimate from where the candle closed, used by no signal |
-| Rule arrows | Past buy and sell days of one daily rule, and the closes that would trigger the next signal |
-| Trade levels | Entry zone, stop and two targets when there is an hourly setup |
-| Chart reading marks | Support, resistance, breakouts and divergences drawn on the chart |
+| Move | One line under the chart: what to do now and at which prices that changes. It is the move of the [Game tab](#game-tab) for the holding time followed. Arrows mark the closes where the move turned to buy or sell; dashed lines "Buy above" and "Sell below" show the next ones. An owned asset shows only the sell line. A pullback can also turn the Day move to buy, without a fixed price |
+| Rule details | Button under the chart, off at first: arrows of one daily rule and the closes that switch the next rule; entry zone, stop and two targets of an hourly setup; support, resistance, breakouts and divergences of the chart reading |
 | Chart patterns | Name, outline and deciding closes of the patterns in the current view; see [Patterns tab](#patterns-tab) |
 | Measure | Change in percent and price, bars and days between two points |
 | Drawings | Horizontal line, ray, trend line, vertical line; move, color, delete. Saved per symbol |
@@ -407,6 +406,7 @@ Paths: `core`, `services` and `agents` are in `backend/app`, components in `fron
 | Chart, indicators, currency | `core/indicators.py`, `services/fx.py` | `/api/candles` | `TradingChart.tsx` |
 | Drawings | `main.py` | `/api/drawings` | `chart/drawings.ts` |
 | Game, line below the menu | uses `services/analysis.py`, `services/positions.py` | `/api/analysis`, `/api/positions` | `Game.tsx`, `AdviceBar.tsx`, `src/round.ts` |
+| Move on the chart, buy price | `core/moves.py`, `services/holding.py` | part of `/api/strategies` and `/api/analysis` | `TradingChart.tsx`, `src/round.ts` |
 | Sell price | `core/sell_price.py`, `services/holding.py` | part of `/api/analysis` | `Game.tsx` |
 | Month and Year moves | `core/holding.py`, `services/holding.py`, `services/watchlist.py` | `/api/holding-time`, part of `/api/analysis` | `Game.tsx`, `src/round.ts` |
 | Daily advice | `core/strategies.py`, `services/analysis.py` | `/api/strategies`, `/api/analysis` | `VerdictBox.tsx`, `TechnicalAnalysis.tsx`, `Analysis.tsx` |

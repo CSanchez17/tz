@@ -471,6 +471,8 @@ button.link-plain { background: none; border: none; color: inherit; padding: 0; 
 button.link-plain:hover { text-decoration: underline; }
 .holding { margin: -2px 0 8px; font-size: 13px; background: var(--panel-2); border-radius: 8px; padding: 6px 10px; }
 
+.chart-move { flex: none; margin: 8px 0 0; font-weight: 600; }
+.chart-move small { color: var(--muted); font-weight: 400; margin-right: 4px; }
 .rule-row { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
 .rule-picker { flex-wrap: wrap; }
 

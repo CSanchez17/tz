@@ -95,7 +95,7 @@ export default function ChartReading({ symbol, crypto = false, refreshKey }: Pro
           )}
           <p className="muted small">
             Computed from daily prices: turning points, how often each level was touched, closes beyond them and RSI.
-            Pick "Chart reading" under the chart to see the levels and marks. Sweeps and false breakouts are a
+            Open "Rule details" under the chart and pick "Chart reading" to see the levels and marks. Sweeps and false breakouts are a
             trader-community idea without academic validation: treat them as a hypothesis. Information, not personal
             advice.
           </p>

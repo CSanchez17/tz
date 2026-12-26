@@ -265,13 +265,16 @@ export default function App({ account }: { account?: AppAccount }) {
   const itemSource = status[item?.asset_class === "CRYPTO" ? "crypto" : "stock"];
   const saved = itemSource?.ok === false;
 
-  const chart = (view: PatternPeriod) =>
+  const chart = (view: PatternPeriod, viewed: Holding = holding) =>
     selected && (
       <TradingChart
         symbol={selected}
         name={item?.name}
         record={item?.last ?? null}
         currency={item?.currency}
+        row={analysis[selected]}
+        holdings={own}
+        holding={viewed}
         saved={saved}
         reloadKey={reloads}
         newsKey={newsMarks}

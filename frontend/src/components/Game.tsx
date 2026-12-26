@@ -16,7 +16,7 @@ interface Props {
   selected: string;
   /** Holding time to open with, from a click on another page. */
   start?: Holding;
-  chart: (view: PatternPeriod) => ReactNode;
+  chart: (view: PatternPeriod, holding: Holding) => ReactNode;
   onSelect: (symbol: string) => void;
   onHolding: (holding: Holding) => void;
   onDetails: () => void;
@@ -322,7 +322,7 @@ export default function Game({ items, rows, holdings, holdingOf, rounds, selecte
             <small className="muted game-keys">Keys: → next card · ↑ ↓ asset · D M Y</small>
           </div>
         </section>
-        {chart(CHART_VIEW[viewed])}
+        {chart(CHART_VIEW[viewed], viewed)}
       </div>
     </main>
   );

@@ -394,10 +394,11 @@ Left watchlist with last price, day change and status badges (`NO TRADE`, `LONG`
 `BLOCKED: EVENT`). The watchlist is editable in the UI (table `watchlist_items`, seeded once from the `WATCHLIST_*`
 settings; a new ticker is accepted only if daily bars load; removing one keeps its signal and alert history). Strategy
 alerts can also raise browser desktop notifications (opt-in per browser, delivered over the WebSocket). Centre chart
-(1h, 1d, 1M and 1Y on daily bars, All on weekly bars) with EMA20/EMA200 overlays and entry band / SL / TP1 / TP2 price lines, and under it the **daily
-technical-analysis strategies** (§5.1) for the selected symbol. The chart defaults to daily bars and draws each rule's
-past BUY/SELL closes as arrows (`events` in `/api/strategies`, one rule at a time) plus the verdict's next buy/sell
-levels; the verdict carries `scenarios`, a preview of what the next daily close can change. Chart tools: a measure tool
+(1h, 1d, 1M and 1Y on daily bars, All on weekly bars) with EMA20/EMA200 overlays, and under it the **daily
+technical-analysis strategies** (§5.1) for the selected symbol. The chart defaults to daily bars and draws the
+move of the followed holding time: the closes where it turned as arrows (`moves` in `/api/strategies`) and its buy and
+sell price as lines (`buy_prices`, `sell_prices`). "Rule details" switches to single rules (`events`, one at a time), the
+verdict's next levels and the entry band / SL / TP1 / TP2 of an hourly setup; the verdict carries `scenarios`, a preview of what the next daily close can change. Chart tools: a measure tool
 (A to B change, bars, days), selectable indicators (`/api/candles` returns EMA 20/50/200, SMA 50/200, Bollinger 20/2,
 RSI 14, MACD 12/26/9, warmed up) and a USD/EUR switch (`currency=` converts OHLC with each day's EUR/USD rate from
 `services/fx.py`; `fx` per bar is the factor applied).

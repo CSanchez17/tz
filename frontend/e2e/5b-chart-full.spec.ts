@@ -14,6 +14,7 @@ for (const [width, height] of [[390, 844], [390, 664], [1366, 768], [1920, 1080]
   test(`the chart does not cover the buttons under it at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openChart(page);
+    await page.getByRole("button", { name: "Rule details" }).click();
     const chart = (await page.getByTestId("chart").boundingBox())!;
     const rules = (await page.getByRole("group", { name: "Arrows for rule" }).boundingBox())!;
     expect(rules.y).toBeGreaterThanOrEqual(chart.y + chart.height);

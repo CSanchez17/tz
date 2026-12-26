@@ -25,11 +25,12 @@ test.describe("chart reading without looking at the chart", () => {
     await expect(text).toContainText("What to watch");
 
     await expect(page.getByTestId("chart")).not.toHaveAttribute("data-candles", "0");
+    await page.getByRole("button", { name: "Rule details" }).click();
     await page.getByRole("group", { name: "Arrows for rule" }).getByRole("button", { name: "Chart reading" }).click();
     const legend = page.getByRole("list", { name: "Chart levels" });
     await expect(legend.getByTestId("marker-legend")).toContainText(/Support \/ resistance .* \(\d+ on this chart\)/);
     await expect(legend).toContainText(/Support 1: [\d.,]+/);
-    await expect(legend).not.toContainText("Buy signal above");
+    await expect(legend).not.toContainText(/(buys|Buy) above/);
     // The levels have their own row under the rule buttons, and nothing is cut off sideways.
     for (const width of [1920, 1366, 390]) {
       await page.setViewportSize({ width, height: 800 });

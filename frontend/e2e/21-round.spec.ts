@@ -216,9 +216,9 @@ for (const [width, height] of [[360, 800], [390, 844], [1024, 768], [1366, 768],
     await expect(page.getByTestId("chart")).not.toHaveAttribute("data-candles", "0");
     await expect(gotIt(page)).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    // The chart does not cover the buttons under it.
+    // The chart does not cover the move under it.
     const chart = (await page.getByTestId("chart").boundingBox())!;
-    const rules = (await page.getByRole("button", { name: "Momentum", exact: true }).boundingBox())!;
+    const rules = (await page.getByTestId("chart-move").boundingBox())!;
     expect(rules.y).toBeGreaterThanOrEqual(chart.y + chart.height - 1);
     if (width < 820) {
       await pick(page, "BREAKOUT"); // the list is below the card: the page goes back up to it

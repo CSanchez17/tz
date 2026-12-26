@@ -1,4 +1,5 @@
 import type { Advice, AnalysisRow, Holding, PositionRow } from "./api";
+import { day } from "./format";
 
 /** One clear move per asset, from the advice for its holding time and whether the user owns it. */
 export type Move = "Sell" | "Keep only half" | "You can buy" | "Keep it" | "Wait";
@@ -74,6 +75,35 @@ export function play(row: AnalysisRow | undefined, holdings: Holdings, holding: 
     return { move: "Keep it", both: null, reason: "A target of your exit plan is reached: you can sell a part." };
   }
   return { move: owned, both: null, reason: action === "WAIT" ? `Don't buy more. ${reason}` : reason };
+}
+
+/** The prices that turn the move, for the lines on the chart. An owner has nothing to buy, so only the sell price counts. */
+export function turns(row: AnalysisRow | undefined, holdings: Holdings, holding: Holding) {
+  if (!play(row, holdings, holding)) return { buy: null, sell: null };
+  const owned = holdings?.some((h) => h.symbol === row!.symbol);
+  const sell = row!.sell_prices?.[holding];
+  const buy = owned ? null : row!.buy_prices?.[holding];
+  // `due`: the price is beyond the level already, only the day of the decision is missing. Such a level is no line to wait for.
+  return {
+    buy: buy ? { ...buy, due: row!.close! > buy.price } : null,
+    sell: sell?.price != null ? { price: sell.price, from: sell.from, due: row!.close! < sell.price } : null,
+  };
+}
+
+/** What to do now and at which prices that changes, in one line under the chart. `show` writes a price. */
+export function sentence(row: AnalysisRow | undefined, holdings: Holdings, holding: Holding, show: (price: number) => string): string | null {
+  const p = play(row, holdings, holding);
+  if (!p) return null;
+  const { buy, sell } = turns(row, holdings, holding);
+  const at = (t: { price: number; from: string | null }) => `${t.from ? "about " : ""}${show(t.price)}${t.from ? `, not before ${day(t.from)}` : ""}`;
+  const dueOn = (t: { from: string | null }, what: string) => `at today's price it would turn to ${what} on ${day(t.from!)}`;
+  const part = holding === "long" ? "sell half" : "sell";
+  const selling = sell && (sell.due ? dueOn(sell, part) : `${part} below ${at(sell)}`);
+  if (p.move === "Sell" || p.move === "Keep only half") return `${p.move} now.`;
+  if (p.move === "Keep it") return `Keep it.${selling ? ` ${selling[0].toUpperCase()}${selling.slice(1)}.` : ""}`;
+  const owner = OWNED[advice(row, holding)!.action as Action];
+  const keep = owner === "Keep it" ? `keep${selling ? `, ${selling}` : ""}` : owner.toLowerCase();
+  return `${p.move}.${buy ? (buy.due ? ` A${dueOn(buy, "buy").slice(1)}.` : ` Buy above ${at(buy)}.`) : ""} If you own it: ${keep}.`;
 }
 
 const SHORT: Record<Move, string> = { Sell: "Sell", "Keep only half": "Half", "You can buy": "Can buy", "Keep it": "Keep", Wait: "Wait" };
